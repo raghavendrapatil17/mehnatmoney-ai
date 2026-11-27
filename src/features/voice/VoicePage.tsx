@@ -1,5 +1,11 @@
 import { useNavigate } from 'react-router';
+import { MicOff, PencilLine } from 'lucide-react';
 import { useDiary } from '@/app/diary';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+import { supabase } from '@/lib/supabaseDiary';
+import { t } from '@/locales/i18n';
 import { useLanguage } from '@/app/language';
 import type { Flash } from '@/components/diary';
 import { lastUndoable, periodSummary, todayInKolkata } from '@/lib/demoLedger';
@@ -14,7 +20,7 @@ import { VoiceTest, type VoiceFeedback } from './VoiceTest';
 
 /** PRD screen 3: listen, show the transcript, and turn the parsed command into a draft or an answer. */
 export function VoicePage() {
-  const { mode, data } = useDiary();
+  const { mode, data, leave } = useDiary();
   const { language } = useLanguage();
   const navigate = useNavigate();
 
@@ -70,6 +76,16 @@ export function VoicePage() {
     }
   }
 
-  return <VoiceTest connected={mode === 'connected'} language={language} onCommand={handleCommand}
+  // The demo has no signed-in user, so the server would refuse every recording. Say why, and offer the way forward.
+  if (mode !== 'connected') return <Card>
+    <CardTitle as="h1">{t('voice')}</CardTitle>
+    <Alert><MicOff aria-hidden="true" className="size-6" />{t(supabase ? 'voiceNeedsDiary' : 'voiceNoServer')}</Alert>
+    <div className="flex flex-wrap gap-3">
+      {supabase && <Button size="lg" onClick={() => { leave(); navigate('/'); }}>{t('connectDiary')}</Button>}
+      <Button size="lg" variant="outline" onClick={() => navigate('/entries/new')}><PencilLine />{t('manualEntry')}</Button>
+    </div>
+  </Card>;
+
+  return <VoiceTest connected language={language} onCommand={handleCommand}
     onManual={() => navigate('/entries/new')} />;
 }

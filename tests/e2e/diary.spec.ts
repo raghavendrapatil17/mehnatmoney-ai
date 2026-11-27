@@ -104,6 +104,16 @@ test('R12 (demo) delete demo data asks first, then clears everything', async ({ 
   await expect(page.getByText('Add an employer to start your diary.').first()).toBeVisible();
 });
 
+test('R4 voice in the demo explains why it needs a saved diary, with no dead-end Record button', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Speak an entry' }).click();
+  await expect(page.getByText(/Voice entry works in a saved diary/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Enter manually' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start saved diary' }).click();
+  await expect(page.getByRole('checkbox')).toBeVisible();
+});
+
 test('PWA: manifest and installable icons are served', async ({ request }) => {
   const icon = await request.get('/pwa-192x192.png');
   expect(icon.ok()).toBe(true);
