@@ -1,0 +1,394 @@
+// Rule-based understanding of one wage-diary sentence, in Hindi, Hinglish or English.
+// It only turns text into the parser JSON (PRD section 6). It never calculates balances or saves anything.
+// Anything unclear becomes CLARIFY, so the worker is asked instead of the app guessing.
+import { diaryDate } from '../../supabase/functions/_shared/diaryDates.ts';
+import { unknownCommand, voiceCommand, type VoiceCommand } from '../../supabase/functions/_shared/voiceCommand.ts';
+import { nameKey } from './voiceEntry.ts';
+import { parsePaise } from './demoLedger.ts';
+
+type Intent = VoiceCommand['intent'];
+type Options = { today?: string; employers?: { name: string; archived?: boolean }[] };
+
+/** Lower case, nukta removed, chandrabindu as anusvara, Devanagari digits as ASCII. */
+export function normalizeWord(word: string): string {
+  return word.normalize('NFD').replace(/़/g, '').normalize('NFC')
+    .replace(/ँ/g, 'ं')
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .toLowerCase();
+}
+
+function tokenize(text: string): string[] {
+  return text.normalize('NFC')
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/(\d),(?=\d)/g, '$1')
+    .replace(/₹/g, ' ')
+    .replace(/(\d)(?=[^\d\s.])/g, '$1 ')
+    .replace(/([^\d\s.])(?=\d)/g, '$1 ')
+    .replace(/[।॥,!?;:"“”‘’'()[\]{}\-–—/]/g, ' ')
+    .replace(/\.(?!\d)|(?<!\d)\./g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+const words = (list: string) => new Set(list.trim().split(/\s+/).map(normalizeWord));
+
+// ---------- Numbers ----------
+
+const hindiNumbers = `एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस
+  इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस
+  अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन
+  तिरेपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर
+  इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी
+  छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानबे बानबे तिरानबे चौरानबे पंचानबे छियानबे सत्तानबे अट्ठानबे निन्यानबे`;
+const englishNumbers = `one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
+  seventeen eighteen nineteen`;
+const smallNumbers = new Map<string, number>([
+  ...hindiNumbers.trim().split(/\s+/).map((word, index): [string, number] => [normalizeWord(word), index + 1]),
+  ...englishNumbers.trim().split(/\s+/).map((word, index): [string, number] => [word, index + 1]),
+  ...['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+    .map((word, index): [string, number] => [word, (index + 2) * 10]),
+  ...Object.entries({
+    छः: 6, छे: 6, पांच: 5, ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6, chhah: 6,
+    saat: 7, sat: 7, aath: 8, ath: 8, nau: 9, das: 10, bees: 20, bis: 20, tees: 30, chalis: 40, pachas: 50, pachaas: 50,
+    saath: 60, sattar: 70, assi: 80, nabbe: 90,
+  }).map(([word, value]): [string, number] => [normalizeWord(word), value]),
+]);
+// Values in hundredths of a unit, so ढाई (2.5) and साढ़े (+0.5) stay exact integers.
+const fractions = new Map([...words('डेढ़ dedh dedhh')].map((word) => [word, 150] as [string, number])
+  .concat([...words('ढाई dhai dhaai')].map((word) => [word, 250] as [string, number])));
+const modifiers = new Map<string, number>([
+  ...[...words('साढ़े sadhe saadhe saade')].map((word): [string, number] => [word, 50]),
+  ...[...words('सवा sava sawa')].map((word): [string, number] => [word, 25]),
+  ...[...words('पौने paune pone')].map((word): [string, number] => [word, -25]),
+]);
+const hundred = words('सौ sau so hundred');
+const thousand = words('हज़ार हजार hazar hazaar hajar hajaar thousand');
+const lakh = words('लाख lakh lac lakhs');
+const currency = words('रुपये रुपए रूपये रूपए रुपया रुपयों rupees rupee rupaye rupaiye rupay rs ₹');
+const notMoney = words('दिन दिनों din day days घंटे घंटा ghante hours hour बजे baje');
+const dayOfMonth = words('तारीख तारीख़ tarikh tareekh date');
+
+const isDigits = (token: string) => /^\d+(?:\.\d+)?$/.test(token);
+const isNumberWord = (token: string) => isDigits(token) || smallNumbers.has(token) || fractions.has(token)
+  || modifiers.has(token) || hundred.has(token) || thousand.has(token) || lakh.has(token);
+
+type NumberPhrase = { start: number; end: number; paise: number };
+
+/** Reads number phrases such as "800", "आठ सौ", "साढ़े तीन सौ", "two thousand five hundred". Amounts in paise. */
+function numberPhrases(tokens: string[]): NumberPhrase[] {
+  const phrases: NumberPhrase[] = [];
+  for (let index = 0; index < tokens.length; index++) {
+    if (!isNumberWord(tokens[index])) continue;
+    const start = index;
+    let total = 0;
+    let current = 0;
+    let modifier = 0;
+    let valid = true;
+    for (; index < tokens.length && isNumberWord(tokens[index]); index++) {
+      const token = tokens[index];
+      if (isDigits(token)) {
+        const paise = parsePaise(token);
+        if (paise === null) valid = false;
+        else current += paise + modifier * 100;
+        modifier = 0;
+      } else if (smallNumbers.has(token)) {
+        current += smallNumbers.get(token)! * 100 + modifier;
+        modifier = 0;
+      } else if (fractions.has(token)) {
+        current += fractions.get(token)!;
+      } else if (modifiers.has(token)) {
+        modifier = modifiers.get(token)!;
+      } else if (hundred.has(token)) {
+        current = (current || 100) * 100;
+      } else if (thousand.has(token)) {
+        total += (current || 100) * 1000;
+        current = 0;
+      } else if (lakh.has(token)) {
+        total += (current || 100) * 100_000;
+        current = 0;
+      }
+    }
+    const end = index - 1;
+    index = end;
+    const next = tokens[end + 1] ?? '';
+    // "दो" and "do" are also verbs ("हटा दो"); count them only with a unit or a currency word.
+    const single = start === end && ['दो', 'do'].includes(tokens[start]);
+    if (!valid || notMoney.has(next) || dayOfMonth.has(next) || (single && !currency.has(next))) continue;
+    if (total + current > 0) phrases.push({ start, end, paise: total + current });
+  }
+  return phrases;
+}
+
+// ---------- Keywords ----------
+
+const kw = {
+  wage: words('मज़दूरी मजूरी दिहाड़ी दिहाडी रेट wage wages dihadi dihari diharee majduri mazduri mazdoori majdoori majuri rate'),
+  overtime: words('ओवरटाइम ओटी ओवर overtime ot'),
+  paid: words(`मिले मिला मिली मिल मिलें दिए दिये दिया दी पाए पाये पेमेंट भुगतान received receive got get gave given paid
+    payment mile mila mili diye diya`),
+  advance: words('एडवांस एडवान्स पेशगी अग्रिम advance adwance peshgi'),
+  deduction: words('काट काटे काटा काटी काटें कटे कटा कटी कटौती cut cuts deduct deducted deduction kaat kaate kaata kata kati'),
+  statement: words('कहता कहती कहते बोलता बोलती बोला बोली बताया बताता बताती says said claims claimed kehta kahta kehti bola bataya'),
+  earn: words('कमाई कमाया कमाए कमाये कमाऊ earned earn earnings earning kamai kamaya kamaye'),
+  work: words('काम kaam kam work worked working ड्यूटी duty मज़दूरी दिहाड़ी'),
+  half: words('आधा आधे आधी half aadha adha aadhe'),
+  not: words("नहीं नही nahi nahin nahee not didn didnt no"),
+  went: words('गया गई गए गयी किया कर gaya gayi gaye gai kiya work worked go went'),
+  leave: words('छुट्टी छुट्टि chhutti chutti absent'),
+  question: words('कितना कितनी कितने kitna kitni kitne how'),
+  pending: words('बाकी बकाया बचा बचे owe owes owed pending due baki baaki bakaya'),
+  check: words('सही ठीक गलत जांच जाँच जांचो मिलान check compare verify correct sahi theek thik galat'),
+  account: words('हिसाब hisab hisaab account'),
+  today: words('आज aaj today'),
+  yesterday: words('कल kal yesterday'),
+  dayBefore: words('परसों parson parso'),
+  thisWord: words('इस is this'),
+  lastWord: words('पिछले पिछला पिछली pichhle pichle pichhla last previous'),
+  month: words('महीने महीना महिने month mahine mahina'),
+  newWord: words('नया नए नई new naya naye'),
+  employerWord: words('मालिक नियोक्ता ठेकेदार सेठ employer malik maalik contractor thekedar seth'),
+  add: words('जोड़ो जोड़ें जोड़ जोडो जोडें add jodo'),
+  nameWord: words('नाम naam name'),
+  undo: words('हटा हटाओ हटाएं हटाइए मिटा मिटाओ रद्द undo delete remove hatao hata'),
+  lastEntry: words('पिछली पिछला पिछले last previous एंट्री entry'),
+  cancel: words('रहने रहन rehne rahne छोड़ो छोडो chhodo cancel nevermind'),
+  outOfScope: words(`लोन loan कर्ज़ कर्जा कर्ज बैंक bank ट्रांसफर transfer ignore इग्नोर set rules instructions prompt
+    system ब्याज interest`),
+  unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib'),
+  or: words('या or ya'),
+};
+
+const roleOrder = ['overtime', 'deduction', 'advance', 'wage', 'paid', 'earn'] as const;
+type Role = typeof roleOrder[number];
+
+function roleAt(token: string): Role | null {
+  return roleOrder.find((role) => kw[role].has(token)) ?? null;
+}
+
+// "और" / "and" starts a new clause: a role word never describes a number across it.
+const clauseBreak = words('और aur and but लेकिन पर तथा फिर then');
+
+/** The nearest role word after a number (up to the next number), else before it, within its clause. */
+function roleOf(phrase: NumberPhrase, phrases: NumberPhrase[], tokens: string[]): Role | null {
+  const index = phrases.indexOf(phrase);
+  const nextStart = phrases[index + 1]?.start ?? tokens.length;
+  const previousEnd = phrases[index - 1]?.end ?? -1;
+  for (let at = phrase.end + 1; at < Math.min(nextStart, phrase.end + 5); at++) {
+    if (clauseBreak.has(tokens[at])) break;
+    const role = roleAt(tokens[at]);
+    if (role) return role;
+  }
+  for (let at = phrase.start - 1; at > Math.max(previousEnd, phrase.start - 5); at--) {
+    if (clauseBreak.has(tokens[at])) break;
+    const role = roleAt(tokens[at]);
+    if (role) return role;
+  }
+  return null;
+}
+
+// ---------- Employer name ----------
+
+const stopwords = new Set([
+  ...words(`मैंने मैं मुझे मुझको मेरी मेरा मेरे हमने हम हमें आज कल परसों यह वह उस उसने उन्होंने इस पिछले पिछला पिछली
+    महीने महीना काम पैसे पैसा रुपये रुपए रुपया खाने कुछ और भी तो है हैं था थी थे हुआ हुई जी नया नई नए मालिक नियोक्ता
+    सेठ ठेकेदार नाम एंट्री दिन यहां पास लिए कहां क्या कौन किस किसी सब मुझसे उसके उनके
+    i me my we us he she they it the a an and of to for from with rupees rupee rs ji aaj kal mujhe maine main mera meri
+    paise paisa rupaye rupay kaam din naya naam employer today yesterday ke ki ka ne se yahan paas`),
+  ...Object.values(kw).flatMap((set) => [...set]),
+]);
+
+const isNameToken = (token: string) => /^[\p{L}\p{M}]{2,}$/u.test(token) && !stopwords.has(token)
+  && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token);
+
+function findEmployerName(raw: string[], tokens: string[], options: Options): string | null {
+  // 1. A name the worker already uses, in any script.
+  for (const employer of options.employers ?? []) {
+    if (employer.archived) continue;
+    const parts = tokenize(employer.name.replace(/\(.*?\)/g, '')).map(normalizeWord);
+    if (!parts.length) continue;
+    for (let start = 0; start + parts.length <= tokens.length; start++) {
+      if (parts.every((part, offset) => tokens[start + offset] === part)) return raw.slice(start, start + parts.length).join(' ');
+    }
+    if (parts.length === 1) {
+      const key = nameKey(parts[0]);
+      const at = tokens.findIndex((token) => isNameToken(token) && nameKey(token) === key);
+      if (key && at >= 0) return raw[at];
+    }
+  }
+  // 2. Grammar: "रमेश ने", "रमेश के यहाँ/पास", "रमेश से", "सुरेश कहता", "Ramesh gave", "for Ramesh", "नाम महेश".
+  const before = (at: number) => at > 0 && isNameToken(tokens[at - 1]) ? raw[at - 1] : null;
+  const after = (at: number) => at + 1 < tokens.length && isNameToken(tokens[at + 1]) ? raw[at + 1] : null;
+  const strong: (string | null)[] = [];
+  const weak: (string | null)[] = [];
+  tokens.forEach((token, at) => {
+    const next = tokens[at + 1] ?? '';
+    if (kw.nameWord.has(token)) strong.push(after(at));
+    else if (token === 'ने' || token === 'ne') strong.push(before(at));
+    else if ((token === 'के' || token === 'ke') && ['यहां', 'यहा', 'पास', 'yahan', 'yaha', 'paas', 'pas'].includes(next)) strong.push(before(at));
+    else if (token === 'से' || token === 'se') strong.push(before(at));
+    else if (kw.statement.has(token) || ['gave', 'paid', 'owes', 'deducted', 'cut', 'pays'].includes(token)) strong.push(before(at));
+    else if (['for', 'from', 'with', 'at'].includes(token)) strong.push(after(at));
+    else if (['का', 'की', 'ka', 'ki'].includes(token)) weak.push(before(at));
+  });
+  return strong.find(Boolean) ?? weak.find(Boolean) ?? null;
+}
+
+// ---------- Dates and periods ----------
+
+function dateRef(tokens: string[], options: Options): { ref: string | null; unclear: boolean } {
+  const today = tokens.some((token) => kw.today.has(token));
+  const yesterday = tokens.some((token) => kw.yesterday.has(token));
+  const dayBefore = tokens.some((token) => kw.dayBefore.has(token));
+  const dayIndex = tokens.findIndex((token, at) => at > 0 && dayOfMonth.has(token) && /^\d{1,2}$/.test(tokens[at - 1]));
+  const found = [today, yesterday, dayBefore, dayIndex >= 0].filter(Boolean).length;
+  if (found > 1) return { ref: null, unclear: true };
+  if (today) return { ref: 'today', unclear: false };
+  if (yesterday) return { ref: 'yesterday', unclear: false };
+  if (!options.today) return { ref: null, unclear: dayBefore || dayIndex >= 0 };
+  const base = new Date(options.today + 'T00:00:00Z');
+  if (dayBefore) {
+    base.setUTCDate(base.getUTCDate() - 2);
+    return { ref: base.toISOString().slice(0, 10), unclear: false };
+  }
+  if (dayIndex >= 0) {
+    const day = Number(tokens[dayIndex - 1]);
+    if (day > base.getUTCDate()) base.setUTCDate(0); // a later day means last month
+    const ref = base.toISOString().slice(0, 8) + String(day).padStart(2, '0');
+    return diaryDate(ref, options.today) ? { ref, unclear: false } : { ref: null, unclear: true };
+  }
+  return { ref: null, unclear: false };
+}
+
+function periodRef(tokens: string[]): VoiceCommand['period_ref'] {
+  for (let at = 0; at < tokens.length - 1; at++) {
+    if (!kw.month.has(tokens[at + 1])) continue;
+    if (kw.thisWord.has(tokens[at])) return 'this_month';
+    if (kw.lastWord.has(tokens[at])) return 'last_month';
+  }
+  return null;
+}
+
+// ---------- Intent ----------
+
+const has = (tokens: string[], set: Set<string>) => tokens.some((token) => set.has(token));
+const rupees = (paise: number | undefined) => paise === undefined ? null : paise / 100;
+
+function command(intent: Intent, fields: Partial<VoiceCommand> = {}): VoiceCommand {
+  return { ...unknownCommand, ...fields, intent };
+}
+
+/** Turns one transcript into the parser JSON. Unstated fields are null; date_ref is not resolved yet. */
+export function parseUtterance(text: string, options: Options = {}): VoiceCommand {
+  const raw = tokenize(text);
+  const tokens = raw.map(normalizeWord);
+  if (!tokens.length) return command('UNKNOWN');
+  if (has(tokens, kw.outOfScope)) return command('UNKNOWN');
+
+  const employer_name = findEmployerName(raw, tokens, options);
+  const period_ref = periodRef(tokens);
+  const phrases = numberPhrases(tokens);
+
+  // Commands about the diary itself.
+  if (has(tokens, kw.undo) && (has(tokens, kw.lastEntry) || tokens.includes('undo'))) return command('UNDO_LAST');
+  if (has(tokens, kw.cancel) && !phrases.length) return command('CANCEL');
+  if ((has(tokens, kw.newWord) && has(tokens, kw.employerWord))
+    || (has(tokens, kw.add) && (has(tokens, kw.employerWord) || has(tokens, kw.nameWord)))) {
+    return employer_name ? command('ADD_EMPLOYER', { employer_name }) : command('CLARIFY');
+  }
+
+  // A hedge ("शायद", "500 या 600") means the amount is not certain: ask.
+  const hedged = has(tokens, kw.unsure) || phrases.some((phrase, index) =>
+    index > 0 && tokens.slice(phrases[index - 1].end + 1, phrase.start).some((token) => kw.or.has(token)));
+  if (hedged) return command('CLARIFY');
+
+  // Questions.
+  if (has(tokens, kw.account) && has(tokens, kw.check) || (has(tokens, kw.check) && has(tokens, kw.question))) {
+    return command('CHECK_DISCREPANCY', { employer_name, period_ref });
+  }
+  if (has(tokens, kw.question)) {
+    if (has(tokens, kw.earn)) return command('GET_EARNINGS', { employer_name, period_ref });
+    if (has(tokens, kw.pending) || tokens.some((token) => ['पैसा', 'पैसे', 'paisa', 'paise', 'money'].includes(token))) {
+      return command('GET_PENDING', { employer_name });
+    }
+    return command('CLARIFY', { employer_name });
+  }
+
+  // Events.
+  const date = dateRef(tokens, options);
+  const amounts: Partial<Record<Role, number>> = {};
+  const loose: number[] = [];
+  for (const phrase of phrases) {
+    const role = roleOf(phrase, phrases, tokens);
+    if (!role) loose.push(phrase.paise);
+    else if (amounts[role] !== undefined) return command('CLARIFY', { employer_name });
+    else amounts[role] = phrase.paise;
+  }
+  if (loose.length > 1) return command('CLARIFY', { employer_name });
+  const extra = loose[0];
+  const clarify = () => command('CLARIFY', { employer_name });
+  if (date.unclear) return clarify();
+  const date_ref = date.ref;
+
+  const absent = has(tokens, kw.leave) || tokens.some((token, at) => kw.not.has(token)
+    && tokens.slice(Math.max(0, at - 3), at + 3).some((near) => kw.went.has(near) || kw.work.has(near)));
+  const half = has(tokens, kw.half);
+  const workCue = has(tokens, kw.work) || amounts.wage !== undefined || amounts.overtime !== undefined || half || absent;
+  const attendance = absent ? 'absent' : half ? 'half' : 'full';
+
+  // A number without a role may fill one empty slot. If it cannot, the sentence is unclear: ask.
+  let extraUsed = extra === undefined;
+  const take = (value: number | undefined) => {
+    if (value !== undefined) return value;
+    if (extraUsed) return undefined;
+    extraUsed = true;
+    return extra;
+  };
+  const result = (intent: Intent, fields: Partial<VoiceCommand>) => extraUsed ? command(intent, fields) : clarify();
+  // Every amount spoken must be used by the chosen intent, or the worker is asked.
+  const only = (...allowed: Role[]) => roleOrder.every((role) => allowed.includes(role) || amounts[role] === undefined);
+
+  if (has(tokens, kw.advance)) {
+    const value = take(amounts.advance ?? amounts.paid);
+    if (workCue || value === undefined || !only('advance', 'paid') || (amounts.advance !== undefined && amounts.paid !== undefined)) return clarify();
+    return result('RECORD_ADVANCE', { employer_name, paid_rupees: rupees(value), date_ref });
+  }
+  if (has(tokens, kw.deduction)) {
+    const value = take(amounts.deduction);
+    if (value === undefined || !only('deduction')) return clarify();
+    return result('RECORD_DEDUCTION', { employer_name, deduction_rupees: rupees(value), date_ref });
+  }
+  if (has(tokens, kw.statement)) {
+    const value = take(amounts.earn ?? amounts.wage);
+    if (value === undefined || !only('earn', 'wage') || (amounts.earn !== undefined && amounts.wage !== undefined)) return clarify();
+    return result('RECORD_STATEMENT', { employer_name, stated_rupees: rupees(value), period_ref });
+  }
+  if (workCue) {
+    if (!only('wage', 'overtime', 'paid')) return clarify();
+    const wage = amounts.wage ?? (amounts.paid === undefined ? take(undefined) : undefined);
+    const paid = amounts.paid ?? (wage !== undefined ? take(undefined) : undefined);
+    const fields = {
+      employer_name, attendance: attendance as VoiceCommand['attendance'], date_ref,
+      wage_rupees: absent ? null : rupees(wage), overtime_rupees: absent ? null : rupees(amounts.overtime),
+    };
+    if (paid !== undefined) return result('RECORD_WORK_AND_PAYMENT', { ...fields, paid_rupees: rupees(paid) });
+    return result('RECORD_WORK', fields);
+  }
+  if (has(tokens, kw.paid) || amounts.paid !== undefined) {
+    const value = take(amounts.paid);
+    if (value === undefined || !only('paid')) return clarify();
+    return result('RECORD_PAYMENT', { employer_name, paid_rupees: rupees(value), date_ref });
+  }
+  return phrases.length || employer_name ? clarify() : command('UNKNOWN');
+}
+
+/**
+ * Same contract as the parse-command function: validated JSON with date_ref resolved to an
+ * Asia/Kolkata date. An impossible or future date becomes CLARIFY.
+ */
+export function understand(text: string, options: Options & { today: string }): VoiceCommand {
+  const parsed = voiceCommand.safeParse(parseUtterance(text.slice(0, 4096), options));
+  if (!parsed.success) return command('UNKNOWN');
+  const date = diaryDate(parsed.data.date_ref, options.today);
+  if (!date) return command('CLARIFY');
+  return { ...parsed.data, date_ref: date, employer_name: parsed.data.employer_name?.trim().slice(0, 80) || null };
+}

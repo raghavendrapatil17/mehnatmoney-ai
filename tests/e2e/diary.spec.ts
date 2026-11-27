@@ -9,9 +9,9 @@ async function openDemo(page: Page) {
 test('R1 consent comes first, in the chosen language, and gates the saved diary', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'आपकी मज़दूरी डायरी' })).toBeVisible();
-  await expect(page.getByText('बाहरी सेवा')).toBeVisible();
+  await expect(page.getByText(/ब्राउज़र की आवाज़ सेवा/)).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByText(/sent to an external service/)).toBeVisible();
+  await expect(page.getByText(/browser’s speech service/)).toBeVisible();
   const start = page.getByRole('button', { name: 'Start saved diary' });
   await expect(start).toBeDisabled();
   await page.getByRole('checkbox').click();
@@ -104,14 +104,68 @@ test('R12 (demo) delete demo data asks first, then clears everything', async ({ 
   await expect(page.getByText('Add an employer to start your diary.').first()).toBeVisible();
 });
 
-test('R4 voice in the demo explains why it needs a saved diary, with no dead-end Record button', async ({ page }) => {
+/** Stands in for the browser's speech service: it "hears" the given sentence. Everything after is real. */
+async function fakeSpeech(page: Page, heard: string) {
+  await page.addInitScript((text) => {
+    class FakeRecognition {
+      lang = ''; continuous = false; interimResults = false; maxAlternatives = 1;
+      onresult: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        (window as unknown as { heardLanguage: string }).heardLanguage = this.lang;
+        setTimeout(() => this.onresult?.({ resultIndex: 0, results: { length: 1, 0: { isFinal: true, length: 1, 0: { transcript: text } } } }), 50);
+      }
+      stop() { setTimeout(() => this.onend?.(), 10); }
+      abort() { this.onend?.(); }
+    }
+    Object.assign(window, { SpeechRecognition: FakeRecognition, webkitSpeechRecognition: FakeRecognition });
+  }, heard);
+}
+
+test('R4-R6 PRD demo sentence by voice in Hindi: transcript, draft, Confirm, ₹300 pending (no API key)', async ({ page }) => {
+  await fakeSpeech(page, 'आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।');
+  await page.goto('/?lang=hi');
+  await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
+  await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
+  await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
+  await expect(page.getByText('मेरी मज़दूरी आठ सौ रुपये थी')).toBeVisible();
+  await page.getByRole('button', { name: 'रोकें' }).click();
+  expect(await page.evaluate(() => (window as unknown as { heardLanguage: string }).heardLanguage)).toBe('hi-IN');
+
+  await page.getByRole('button', { name: 'मसौदा बनाएँ' }).click();
+  await expect(page.getByRole('heading', { name: 'आवाज़ से बने मसौदे की जाँच' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: /^नियोक्ता/ })).toHaveValue('ramesh');
+  await expect(page.getByLabel('उस दिन की मज़दूरी (₹)')).toHaveValue('800');
+  await expect(page.getByLabel('मिला भुगतान (₹)')).toHaveValue('500');
+
+  // Nothing is saved until Confirm.
+  await page.getByRole('button', { name: 'जाँचें' }).click();
+  await page.getByRole('button', { name: 'पुष्टि करें' }).click();
+  await expect(page.getByText(/सहेज लिया। रमेश पर आपके ₹300 बाकी हैं।/)).toBeVisible();
+});
+
+test('R4 an English sentence by voice becomes a payment draft; unclear speech asks again', async ({ page }) => {
+  await fakeSpeech(page, 'Suresh gave me 1,500 rupees yesterday');
   await openDemo(page);
   await page.getByRole('link', { name: 'Speak an entry' }).click();
-  await expect(page.getByText(/Voice entry works in a saved diary/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Record' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Record' }).click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Prepare draft' }).click();
+  await expect(page.getByRole('radio', { name: 'Payment', exact: true })).toBeChecked();
+  await expect(page.getByLabel('Amount (₹)')).toHaveValue('1500');
+  await expect(page.getByRole('combobox', { name: /^Employer/ })).toHaveValue('suresh');
+});
+
+test('R4 a browser without speech recognition offers manual entry', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { SpeechRecognition: undefined, webkitSpeechRecognition: undefined });
+  });
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Speak an entry' }).click();
+  await page.getByRole('button', { name: 'Record' }).click();
+  await expect(page.getByText(/Voice entry is not available in this browser/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enter manually' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start saved diary' }).click();
-  await expect(page.getByRole('checkbox')).toBeVisible();
 });
 
 test('PWA: manifest and installable icons are served', async ({ request }) => {

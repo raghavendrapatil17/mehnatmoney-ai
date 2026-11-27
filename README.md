@@ -5,7 +5,7 @@ A multilingual, voice-first wage diary for India's informal workers.
 
 **Status:** P0 is built: consent, Hindi/English, employers, manual and voice entry with confirmation, undo,
 balances and unpaid days, the discrepancy check, spoken replies, and Delete my data. It installs as a PWA.
-The hosted voice flow needs anonymous sign-ins and the Edge Function secrets below.
+Voice needs no API keys. Saved diaries need Supabase anonymous sign-ins (below).
 
 ## What it does
 
@@ -67,37 +67,33 @@ The demo keeps edits in the current tab. Wage comparison opens on the October sa
 
 4. Restart Vite after editing `.env.local`. Click **Start saved diary**, add an employer, then review and confirm an entry. Refresh and verify that it reappears in the same browser. The **Continue to demo** option uses tab-only sample data.
 
-## Record a Hindi voice entry
+## Voice entry (no API keys)
 
-1. Configure **Edge Functions → Secrets** for your voice provider. Both functions validate the Supabase session and check its daily AI quota.
+Voice uses the browser's own speech recognition and a rule-based parser, so it needs no keys and works
+in the demo too. Use Chrome on Android or Safari on iPhone; on a computer, Chrome or Edge. The page must be
+`localhost` or HTTPS for the microphone.
 
-   For **Microsoft Foundry**, use `VOICE_AI_PROVIDER=azure` and set these secrets:
+1. Run `npm run dev`, open the app, choose Hindi, and tap the large microphone button (or **Voice entry**).
+2. Tap **Record**, say “आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।”, then **Stop**.
+3. Check the transcript, tap **Prepare draft**, check the employer, date and amounts, then **Review** and **Confirm**.
+   The reply says ₹300 is pending for Ramesh.
 
-   - `AZURE_OPENAI_ENDPOINT` is the HTTPS resource endpoint from Foundry, such as `https://YOUR-RESOURCE.openai.azure.com` or `https://YOUR-RESOURCE.services.ai.azure.com`.
-   - `AZURE_OPENAI_TRANSCRIBE_DEPLOYMENT` is the exact name of an Azure OpenAI audio transcription deployment.
-   - `AZURE_OPENAI_INTENT_DEPLOYMENT` is the exact name of a text deployment that supports the Responses API and Structured Outputs.
-   - `AZURE_OPENAI_API_KEY` is the resource key. If the resource key is already saved as `OPENAI_API_KEY`, Azure mode can use that value until you move it to `AZURE_OPENAI_API_KEY`.
+The parser is in `src/lib/ruleParser.ts`. `npm test` runs it on every phrase in `tests/utterances.json` and prints
+intent and amount accuracy. Firefox has no speech recognition, so it shows manual entry.
 
-   For **OpenAI directly**, use `VOICE_AI_PROVIDER=openai` or omit it. Set `OPENAI_API_KEY`, `OPENAI_TRANSCRIBE_MODEL` and `OPENAI_INTENT_MODEL`.
+The speech service belongs to the browser: Chrome sends audio to Google, Safari to Apple. The app itself never
+receives, stores or logs audio or transcripts. The consent screen says this.
 
-   Deploy the functions after applying the schema. `delete-account` uses the service key that Supabase
-   injects into Edge Functions; never put that key in the frontend.
+### Optional: OpenAI voice path
 
-   ```powershell
-   npx.cmd supabase functions deploy transcribe parse-command delete-account --remote=YOUR_PROJECT_REF --use-api
-   ```
+The Edge Functions `transcribe` and `parse-command` remain for anyone who wants OpenAI instead. Set
+`VITE_VOICE_ENGINE=server` in `.env.local`, then set `VOICE_AI_PROVIDER=openai`, `OPENAI_API_KEY`,
+`OPENAI_TRANSCRIBE_MODEL` and `OPENAI_INTENT_MODEL` in Edge Function secrets (or the `AZURE_OPENAI_*` settings
+with `VOICE_AI_PROVIDER=azure`) and deploy:
 
-2. Open the saved diary, add an employer named रमेश, and select **Voice entry**. Record “आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।” Choose **Prepare draft**, check the employer, date and amounts, select **Review**, and then **Confirm**. For a new employer, the balance should show ₹300 pending.
-3. For an HTTPS phone test, link a Vercel preview with the Vite preset and Node.js 24. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Preview environment variables, then run `npx.cmd vercel deploy`. Open the returned HTTPS URL in Android Chrome and start a saved diary in that browser. Repeat on iPhone Safari if available.
-4. For the transcription smoke test, check five usable transcripts. Check that names, times, and amounts are preserved where present.
-
-   - आज मैंने रमेश के यहाँ काम किया।
-   - आज मेरी मज़दूरी आठ सौ रुपये थी।
-   - रमेश ने मुझे पाँच सौ रुपये दिए।
-   - कल मैंने आधा दिन काम किया।
-   - इस महीने मुझे दो हज़ार रुपये एडवांस मिले।
-
-The page and function do not save or log the audio or transcript. Audio stops at 30 seconds. A draft with an unmatched employer requires a manual selection. You can also enter the details manually from the voice screen.
+```powershell
+npx.cmd supabase functions deploy transcribe parse-command delete-account --remote=YOUR_PROJECT_REF --use-api
+```
 
 ## Demo script setup
 

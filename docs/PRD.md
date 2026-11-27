@@ -69,12 +69,16 @@ All amounts are integer paise. Code calculates; the AI never does.
 
 ## 6. Voice and AI design
 
-1. The app records audio.
-2. Edge Function `transcribe` returns text. Audio is not stored.
-3. Edge Function `parse-command` returns the JSON below.
-4. The app validates it, finds the employer and date, and shows a confirmation.
-5. On Confirm, the app calls `save_entry` with one new UUID, reused on retries.
-6. The reply is built from a fixed Hindi/English template using database values.
+Decision (27 November 2026): no API keys. Voice uses the browser's speech recognition and a rule-based parser.
+
+1. The browser's speech recognition (Web Speech API, `hi-IN` or `en-IN`) turns speech into text. Chrome uses Google's speech service and Safari uses Apple's. The app does not receive, store or log audio.
+2. A rule-based parser in the app (`src/lib/ruleParser.ts`) returns the JSON below. It runs on the phone and needs no network.
+3. The app validates it with Zod, finds the employer and date, and shows a confirmation.
+4. On Confirm, the app calls `save_entry` with one new UUID, reused on retries.
+5. The reply is built from a fixed Hindi/English template using stored values.
+
+Browsers without speech recognition (for example Firefox) show manual entry. The optional OpenAI path
+(Edge Functions `transcribe` and `parse-command`) stays in the code, switched off; set `VITE_VOICE_ENGINE=server` and its secrets to use it.
 
 **Intents:** `ADD_EMPLOYER`, `RECORD_WORK`, `RECORD_PAYMENT`, `RECORD_ADVANCE`, `RECORD_WORK_AND_PAYMENT`, `RECORD_DEDUCTION`, `RECORD_STATEMENT`, `GET_PENDING`, `GET_EARNINGS`, `CHECK_DISCREPANCY`, `UNDO_LAST`, `CANCEL`, `CLARIFY`, `UNKNOWN`.
 
@@ -101,7 +105,7 @@ All amounts are integer paise. Code calculates; the AI never does.
 - `wage_rupees` is the amount stated for that day. For a half day with a stated amount, save twice that amount as the daily rate. With no amount, use the employer's default rate, or ask.
 - For `CHECK_DISCREPANCY`, use the latest statement for that employer and period, or ask for the stated amount.
 - `UNDO_LAST` also needs confirmation.
-- The app, not the AI, matches names to employers (including Hindi/English spellings) and asks if unsure. It never creates an employer silently.
+- The app, not the parser, matches names to employers (including Hindi/English spellings) and asks if unsure. It never creates an employer silently.
 - In past-tense speech "कल" means yesterday. If unclear, ask.
 
 ## 7. Screens
@@ -117,10 +121,10 @@ All amounts are integer paise. Code calculates; the AI never does.
 ## 8. Security and privacy
 
 - Row-level security on all tables; no direct deletes of financial records.
-- OpenAI key only in server secrets. Edge Functions require a signed-in user.
-- 100 AI requests per user per day (one voice command uses 2). Also set a spending limit on the OpenAI account, because anonymous users can create new accounts.
-- Limit audio size and length. Do not log audio or transcripts.
-- Consent text says that audio is sent to an external service for transcription.
+- No API keys in the default voice path. Edge Functions require a signed-in user.
+- Optional OpenAI path only: key in server secrets, 100 AI requests per user per day (one voice command uses 2), and a spending limit on the OpenAI account.
+- Recording stops at 30 seconds. Do not store or log audio or transcripts.
+- Consent text says that the browser's speech service (Google in Chrome, Apple in Safari) turns speech into text.
 - Anonymous sign-in is for the demo only: signing out or clearing the browser loses access to the data.
 - Review duties under the DPDP Act and Rules before a real pilot.
 

@@ -34,10 +34,16 @@
 
 ## Automated: browser (`npm run test:e2e`, Playwright, Pixel 7 viewport)
 
-R1 consent gate and language, R6 confirm-then-save with the ₹300 reply, R9 undo, R10 ₹2,000 shortfall,
+R1 consent gate and language, R4-R6 the Hindi demo sentence by voice (speech service faked, everything after it real),
+an English voice payment, a browser without speech recognition, R6 confirm-then-save with the ₹300 reply, R9 undo, R10 ₹2,000 shortfall,
 R3 add employer and unpaid days, UI-08 duplicate day, R12 demo deletion, PWA icons.
 
-## AI parser
+## Parser
+
+The default parser is rule-based (`src/lib/ruleParser.ts`). `npm test` runs it on every phrase in
+`tests/utterances.json`, prints intent and amount accuracy, and fails below the PRD targets. Today: 24/24 intents,
+14/14 amounts. PARSE-01..06 add browser-style transcripts (digits, ₹, commas), romanized Hindi, English, hedged
+amounts, dates and prompt-injection text.
 
 `tests/utterances.json` holds 24 starting phrases. Report intent accuracy and amount accuracy separately. On a set this small, 98% amount accuracy means no amount errors. Test typed text first, then real recordings with background noise.
 

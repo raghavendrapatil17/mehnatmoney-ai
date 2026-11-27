@@ -52,7 +52,7 @@ async function callVoiceFunction(
   }
 }
 
-export function VoiceTest({ connected, language, onCommand, onManual }: {
+export function ServerVoice({ connected, language, onCommand, onManual }: {
   connected: boolean;
   language: Language;
   onCommand: (command: VoiceCommand) => VoiceFeedback | null;
@@ -179,7 +179,7 @@ export function VoiceTest({ connected, language, onCommand, onManual }: {
   return (
     <Card aria-labelledby="voice-heading">
       <CardTitle as="h1" id="voice-heading">{t('voice')}</CardTitle>
-      <p className="m-0">{t('instructions')}</p>
+      <p className="m-0">{t('instructionsServer')}</p>
       <button type="button" onClick={listening ? stop : record} disabled={status !== 'idle' && !listening}
         aria-pressed={listening}
         className={cn('mx-auto flex size-40 flex-col items-center justify-center gap-2 rounded-full text-lg font-extrabold shadow-lg',

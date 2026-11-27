@@ -16,7 +16,14 @@ import type { CompareState } from '@/features/compare/ComparePage';
 import type { EntryState } from '@/features/entries/EntryPage';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand';
-import { VoiceTest, type VoiceFeedback } from './VoiceTest';
+import { BrowserVoice } from './BrowserVoice';
+import { ServerVoice, type VoiceFeedback } from './ServerVoice';
+
+/**
+ * "browser" (default): the browser's speech recognition and the rule parser, no API keys, works in the demo.
+ * "server": the OpenAI transcribe and parse-command Edge Functions, which need keys and a saved diary.
+ */
+const engine = import.meta.env.VITE_VOICE_ENGINE === 'server' ? 'server' : 'browser';
 
 /** PRD screen 3: listen, show the transcript, and turn the parsed command into a draft or an answer. */
 export function VoicePage() {
@@ -76,6 +83,11 @@ export function VoicePage() {
     }
   }
 
+  if (engine === 'browser') {
+    return <BrowserVoice language={language} employers={data?.employers.filter((employer) => !employer.archived) ?? []}
+      onCommand={handleCommand} onManual={() => navigate('/entries/new')} />;
+  }
+
   // The demo has no signed-in user, so the server would refuse every recording. Say why, and offer the way forward.
   if (mode !== 'connected') return <Card>
     <CardTitle as="h1">{t('voice')}</CardTitle>
@@ -86,6 +98,6 @@ export function VoicePage() {
     </div>
   </Card>;
 
-  return <VoiceTest connected language={language} onCommand={handleCommand}
+  return <ServerVoice connected language={language} onCommand={handleCommand}
     onManual={() => navigate('/entries/new')} />;
 }
