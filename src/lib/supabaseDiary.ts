@@ -87,7 +87,8 @@ export async function loadDiary(): Promise<DiaryData> {
   const [employers, work, payments, deductions, statements, balances, dues] = await Promise.all([
     allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null }>(
       'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at'),
-    allRows<Row & { work_date: string; earned_paise: number }>('work_logs', common + 'work_date,earned_paise'),
+    allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number }>(
+      'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise'),
     allRows<Row & { payment_date: string; amount_paise: number; kind: 'wage' | 'advance' }>(
       'payments', common + 'payment_date,amount_paise,kind'),
     allRows<Row & { deduction_date: string; amount_paise: number }>('deductions', common + 'deduction_date,amount_paise'),
@@ -113,7 +114,10 @@ export async function loadDiary(): Promise<DiaryData> {
       opening: row.opening_balance_paise, archived: Boolean(row.archived_at),
     })),
     entries: [
-      ...work.map((row) => entry(row, 'work', row.work_date, row.earned_paise)),
+      ...work.map((row) => ({
+        ...entry(row, 'work', row.work_date, Number(row.earned_paise)),
+        work: { attendance: row.attendance, rate: Number(row.daily_rate_paise ?? 0), overtime: Number(row.overtime_paise) },
+      })),
       ...payments.map((row) => entry(row, row.kind === 'wage' ? 'payment' : 'advance', row.payment_date, row.amount_paise)),
       ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
       ...statements.map((row) => entry(row, 'statement', row.period_start, row.stated_earnings_paise)),

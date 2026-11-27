@@ -10,6 +10,8 @@ export type Entry = {
   voided?: boolean;
   sample?: boolean;
   commandId?: string | null;
+  /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */
+  work?: { attendance: Attendance; rate: number; overtime: number };
 };
 
 export type Balance = { pending: number; advance: number };
@@ -98,6 +100,7 @@ export function sampleEntriesFor(month: string, employerId: string): Entry[] {
       day: month + '-' + String(index + 1).padStart(2, '0'),
       amount: SAMPLE_DAILY_RATE,
       sample: true,
+      work: { attendance: 'full', rate: SAMPLE_DAILY_RATE, overtime: 0 },
     })),
     { id: 'paid', employerId, kind: 'payment', day: month + '-26', amount: 1_600_000, sample: true },
     { id: 'stated', employerId, kind: 'statement', day: month + '-01', amount: 1_800_000, sample: true },
@@ -115,4 +118,61 @@ export function demoDiaryData(employers: Employer[], entries: Entry[]): DiaryDat
     balances: Object.fromEntries(employers.map((employer) => [employer.id, employerBalance(employer, entries)])),
     dues: employers.flatMap((employer) => workDues(employer, entries)).sort((a, b) => a.day.localeCompare(b.day)),
   };
+}
+
+export type MonthRow = {
+  employerId: string;
+  /** Days with paid work (full or half). */
+  days: number;
+  earned: number;
+  /** Wage payments received in the month. */
+  received: number;
+  advances: number;
+  deducted: number;
+  /** Earned minus agreed deductions, as in the discrepancy check. */
+  expected: number;
+};
+
+/** One month per employer and in total. All amounts are integer paise; nothing is rounded. */
+export function monthSummary(entries: Entry[], employers: Employer[], month: string) {
+  const empty = (employerId: string): MonthRow =>
+    ({ employerId, days: 0, earned: 0, received: 0, advances: 0, deducted: 0, expected: 0 });
+  const rows = employers.map((employer) => {
+    const row = empty(employer.id);
+    for (const entry of entries) {
+      if (entry.employerId !== employer.id || entry.voided || !entry.day.startsWith(month)) continue;
+      if (entry.kind === 'work') {
+        row.earned += entry.amount;
+        if (entry.amount > 0) row.days++;
+      } else if (entry.kind === 'payment') row.received += entry.amount;
+      else if (entry.kind === 'advance') row.advances += entry.amount;
+      else if (entry.kind === 'deduction') row.deducted += entry.amount;
+    }
+    row.expected = row.earned - row.deducted;
+    return row;
+  }).filter((row) => row.days || row.earned || row.received || row.advances || row.deducted);
+  const total = rows.reduce((sum, row) => ({
+    ...sum, days: sum.days + row.days, earned: sum.earned + row.earned, received: sum.received + row.received,
+    advances: sum.advances + row.advances, deducted: sum.deducted + row.deducted, expected: sum.expected + row.expected,
+  }), empty('total'));
+  return { rows, total };
+}
+
+/** The oldest work day that still has money due, for the overdue note. */
+export function oldestUnpaid(dues: DueDay[], employerId: string) {
+  return dues.filter((due) => due.employerId === employerId && due.due > 0)
+    .reduce<DueDay | undefined>((oldest, due) => !oldest || due.day < oldest.day ? due : oldest, undefined);
+}
+
+/** Whole days from one YYYY-MM-DD to another (both India calendar dates). */
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86_400_000);
+}
+
+/** Yesterday's work entries that can be repeated today, unless today already has work for that employer. */
+export function repeatableYesterday(entries: Entry[], today: string, yesterday: string) {
+  const workedToday = new Set(entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === today)
+    .map((entry) => entry.employerId));
+  return entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === yesterday
+    && entry.work && !workedToday.has(entry.employerId));
 }

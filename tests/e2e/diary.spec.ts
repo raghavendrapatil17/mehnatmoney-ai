@@ -58,7 +58,8 @@ test('R9 undo cancels the last entry after a confirmation and keeps it in histor
 
 test('R10 sample month: ₹4,000 pending and ₹2,000 possible shortfall shown separately', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'Wage comparison' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Summary' }).click();
+  await page.getByRole('link', { name: 'Compare with employer’s statement' }).click();
   await expect(page.getByText('Possible shortfall ₹2,000', { exact: true })).toBeVisible();
   await expect(page.getByText(/25 days recorded, ₹20,000 expected, ₹18,000 stated/)).toBeVisible();
   await expect(page.getByText('₹4,000')).toBeVisible();
@@ -105,8 +106,9 @@ test('R12 (demo) delete demo data asks first, then clears everything', async ({ 
 });
 
 /** Stands in for the browser's speech service: it "hears" the given sentence. Everything after is real. */
-async function fakeSpeech(page: Page, heard: string) {
-  await page.addInitScript((text) => {
+async function fakeSpeech(page: Page, heard: string | string[]) {
+  await page.addInitScript((said) => {
+    const queue = Array.isArray(said) ? [...said] : [said];
     class FakeRecognition {
       lang = ''; continuous = false; interimResults = false; maxAlternatives = 1;
       onresult: ((event: unknown) => void) | null = null;
@@ -114,6 +116,7 @@ async function fakeSpeech(page: Page, heard: string) {
       onend: (() => void) | null = null;
       start() {
         (window as unknown as { heardLanguage: string }).heardLanguage = this.lang;
+        const text = queue.length > 1 ? queue.shift()! : queue[0];
         setTimeout(() => this.onresult?.({ resultIndex: 0, results: { length: 1, 0: { isFinal: true, length: 1, 0: { transcript: text } } } }), 50);
       }
       stop() { setTimeout(() => this.onend?.(), 10); }
@@ -172,4 +175,123 @@ test('PWA: manifest and installable icons are served', async ({ request }) => {
   const icon = await request.get('/pwa-192x192.png');
   expect(icon.ok()).toBe(true);
   expect(icon.headers()['content-type']).toContain('image/png');
+});
+
+/** Today and yesterday as India calendar dates, as the app sees them. */
+function kolkataDays() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const date = new Date(today + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() - 1);
+  return { today, yesterday: date.toISOString().slice(0, 10) };
+}
+
+const ramesh = (page: Page) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^रमेश/ }) });
+
+test('GUIDE first-run guide: three steps, can be skipped, stays hidden afterwards', async ({ page }) => {
+  await openDemo(page);
+  await expect(page.getByText('How MehnatMoney works · Step 1 of 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('heading', { name: 'Speak what happened' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start my diary' }).click();
+  await expect(page.getByText(/How MehnatMoney works/)).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue to demo' }).click();
+  await expect(page.getByRole('heading', { name: 'Wage overview' })).toBeVisible();
+  await expect(page.getByText(/How MehnatMoney works/)).toHaveCount(0);
+});
+
+test('QUICK employer shortcuts open a filled form; work today then shows as recorded', async ({ page }) => {
+  await openDemo(page);
+  await ramesh(page).getByRole('link', { name: 'Got paid' }).click();
+  await expect(page.getByRole('radio', { name: 'Payment', exact: true })).toBeChecked();
+  await expect(page.getByRole('combobox', { name: /^Employer/ })).toHaveValue('ramesh');
+  await page.getByLabel('Amount (₹)').fill('200');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('Today', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('link', { name: /रमेश.*Advance held.*₹200/ })).toBeVisible();
+
+  await ramesh(page).getByRole('link', { name: 'Worked today' }).click();
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. रमेश owes you ₹600.')).toBeVisible();
+  await expect(ramesh(page).getByText('Today recorded')).toBeVisible();
+  await expect(ramesh(page).getByRole('link', { name: 'Worked today' })).toHaveCount(0);
+});
+
+test('REPEAT same as yesterday copies attendance and rate for today, with Confirm', async ({ page }) => {
+  const { yesterday } = kolkataDays();
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByLabel('Date').fill(yesterday);
+  await page.getByRole('combobox', { name: /^Attendance/ }).selectOption('half');
+  await page.getByLabel('Daily rate (₹)').fill('900');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+
+  const repeat = page.getByRole('link', { name: /Same as yesterday: रमेश.*Half day, ₹900 a day/ });
+  await repeat.click();
+  await expect(page.getByRole('combobox', { name: /^Attendance/ })).toHaveValue('half');
+  await expect(page.getByLabel('Daily rate (₹)')).toHaveValue('900');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. रमेश owes you ₹900.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Same as yesterday/ })).toHaveCount(0);
+});
+
+test('SUMMARY month totals, WhatsApp text, and the way on to the comparison', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Summary' }).click();
+  await expect(page.getByRole('heading', { name: 'Monthly summary' })).toBeVisible();
+  await expect(page.getByText('October 2026', { exact: true })).toBeVisible();
+  const totals = page.getByRole('region').or(page.locator('section')).first();
+  await expect(totals.getByText('25').first()).toBeVisible();
+  await expect(totals.getByText('₹20,000').first()).toBeVisible();
+  await expect(totals.getByText('₹16,000').first()).toBeVisible();
+  const href = await page.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href');
+  const shared = decodeURIComponent(href!.replace('https://wa.me/?text=', ''));
+  expect(shared).toContain('सुरेश: 25 days, earned ₹20,000, received ₹16,000. Pending ₹4,000.');
+  expect(shared).toContain('Self-recorded, not legal proof.');
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(page.getByText('Nothing recorded in this month.')).toBeVisible();
+});
+
+test('OVERDUE the oldest unpaid day and how long it has waited, as information only', async ({ page }) => {
+  await openDemo(page);
+  const suresh = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^सुरेश/ }) });
+  await expect(suresh.getByText(/Unpaid since \d+ days ago/)).toBeVisible();
+  await page.getByRole('link', { name: /^सुरेश/ }).click();
+  await expect(page.getByText(/Oldest unpaid day: 21 October \(\d+ days ago\)/)).toBeVisible();
+  await expect(page.getByText('This is information from your own diary, not legal advice.')).toBeVisible();
+});
+
+test('VOICE-YES saying "हाँ" on the confirm screen saves; "नहीं" saves nothing', async ({ page }) => {
+  await fakeSpeech(page, ['आज रमेश के यहाँ काम किया, मज़दूरी 800 रुपये', 'हाँ']);
+  await page.goto('/?lang=hi');
+  await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
+  await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
+  await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
+  await page.getByRole('button', { name: 'रोकें' }).click();
+  await page.getByRole('button', { name: 'मसौदा बनाएँ' }).click();
+  await page.getByRole('button', { name: 'जाँचें' }).click();
+  await expect(page.getByText('आज', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'बोलकर जवाब दें (हाँ / नहीं)' }).click();
+  await expect(page.getByText(/सहेज लिया। रमेश पर आपके ₹800 बाकी हैं।/)).toBeVisible();
+});
+
+test('VOICE-NO saying "नहीं" cancels and nothing is saved', async ({ page }) => {
+  await fakeSpeech(page, ['आज रमेश के यहाँ काम किया, मज़दूरी 800 रुपये', 'नहीं']);
+  await page.goto('/?lang=hi');
+  await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
+  await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
+  await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
+  await page.getByRole('button', { name: 'रोकें' }).click();
+  await page.getByRole('button', { name: 'मसौदा बनाएँ' }).click();
+  await page.getByRole('button', { name: 'जाँचें' }).click();
+  await page.getByRole('button', { name: 'बोलकर जवाब दें (हाँ / नहीं)' }).click();
+  await expect(page.getByText('रद्द किया। कुछ सहेजा नहीं गया।')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^रमेश.*₹0/ })).toBeVisible();
 });

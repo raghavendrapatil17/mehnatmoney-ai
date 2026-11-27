@@ -11,6 +11,7 @@ import { todayInKolkata } from '@/lib/demoLedger';
 import { supabase } from '@/lib/supabaseDiary';
 import { t } from '@/locales/i18n';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';
+import { resetGuide } from '@/features/home/Guide';
 
 /** PRD screen 7: language and delete my data (R12). */
 export function SettingsPage() {
@@ -44,6 +45,7 @@ export function SettingsPage() {
         <div className="flex flex-col gap-2"><span className="font-semibold">{t('language')}</span><LanguageSwitch /></div>
         <p className="m-0">{t(mode === 'connected' ? 'connectedNotice' : 'privacy')}</p>
         {mode === 'demo' && supabase && <Button variant="outline" className="self-start" onClick={leave}>{t('connectDiary')}</Button>}
+        <Button variant="outline" className="self-start" onClick={() => { resetGuide(); navigate('/'); }}>{t('showGuide')}</Button>
       </CardContent>
     </Card>
 

@@ -10,10 +10,10 @@ import { speak } from '@/lib/speech';
 import { t } from '@/locales/i18n';
 
 export function Facts({ items }: { items: [string, ReactNode][] }) {
-  return <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+  return <dl className="m-0 grid grid-cols-2 gap-2 sm:gap-3">
     {items.map(([label, value]) => <div key={label} className="rounded-lg bg-muted px-4 py-3">
       <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
-      <dd className="m-0 text-2xl font-bold">{value}</dd>
+      <dd className="m-0 text-xl font-bold break-words sm:text-2xl">{value}</dd>
     </div>)}
   </dl>;
 }
@@ -53,6 +53,6 @@ export function ConfirmActions({ onConfirm, onEdit, onCancel, busy, confirmLabel
 
 /** One-off messages carried in navigation state, so they belong to the page they were sent to. */
 export type Flash = {
-  notice?: 'saved' | 'stored' | 'undone' | 'deleted' | 'accountDeleted' | 'sampleAdded';
+  notice?: 'saved' | 'stored' | 'undone' | 'deleted' | 'accountDeleted' | 'sampleAdded' | 'notSaved';
   reply?: string;
 };

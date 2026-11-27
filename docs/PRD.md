@@ -35,6 +35,8 @@ These are assumptions. Interview 3 to 5 workers to check them.
 
 Data export is deferred only for the demo. Add it before any real pilot.
 
+Status (27 November 2026): P0 is built. All P1 items were approved and built: "Same as yesterday", a WhatsApp text summary (share sheet, no WhatsApp API), spoken "haan / nahin" confirmation, the monthly summary screen and overdue wage information (information only). UX additions: a skippable first-run guide, per-employer quick actions and friendly dates (आज, कल, 5 नवंबर).
+
 ## 4. Requirements and acceptance criteria
 
 | ID | Requirement | Done when |
@@ -117,6 +119,7 @@ Browsers without speech recognition (for example Firefox) show manual entry. The
 5. Employers and employer detail with unpaid days and undo
 6. Discrepancy check
 7. Settings: language, delete my data
+8. Monthly summary (P1): per month and employer, with a WhatsApp share
 
 ## 8. Security and privacy
 

@@ -7,6 +7,19 @@ A multilingual, voice-first wage diary for India's informal workers.
 balances and unpaid days, the discrepancy check, spoken replies, and Delete my data. It installs as a PWA.
 Voice needs no API keys. Saved diaries need Supabase anonymous sign-ins (below).
 
+## Screens
+
+| Screen | What the worker can do |
+|---|---|
+| Consent | Choose Hindi or English, read what is stored and where speech goes, agree, or try the demo |
+| Home | Total pending, this month's earnings, a large microphone button, a first-run guide, "Same as yesterday", and per-employer shortcuts (Worked today, Got paid, Advance) with how long the oldest unpaid day has waited |
+| Voice entry | Speak; see the transcript; get a draft to check |
+| Record entry | Every record type by hand, large controls; confirm screen read aloud; answer "haan / nahin" by voice |
+| Employers | Add employers; per employer: balance, unpaid days, overdue note, history, cancel an entry, compare wages |
+| Summary | Month by month: days, earned, received, advances, deductions, pending; share on WhatsApp |
+| Wage comparison | Days recorded, expected, stated and the difference, apart from pending |
+| Settings | Language, show the guide again, sample data, delete my data |
+
 ## What it does
 
 - Record work, payments, advances and deductions by voice or touch

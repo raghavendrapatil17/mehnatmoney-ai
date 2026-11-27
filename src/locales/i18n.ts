@@ -105,10 +105,30 @@ function updateDocument(language: Language) {
 
 const storageKey = 'mehnatmoney.language';
 
-/** ?lang=en|hi wins (handy for links and tests), then the last choice on this device, then Hindi. */
+function remember(language: Language) {
+  try {
+    localStorage.setItem(storageKey, language);
+  } catch {
+    // Private browsing can block storage; the choice still applies to this visit.
+  }
+}
+
+function remembered() {
+  try {
+    return localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ?lang=en|hi wins (handy for shared links and tests) and is remembered, so a reload keeps it.
+ * Otherwise the last choice on this device, then Hindi.
+ */
 export async function initializeLocale(): Promise<Language> {
-  const requested = new URLSearchParams(location.search).get('lang') ?? localStorage.getItem(storageKey);
-  const language = requested === 'en' ? 'en' : 'hi';
+  const fromLink = new URLSearchParams(location.search).get('lang');
+  const language = (fromLink ?? remembered()) === 'en' ? 'en' : 'hi';
+  if (fromLink === 'en' || fromLink === 'hi') remember(language);
   await setupI18n(language);
   updateDocument(language);
   return language;
@@ -117,11 +137,7 @@ export async function initializeLocale(): Promise<Language> {
 export async function setLocale(language: Language) {
   await i18next.changeLanguage(language);
   updateDocument(language);
-  try {
-    localStorage.setItem(storageKey, language);
-  } catch {
-    // Private browsing can block storage; the choice still applies to this visit.
-  }
+  remember(language);
 }
 
 export const t = i18next.t.bind(i18next);

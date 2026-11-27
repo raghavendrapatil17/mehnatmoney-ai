@@ -1,4 +1,4 @@
-import { House, Mic, PencilLine, Scale, Settings, Users } from 'lucide-react';
+import { CalendarDays, House, Mic, PencilLine, Settings, Users } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { ReplyBox, type Flash } from '@/components/diary';
@@ -14,7 +14,7 @@ const links = [
   { to: '/voice', key: 'voice', icon: Mic },
   { to: '/entries/new', key: 'move', icon: PencilLine },
   { to: '/employers', key: 'employers', icon: Users },
-  { to: '/compare', key: 'discrepancy', icon: Scale },
+  { to: '/summary', key: 'summaryNav', icon: CalendarDays },
   { to: '/settings', key: 'settings', icon: Settings },
 ] as const;
 

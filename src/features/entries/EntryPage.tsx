@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { UserPlus, Volume2 } from 'lucide-react';
+import { Mic, UserPlus, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { ConfirmActions, EmployerPicker, Facts, type Flash } from '@/components/diary';
@@ -11,7 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { parsePaise, todayInKolkata, workAmount, type Attendance, type EntryKind } from '@/lib/demoLedger';
-import { formatMoney } from '@/lib/format';
+import { createRecognition, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
+import { formatDay } from '@/lib/dates';
+import { formatMoney, formatMonth, type Language } from '@/lib/format';
+import { readAnswer } from '@/lib/yesNo';
 import { savedReply } from '@/lib/reply';
 import { speak } from '@/lib/speech';
 import type { EntryDraft } from '@/lib/supabaseDiary';
@@ -22,7 +25,12 @@ import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';
 
 const kinds: EntryFormKind[] = ['work', 'payment', 'workAndPayment', 'advance', 'deduction', 'statement'];
 
-export type EntryState = { voice?: VoiceEntryFields; spokenName?: string; employerId?: string; kind?: EntryKind };
+export type EntryState = {
+  voice?: VoiceEntryFields;
+  spokenName?: string;
+  /** Quick actions and "Same as yesterday": fields filled in, still reviewed and confirmed. */
+  prefill?: { kind?: EntryFormKind; employerId?: string; attendance?: Attendance; amount?: string; overtime?: string };
+};
 
 /** R6 and R7: every record type by hand or from a voice draft, always confirmed before saving. */
 export function EntryPage() {
@@ -35,17 +43,26 @@ export function EntryPage() {
   const employers = data?.employers.filter((employer) => !employer.archived) ?? [];
   const match = voice ? matchVoiceEmployer(state.spokenName ?? null, employers) : { candidates: [] };
 
-  const [employerId, setEmployerId] = useState(voice ? voice.employerId : state.employerId || employers[0]?.id || '');
-  const [kind, setKind] = useState<EntryFormKind>(voice?.kind ?? state.kind ?? 'work');
+  const prefill = state.prefill ?? {};
+  const [employerId, setEmployerId] = useState(voice ? voice.employerId : prefill.employerId || employers[0]?.id || '');
+  const [kind, setKind] = useState<EntryFormKind>(voice?.kind ?? prefill.kind ?? 'work');
   const [day, setDay] = useState(voice?.day ?? today);
   const [month, setMonth] = useState(voice?.month ?? today.slice(0, 7));
-  const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : 'full');
-  const [amount, setAmount] = useState(voice?.amount ?? '');
-  const [overtime, setOvertime] = useState(voice?.overtime ?? '');
+  const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? 'full');
+  const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
+  const [overtime, setOvertime] = useState(voice?.overtime ?? prefill.overtime ?? '');
   const [payment, setPayment] = useState(voice?.payment ?? '');
   const [draft, setDraft] = useState<EntryDraft | null>(null);
   const [error, setError] = useState<'invalid' | 'duplicate' | null>(null);
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
+  const readFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draft || draft.source !== 'voice' || readFor.current === draft.id) return;
+    readFor.current = draft.id;
+    const employerName = data?.employers.find((item) => item.id === draft.employerId)?.name ?? '';
+    setVoiceUnavailable(!speak(draftFacts(draft, employerName, language).map(([label, value]) => label + ' ' + value)
+      .join('. ') + '. ' + t('confirmQuestion'), language));
+  }, [draft, data, language]);
   if (!data) return <p>{t('loading')}</p>;
 
   const employer = employers.find((item) => item.id === employerId);
@@ -102,19 +119,21 @@ export function EntryPage() {
     navigate('/', { state: { notice: mode === 'connected' ? 'stored' : 'saved', reply } satisfies Flash });
   }
 
+  function cancel() {
+    navigate('/', { state: { notice: 'notSaved' } satisfies Flash });
+  }
+
   if (draft && employer) {
-    const combined = draft.paymentAmount !== undefined;
-    const items: [string, ReactNode][] = [
-      [t('employer'), employer.name], [t('type'), t(combined ? 'workAndPayment' : draft.kind)],
-      [draft.kind === 'statement' ? t('period') : t('date'), draft.kind === 'statement' ? draft.day.slice(0, 7) : draft.day],
-      [t(combined ? 'earnedAmount' : 'entryTotal'), formatMoney(draft.amount, language)],
-    ];
-    if (draft.work) items.push([t('attendance'), t(draft.work.attendance)]);
-    if (combined) items.push([t('paidAmount'), formatMoney(draft.paymentAmount!, language)]);
+    const items = draftFacts(draft, employer.name, language);
     return <Card>
       <CardTitle as="h1">{t('reviewEntry')}</CardTitle>
       <Facts items={items} />
-      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={() => navigate('/')} />
+      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />
+      {draft.source === 'voice' && <VoiceAnswer language={language} busy={busy} onAnswer={(answer) => {
+        if (answer === 'yes') void confirm();
+        else if (answer === 'no') cancel();
+        else setDraft(null);
+      }} />}
       <Button variant="outline" className="self-start" onClick={() =>
         setVoiceUnavailable(!speak(items.map(([label, value]) => label + ' ' + value).join('. '), language))}>
         <Volume2 />{t('read')}
@@ -179,4 +198,68 @@ export function EntryPage() {
       <Button size="lg" type="submit" className="self-start">{t('review')}</Button>
     </form>}
   </Card>;
+}
+
+/** The facts shown, and read aloud, before Confirm (R6). */
+function draftFacts(draft: EntryDraft, employerName: string, language: Language): [string, ReactNode][] {
+  const combined = draft.paymentAmount !== undefined;
+  const items: [string, ReactNode][] = [
+    [t('employer'), employerName], [t('type'), t(combined ? 'workAndPayment' : draft.kind)],
+    draft.kind === 'statement' ? [t('period'), formatMonth(draft.day.slice(0, 7), language)] : [t('date'), formatDay(draft.day, language)],
+    [t(combined ? 'earnedAmount' : 'entryTotal'), formatMoney(draft.amount, language)],
+  ];
+  if (draft.work) items.push([t('attendance'), t(draft.work.attendance)]);
+  if (combined) items.push([t('paidAmount'), formatMoney(draft.paymentAmount!, language)]);
+  return items;
+}
+
+/**
+ * Spoken confirmation (PRD P1). The worker taps this button, then says "haan", "nahin" or "badlo".
+ * Only a clear "haan" saves; anything unclear changes nothing.
+ */
+function VoiceAnswer({ language, busy, onAnswer }: {
+  language: Language; busy: boolean; onAnswer: (answer: 'yes' | 'no' | 'edit') => void;
+}) {
+  const [state, setState] = useState<'idle' | 'listening' | 'unclear' | 'unsupported'>('idle');
+  const recognition = useRef<Recognition | null>(null);
+  useEffect(() => () => recognition.current?.abort(), []);
+
+  function listen() {
+    const recogniser = speechRecognitionAvailable() ? createRecognition(language) : null;
+    if (!recogniser) return setState('unsupported');
+    // Stop reading aloud so the app does not hear itself.
+    window.speechSynthesis?.cancel();
+    recogniser.continuous = false;
+    recogniser.interimResults = false;
+    let answered = false;
+    recogniser.onresult = (event) => {
+      const answer = readAnswer(transcriptOf(event));
+      if (!answer || answered) return;
+      answered = true;
+      setState('idle');
+      onAnswer(answer);
+    };
+    recogniser.onerror = () => undefined;
+    recogniser.onend = () => {
+      recognition.current = null;
+      if (!answered) setState('unclear');
+    };
+    try {
+      recogniser.start();
+    } catch {
+      return setState('unclear');
+    }
+    recognition.current = recogniser;
+    setState('listening');
+    window.setTimeout(() => recogniser.stop(), 6000);
+  }
+
+  return <div className="flex flex-col gap-2 rounded-lg border-2 border-dashed border-primary/40 p-3">
+    <Button size="lg" variant="secondary" disabled={busy || state === 'listening'} onClick={listen}>
+      <Mic />{t(state === 'listening' ? 'listeningAnswer' : 'confirmByVoice')}
+    </Button>
+    <p className="m-0 text-sm text-muted-foreground">{t('confirmQuestion')}</p>
+    {state === 'unclear' && <p role="status" className="m-0 font-semibold">{t('answerUnclear')}</p>}
+    {state === 'unsupported' && <p role="status" className="m-0 font-semibold">{t('unsupported')}</p>}
+  </div>;
 }

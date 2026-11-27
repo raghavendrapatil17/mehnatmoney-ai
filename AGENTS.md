@@ -35,6 +35,9 @@ docs/
 
 - Default: browser speech recognition (`src/lib/browserSpeech.ts`) and the rule parser (`src/lib/ruleParser.ts`). No API keys.
 - Every parser change needs tests, including `tests/utterances.json`, which must stay at or above the PRD targets.
+- Spoken confirmation (P1, approved): on a voice draft's confirm screen the worker taps "Answer by voice", then
+  says "haan" (save), "nahin" (cancel) or "badlo" (edit). That tap plus a clear "haan" is the Confirm action
+  for rule 3; unclear or mixed answers change nothing (`src/lib/yesNo.ts`).
 
 ## Edge Functions
 
@@ -50,7 +53,7 @@ Mobile first. Large touch targets, high contrast, icons with labels, minimal typ
 ## How to work
 
 - Follow the phases in PRD section 10. One phase at a time; stop and summarise after each.
-- Build P0 only. Ask before starting P1.
+- P0 and P1 are built (P1 approved 27 November 2026). Ask before starting anything in the PRD's "Later" column.
 - Phase 1 must create scripts `dev`, `build`, `lint`, `typecheck`, `test`, `test:db` (`node --test tests/schema.test.mjs`).
 - Before saying a task is done, run lint, typecheck, tests and build, and report real results.
 - Add tests for every money or parsing change. Never edit a test just to make it pass.

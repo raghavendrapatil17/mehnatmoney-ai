@@ -8,6 +8,7 @@ import { EmployersPage } from '@/features/employers/EmployersPage';
 import { EntryPage } from '@/features/entries/EntryPage';
 import { HomePage } from '@/features/home/HomePage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { SummaryPage } from '@/features/summary/SummaryPage';
 import { VoicePage } from '@/features/voice/VoicePage';
 import { DiaryProvider } from './diary';
 import { LanguageContext } from './language';
@@ -37,6 +38,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="employers" element={<EmployersPage />} />
               <Route path="employers/:id" element={<EmployerDetailPage />} />
               <Route path="compare" element={<ComparePage />} />
+              <Route path="summary" element={<SummaryPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

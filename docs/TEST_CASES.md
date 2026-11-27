@@ -31,12 +31,21 @@
 | UI-04 | Two matching employers: the app offers both and never guesses |
 | CALC-05, CALC-07 (demo) | Demo unpaid days follow the same oldest-dues-first rule as `work_log_dues` |
 | R9 | Undo offers only the latest confirmed command |
+| SUM-01 | Month summary per employer and in total, in exact paise |
+| OVERDUE-01 | Oldest unpaid day and days waited |
+| DATE-01 | Friendly dates: आज / कल / 5 नवंबर, year only when different |
+| REPEAT-01 | "Same as yesterday" offers only yesterday's work not yet recorded today |
+| VOICE-YES | Spoken haan / nahin / badlo; mixed or unrelated speech is never "yes" |
+| SHARE-01 | WhatsApp text uses stored amounts and says it is self-recorded |
+| FORMAT-01 | Stored rates go back into inputs exactly; months shift across years |
 
 ## Automated: browser (`npm run test:e2e`, Playwright, Pixel 7 viewport)
 
 R1 consent gate and language, R4-R6 the Hindi demo sentence by voice (speech service faked, everything after it real),
 an English voice payment, a browser without speech recognition, R6 confirm-then-save with the ₹300 reply, R9 undo, R10 ₹2,000 shortfall,
-R3 add employer and unpaid days, UI-08 duplicate day, R12 demo deletion, PWA icons.
+R3 add employer and unpaid days, UI-08 duplicate day, R12 demo deletion, PWA icons; P1: first-run guide (and that a
+language chosen by link survives a reload), employer quick actions, "Same as yesterday", monthly summary and WhatsApp
+text, overdue note, spoken "हाँ" saves and "नहीं" saves nothing.
 
 ## Parser
 
