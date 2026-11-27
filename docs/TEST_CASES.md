@@ -1,0 +1,57 @@
+# Test cases
+
+## Automated: money, saving and security
+
+`tests/schema.test.mjs` runs the migration in an in-memory Postgres. It uses a small stand-in for Supabase sign-in, so repeat SEC tests on the real project.
+
+| ID | Checks |
+|---|---|
+| CALC-01 | ₹800 earned, ₹500 received, ₹300 pending |
+| CALC-02 | ₹4,000 pending and ₹2,000 shortfall stay separate |
+| CALC-03 | Half day, overtime, absent |
+| CALC-04 | Advance above earnings shows as advance held |
+| CALC-05 | Payments clear old balance, then oldest days |
+| CALC-06 | Deductions affect pending and expected |
+| SAVE-01 | Retrying with the same key saves once |
+| SAVE-02 | A failed combined entry saves nothing |
+| SAVE-03 | Duplicate day, future date, wrong intent rejected |
+| SAVE-04 | Undo, re-entry and audit history |
+| SEC-01 | One worker cannot reach another's records |
+| SEC-02 | No deletes, amount edits, audit changes or anonymous access |
+| SEC-03 | Daily AI limit |
+| PRIV-01 | Delete my data removes only own records |
+
+## Automated: app logic (`npm test`, Vitest)
+
+| ID | Checks |
+|---|---|
+| PRIV-02 | `delete-account` deletes data as the user, then the login; refuses unsigned callers; safe to retry |
+| REPLY-01..04 | Spoken replies use fixed templates and stored amounts, in Hindi and English |
+| NAME-01, NAME-02 | Hindi and English spellings of a name match; sample labels are ignored |
+| UI-04 | Two matching employers: the app offers both and never guesses |
+| CALC-05, CALC-07 (demo) | Demo unpaid days follow the same oldest-dues-first rule as `work_log_dues` |
+| R9 | Undo offers only the latest confirmed command |
+
+## Automated: browser (`npm run test:e2e`, Playwright, Pixel 7 viewport)
+
+R1 consent gate and language, R6 confirm-then-save with the ₹300 reply, R9 undo, R10 ₹2,000 shortfall,
+R3 add employer and unpaid days, UI-08 duplicate day, R12 demo deletion, PWA icons.
+
+## AI parser
+
+`tests/utterances.json` holds 24 starting phrases. Report intent accuracy and amount accuracy separately. On a set this small, 98% amount accuracy means no amount errors. Test typed text first, then real recordings with background noise.
+
+## Manual checks on a phone
+
+| ID | Step | Expected |
+|---|---|---|
+| UI-01 | Deny microphone permission | Clear message and manual entry |
+| UI-02 | Speak with no internet | Clear error; nothing shown as saved |
+| UI-03 | Tap Confirm twice quickly | One record |
+| UI-04 | Two employers named Ramesh | App asks which one |
+| UI-05 | Unknown employer name | App asks before adding |
+| UI-06 | Cancel on confirmation | Nothing saved |
+| UI-07 | Phone has no Hindi voice | Reply shown as text |
+| UI-08 | Record the same day twice | Friendly message with option to correct |
+| UI-09 | Enter an entry just after midnight | India date is correct |
+| UI-10 | Delete my data | Records and login removed |

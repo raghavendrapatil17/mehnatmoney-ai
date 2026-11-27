@@ -1,0 +1,14 @@
+[functions.transcribe]
+# The handler verifies the user through Supabase Auth, including JWTs signed with current signing keys.
+verify_jwt = false
+
+[auth]
+enable_anonymous_sign_ins = true
+
+[functions.parse-command]
+# Same as transcribe: the handler verifies the user, which also works with asymmetric JWT signing keys.
+verify_jwt = false
+
+[functions.delete-account]
+# The handler verifies the user through Supabase Auth before deleting anything.
+verify_jwt = false

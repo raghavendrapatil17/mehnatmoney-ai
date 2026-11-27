@@ -1,0 +1,236 @@
+// Runs the migration in an in-memory Postgres (PGlite) and checks money and security rules.
+// Usage: npm install -D @electric-sql/pglite && node --test tests/schema.test.mjs
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+const db = new PGlite();
+
+// Minimal stand-in for the parts of Supabase that the migration uses.
+await db.exec(`
+  create role anon; create role authenticated;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+`);
+await db.exec(readFileSync(new URL('../supabase/migrations/0001_init.sql', import.meta.url), 'utf8'));
+
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+
+async function signIn(id) {
+  await db.exec('reset role');
+  await q(`select set_config('request.jwt.claim.sub', $1, false)`, [id]);
+  await db.exec('set role authenticated');
+}
+
+async function newWorker() {
+  const id = randomUUID();
+  await db.exec('reset role');
+  await q('insert into auth.users values ($1)', [id]);
+  await signIn(id);
+  await q('insert into profiles (id) values ($1)', [id]);
+  return id;
+}
+
+async function newEmployer(name, opening = 0) {
+  const [r] = await q(
+    'insert into employers (name, opening_balance_paise) values ($1,$2) returning id',
+    [name, opening]);
+  return r.id;
+}
+
+async function save(intent, parts, key = randomUUID()) {
+  const [r] = await q('select save_entry($1,$2,$3,$4,$5,$6,$7) as r', [
+    key, intent, 'tap', parts.work ?? null, parts.payment ?? null,
+    parts.deduction ?? null, parts.statement ?? null]);
+  return r.r;
+}
+
+const work = (employer_id, work_date, extra = {}) =>
+  ({ employer_id, work_date, attendance: 'full', daily_rate_paise: 80000, ...extra });
+const pay = (employer_id, payment_date, amount_paise) =>
+  ({ employer_id, payment_date, amount_paise });
+const balance = async (e) =>
+  (await q('select * from employer_balances where employer_id=$1', [e]))[0];
+const day = (n) => `2026-10-${String(n).padStart(2, '0')}`;
+
+test('CALC-01 earn 800, receive 500, pending 300', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await save('RECORD_WORK_AND_PAYMENT', { work: work(e, day(1)), payment: pay(e, day(1), 50000) });
+  assert.equal(Number((await balance(e)).pending_paise), 30000);
+});
+
+test('CALC-02 25 days: shortfall 2000 and pending 4000 are separate', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  for (let i = 1; i <= 25; i++) await save('RECORD_WORK', { work: work(e, day(i)) });
+  await save('RECORD_PAYMENT', { payment: pay(e, day(26), 1600000) });
+  await save('RECORD_STATEMENT', { statement: {
+    employer_id: e, period_start: day(1), period_end: day(31), stated_earnings_paise: 1800000 } });
+  const [s] = await q('select id from employer_statements where employer_id=$1', [e]);
+  const [r] = await q('select * from check_discrepancy($1)', [s.id]);
+  assert.equal(Number(r.expected_paise), 2000000);
+  assert.equal(Number(r.shortfall_paise), 200000);
+  assert.equal(Number(r.excess_paise), 0);
+  assert.equal(Number(r.days_recorded), 25);
+  assert.equal(Number((await balance(e)).pending_paise), 400000);
+});
+
+test('CALC-03 half day, overtime and absent', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  await save('RECORD_WORK', { work: work(e, day(1), { attendance: 'half' }) });
+  await save('RECORD_WORK', { work: work(e, day(2), { overtime_paise: 15000 }) });
+  await save('RECORD_WORK', { work: work(e, day(3), { attendance: 'absent', daily_rate_paise: null }) });
+  await assert.rejects(save('RECORD_WORK', { work: work(e, day(4), { daily_rate_paise: null }) }));
+  assert.equal(Number((await balance(e)).earned_paise), 135000);
+});
+
+test('CALC-04 advance larger than earnings is shown as advance held', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  await save('RECORD_ADVANCE', { payment: pay(e, day(1), 200000) });
+  await save('RECORD_WORK', { work: work(e, day(2)) });
+  const b = await balance(e);
+  assert.equal(Number(b.pending_paise), 0);
+  assert.equal(Number(b.advance_held_paise), 120000);
+  const [p] = await q('select kind from payments where employer_id=$1', [e]);
+  assert.equal(p.kind, 'advance');
+});
+
+test('CALC-05 payments clear the opening balance, then the oldest days', async () => {
+  await newWorker();
+  const e = await newEmployer('A', 10000);
+  for (const d of [1, 2, 3]) await save('RECORD_WORK', { work: work(e, day(d)) });
+  await save('RECORD_PAYMENT', { payment: pay(e, day(4), 130000) });
+  const dues = await q(
+    'select due_paise from work_log_dues where employer_id=$1 order by work_date', [e]);
+  assert.deepEqual(dues.map((r) => Number(r.due_paise)), [0, 40000, 80000]);
+  assert.equal(Number((await balance(e)).pending_paise), 120000);
+});
+
+test('CALC-06 agreed deduction reduces pending and expected earnings', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  await save('RECORD_WORK', { work: work(e, day(1)) });
+  await save('RECORD_DEDUCTION', { deduction: {
+    employer_id: e, deduction_date: day(1), amount_paise: 5000 } });
+  await save('RECORD_STATEMENT', { statement: {
+    employer_id: e, period_start: day(1), period_end: day(1), stated_earnings_paise: 80000 } });
+  const [s] = await q('select id from employer_statements where employer_id=$1', [e]);
+  const [r] = await q('select * from check_discrepancy($1)', [s.id]);
+  assert.equal(Number(r.excess_paise), 5000);
+  assert.equal(Number((await balance(e)).pending_paise), 75000);
+});
+
+test('SAVE-01 same key twice saves once', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  const key = randomUUID();
+  const parts = { payment: pay(e, day(1), 50000) };
+  assert.equal((await save('RECORD_PAYMENT', parts, key)).duplicate, false);
+  assert.equal((await save('RECORD_PAYMENT', parts, key)).duplicate, true);
+  assert.equal(Number((await balance(e)).paid_paise), 50000);
+});
+
+test('SAVE-02 a failed part saves nothing', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  await assert.rejects(save('RECORD_WORK_AND_PAYMENT',
+    { work: work(e, day(1)), payment: pay(e, day(1), -5) }));
+  assert.equal(Number((await balance(e)).earned_paise), 0);
+  assert.equal((await q('select * from voice_commands where owner_id = auth.uid()')).length, 0);
+});
+
+test('VOICE combined draft saves and retries with one command and 300 rupees pending', async () => {
+  await newWorker();
+  const employer = await newEmployer('Ramesh');
+  const key = randomUUID();
+  const args = [key, 'RECORD_WORK_AND_PAYMENT', 'voice', work(employer, day(1)), pay(employer, day(1), 50000)];
+  const sql = 'select save_entry($1::uuid, $2::text, $3::text, $4::jsonb, $5::jsonb) as result';
+  const [first] = await q(sql, args);
+  const [retry] = await q(sql, args);
+  assert.equal(first.result.duplicate, false);
+  assert.equal(retry.result.duplicate, true);
+  assert.equal(retry.result.command_id, first.result.command_id);
+  assert.equal(Number((await balance(employer)).pending_paise), 30000);
+  const [command] = await q('select source from voice_commands where id = $1', [first.result.command_id]);
+  assert.equal(command.source, 'voice');
+});
+
+test('SAVE-03 same day twice, future date and wrong intent are rejected', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  await save('RECORD_WORK', { work: work(e, day(1)) });
+  await assert.rejects(save('RECORD_WORK', { work: work(e, day(1)) }), /duplicate key/);
+  await assert.rejects(save('RECORD_WORK', { work: work(e, '2999-01-01') }), /future/);
+  await assert.rejects(save('RECORD_PAYMENT', { work: work(e, day(2)) }), /does not match/);
+});
+
+test('SAVE-04 undo cancels the command, allows re-entry, and is audited', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  const r = await save('RECORD_WORK_AND_PAYMENT',
+    { work: work(e, day(1)), payment: pay(e, day(1), 50000) });
+  await q('select void_command($1)', [r.command_id]);
+  assert.equal(Number((await balance(e)).pending_paise), 0);
+  await assert.rejects(q('update payments set voided_at = null'), /already cancelled/);
+  await save('RECORD_WORK', { work: work(e, day(1)) });
+  const logs = await q(`select * from audit_logs where action = 'UPDATE'`);
+  assert.equal(logs.length, 2);
+});
+
+test('SEC-01 another worker cannot see, link to or cancel records', async () => {
+  const a = await newWorker();
+  const e = await newEmployer('A');
+  const r = await save('RECORD_WORK', { work: work(e, day(1)) });
+  await newWorker();
+  for (const t of ['employers', 'work_logs', 'employer_balances', 'work_log_dues', 'audit_logs']) {
+    assert.equal((await q(`select * from ${t}`)).length, 0, t);
+  }
+  await assert.rejects(save('RECORD_PAYMENT', { payment: pay(e, day(1), 100) }));
+  await q('select void_command($1)', [r.command_id]);
+  await signIn(a);
+  assert.equal(Number((await balance(e)).earned_paise), 80000);
+});
+
+test('SEC-02 no deleting, amount editing, audit writing or anonymous access', async () => {
+  await newWorker();
+  const e = await newEmployer('A');
+  await save('RECORD_PAYMENT', { payment: pay(e, day(1), 100) });
+  await assert.rejects(q('delete from payments'), /permission denied/);
+  await assert.rejects(q('update payments set amount_paise = 1'), /permission denied/);
+  await assert.rejects(q('delete from audit_logs'), /permission denied/);
+  await assert.rejects(q('select * from ai_usage'), /permission denied/);
+  await db.exec('reset role; set role anon');
+  await assert.rejects(q('select * from payments'), /permission denied/);
+  await assert.rejects(q('select consume_ai_quota()'), /permission denied/);
+});
+
+test('SEC-03 AI quota stops after 100 requests', async () => {
+  await newWorker();
+  for (let i = 0; i < 100; i++) {
+    assert.equal((await q('select consume_ai_quota() as ok'))[0].ok, true);
+  }
+  assert.equal((await q('select consume_ai_quota() as ok'))[0].ok, false);
+});
+
+test('PRIV-01 delete_my_data removes only my records', async () => {
+  const other = await newWorker();
+  await newEmployer('Keep');
+  const me = await newWorker();
+  const e = await newEmployer('A');
+  await save('RECORD_WORK_AND_PAYMENT', { work: work(e, day(1)), payment: pay(e, day(1), 100) });
+  await q('select delete_my_data()');
+  await db.exec('reset role');
+  for (const t of ['employers', 'work_logs', 'payments', 'voice_commands', 'audit_logs']) {
+    assert.equal((await q(`select * from ${t} where owner_id = $1`, [me])).length, 0, t);
+  }
+  assert.equal((await q('select * from employers where owner_id = $1', [other])).length, 1);
+});

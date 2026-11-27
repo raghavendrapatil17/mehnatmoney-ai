@@ -1,0 +1,105 @@
+import { diaryMonth } from '../../supabase/functions/_shared/diaryDates.ts';
+import type { VoiceCommand } from '../../supabase/functions/_shared/voiceCommand.ts';
+import type { Attendance, Employer, EntryKind } from './demoLedger.ts';
+
+export type EntryFormKind = EntryKind | 'workAndPayment';
+
+export type VoiceEntryFields = {
+  kind: EntryFormKind;
+  employerId: string;
+  day: string;
+  month: string;
+  attendance: Attendance | '';
+  amount: string;
+  overtime: string;
+  payment: string;
+};
+
+const recordKinds: Partial<Record<VoiceCommand['intent'], EntryFormKind>> = {
+  RECORD_WORK: 'work',
+  RECORD_WORK_AND_PAYMENT: 'workAndPayment',
+  RECORD_PAYMENT: 'payment',
+  RECORD_ADVANCE: 'advance',
+  RECORD_DEDUCTION: 'deduction',
+  RECORD_STATEMENT: 'statement',
+};
+
+// Devanagari consonants and initial vowels in rough Latin, so "रमेश" and "Ramesh" can be compared.
+const devanagari: Record<string, string> = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
+  'ष': 'sh', 'स': 's', 'ह': 'h', 'ळ': 'l', 'ं': 'n', 'ँ': 'n',
+  'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ऋ': 'r', 'ए': 'e', 'ऐ': 'e', 'ओ': 'o', 'औ': 'o',
+};
+const nukta: Record<string, string> = { 'क': 'q', 'ख': 'kh', 'ग': 'g', 'ज': 'z', 'ड': 'r', 'ढ': 'rh', 'फ': 'f', 'य': 'y' };
+
+const normalize = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** A spelling-insensitive sound key: Latin letters, digraphs folded, vowels after the first letter dropped. */
+export function nameKey(name: string): string {
+  const chars = [...name.normalize('NFD')];
+  let latin = '';
+  for (let index = 0; index < chars.length; index++) {
+    const char = chars[index];
+    if (chars[index + 1] === '़' && nukta[char]) {
+      latin += nukta[char];
+      index++;
+    } else {
+      latin += devanagari[char] ?? char;
+    }
+  }
+  const letters = latin.toLowerCase().replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '')
+    .replace(/chh|ch/g, 'c').replace(/kh|ck|q/g, 'k').replace(/gh/g, 'g').replace(/jh|z/g, 'j')
+    .replace(/th/g, 't').replace(/dh/g, 'd').replace(/ph|f/g, 'f').replace(/bh/g, 'b').replace(/sh/g, 's').replace(/w/g, 'v');
+  if (!letters) return '';
+  return (letters[0] + letters.slice(1).replace(/[aeiou]/g, '')).replace(/(.)\1+/g, '$1');
+}
+
+/**
+ * Matches a spoken name to the worker's active employers. An exact spelling wins; otherwise a
+ * Hindi/English sound match is used. More than one candidate means the app must ask which one.
+ */
+export function matchVoiceEmployer(name: string | null, employers: Employer[]): { employer?: Employer; candidates: Employer[] } {
+  if (!name?.trim()) return { candidates: [] };
+  const active = employers.filter((employer) => !employer.archived);
+  const spoken = normalize(name);
+  const exact = active.filter((employer) => normalize(employer.name) === spoken);
+  if (exact.length) return exact.length === 1 ? { employer: exact[0], candidates: exact } : { candidates: exact };
+  const key = nameKey(name);
+  const similar = key ? active.filter((employer) => nameKey(employer.name.replace(/\(.*?\)/g, '')) === key) : [];
+  return similar.length === 1 ? { employer: similar[0], candidates: similar } : { candidates: similar };
+}
+
+export function findVoiceEmployer(name: string | null, employers: Employer[]) {
+  return matchVoiceEmployer(name, employers).employer;
+}
+
+function rupees(value: number | null): string {
+  return value === null ? '' : String(value);
+}
+
+export function voiceEntryFields(command: VoiceCommand, employers: Employer[], today: string): VoiceEntryFields | null {
+  const kind = recordKinds[command.intent];
+  if (!kind) return null;
+  const work = kind === 'work' || kind === 'workAndPayment';
+  const value = work ? command.wage_rupees
+    : kind === 'deduction' ? command.deduction_rupees
+    : kind === 'statement' ? command.stated_rupees : command.paid_rupees;
+
+  return {
+    kind,
+    employerId: findVoiceEmployer(command.employer_name, employers)?.id ?? '',
+    day: command.date_ref ?? today,
+    month: command.period_ref ? diaryMonth(command.period_ref, today) : '',
+    attendance: command.attendance ?? '',
+    amount: rupees(value),
+    overtime: work ? rupees(command.overtime_rupees) : '',
+    payment: kind === 'workAndPayment' ? rupees(command.paid_rupees) : '',
+  };
+}
+
+/** The spoken half-day amount is the wage for that day, not a quoted daily rate. */
+export function dailyRateForEntry(paise: number, attendance: Attendance, enteredDayWage: boolean) {
+  return attendance === 'half' && enteredDayWage ? paise * 2 : paise;
+}

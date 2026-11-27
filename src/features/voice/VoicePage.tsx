@@ -1,0 +1,75 @@
+import { useNavigate } from 'react-router';
+import { useDiary } from '@/app/diary';
+import { useLanguage } from '@/app/language';
+import type { Flash } from '@/components/diary';
+import { lastUndoable, periodSummary, todayInKolkata } from '@/lib/demoLedger';
+import { balanceReply, earningsReply } from '@/lib/reply';
+import { speak } from '@/lib/speech';
+import { matchVoiceEmployer, voiceEntryFields } from '@/lib/voiceEntry';
+import type { CompareState } from '@/features/compare/ComparePage';
+import type { EntryState } from '@/features/entries/EntryPage';
+import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';
+import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand';
+import { VoiceTest, type VoiceFeedback } from './VoiceTest';
+
+/** PRD screen 3: listen, show the transcript, and turn the parsed command into a draft or an answer. */
+export function VoicePage() {
+  const { mode, data } = useDiary();
+  const { language } = useLanguage();
+  const navigate = useNavigate();
+
+  /** The app, not the AI, finds the employer and builds the reply from recorded values. */
+  function handleCommand(command: VoiceCommand): VoiceFeedback | null {
+    if (!data) return 'voiceClarify';
+    const today = todayInKolkata();
+    const employers = data.employers.filter((employer) => !employer.archived);
+    const draft = voiceEntryFields(command, employers, today);
+    if (draft) {
+      navigate('/entries/new', { state: { voice: draft, spokenName: command.employer_name ?? undefined } satisfies EntryState });
+      return null;
+    }
+
+    const match = matchVoiceEmployer(command.employer_name, employers);
+    const employer = match.employer;
+    const missing = match.candidates.length > 1 ? 'voiceEmployerAmbiguous' : 'voiceEmployerMissing';
+    switch (command.intent) {
+      case 'ADD_EMPLOYER':
+        // Never created silently: the worker reviews and confirms the new employer.
+        if (!command.employer_name) return 'voiceClarify';
+        navigate('/employers', { state: { name: command.employer_name } });
+        return null;
+      case 'GET_PENDING': {
+        if (!employer) return missing;
+        const reply = balanceReply(language, employer.name, data.balances[employer.id] ?? { pending: 0, advance: 0 });
+        speak(reply, language);
+        navigate(`/employers/${employer.id}`, { state: { reply } satisfies Flash });
+        return null;
+      }
+      case 'GET_EARNINGS': {
+        if (command.employer_name && !employer) return missing;
+        const month = diaryMonth(command.period_ref ?? 'this_month', today);
+        const reply = earningsReply(language, month, periodSummary(data.entries, month, employer?.id).earned, employer?.name);
+        speak(reply, language);
+        navigate('/voice', { replace: true, state: { reply } satisfies Flash });
+        return null;
+      }
+      case 'CHECK_DISCREPANCY':
+        if (command.employer_name && !employer) return missing;
+        navigate('/compare', { state: {
+          employerId: employer?.id, month: command.period_ref ? diaryMonth(command.period_ref, today) : undefined, fromVoice: true,
+        } satisfies CompareState });
+        return null;
+      case 'UNDO_LAST':
+        // Undo also needs a Confirm tap, on the home screen.
+        if (!lastUndoable(data.entries)) return 'voiceNoUndo';
+        navigate('/', { state: { undo: true } });
+        return null;
+      case 'CANCEL': return 'voiceCancelled';
+      case 'UNKNOWN': return 'voiceUnknown';
+      default: return 'voiceClarify';
+    }
+  }
+
+  return <VoiceTest connected={mode === 'connected'} language={language} onCommand={handleCommand}
+    onManual={() => navigate('/entries/new')} />;
+}
