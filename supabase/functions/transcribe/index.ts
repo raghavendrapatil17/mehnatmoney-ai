@@ -1,4 +1,4 @@
-import { voiceProvider } from "../_shared/voiceProvider.ts";
+import { missingVoiceSettings, voiceProvider } from "../_shared/voiceProvider.ts";
 import { openAiFailure } from "../_shared/openAiFailure.ts";
 import { z } from "npm:zod@4";
 import { isSupportedWav, MAX_WAV_BYTES } from "../_shared/wav.ts";
@@ -13,7 +13,11 @@ Deno.serve(async (request) => {
   const caller = await aiCaller(request);
   if (caller.error) return caller.error;
   const provider = voiceProvider("transcribe", (name) => Deno.env.get(name));
-  if (!provider) return json({ error: "configuration" }, 503);
+  if (!provider) {
+    // Setting names only, never values, so the owner can see what to add in Edge Function secrets.
+    console.error("voice setup incomplete, missing:", missingVoiceSettings("transcribe", (name) => Deno.env.get(name)).join(", "));
+    return json({ error: "configuration" }, 503);
+  }
 
   if (request.headers.get("content-type") !== "audio/wav" || !request.body) {
     return json({ error: "audio" }, 415);

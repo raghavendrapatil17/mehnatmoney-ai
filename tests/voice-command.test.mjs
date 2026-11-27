@@ -1,4 +1,4 @@
-import { voiceProvider } from '../supabase/functions/_shared/voiceProvider.ts';
+import { missingVoiceSettings, voiceProvider } from '../supabase/functions/_shared/voiceProvider.ts';
 import { openAiFailure } from '../supabase/functions/_shared/openAiFailure.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -103,4 +103,17 @@ test('Azure never falls back to OpenAI for missing deployments or unsafe endpoin
   assert.deepEqual(voiceProvider('parse', get), {
     url: 'https://api.openai.com/v1/responses', model: 'other', headers: { Authorization: 'Bearer existing' },
   });
+});
+test('SETUP-01 names the missing settings, e.g. azure chosen but only OpenAI secrets present', () => {
+  const live = { VOICE_AI_PROVIDER: 'azure', OPENAI_API_KEY: 'k', OPENAI_TRANSCRIBE_MODEL: 'm', OPENAI_INTENT_MODEL: 'm' };
+  const get = (name) => live[name];
+  assert.equal(voiceProvider('transcribe', get), null);
+  assert.deepEqual(missingVoiceSettings('transcribe', get), ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_TRANSCRIBE_DEPLOYMENT']);
+  assert.deepEqual(missingVoiceSettings('parse', get), ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_INTENT_DEPLOYMENT']);
+  // Choosing OpenAI directly with the same secrets is complete.
+  live.VOICE_AI_PROVIDER = 'openai';
+  assert.deepEqual(missingVoiceSettings('transcribe', get), []);
+  assert.notEqual(voiceProvider('transcribe', get), null);
+  live.VOICE_AI_PROVIDER = 'Azure';
+  assert.deepEqual(missingVoiceSettings('parse', get), ['VOICE_AI_PROVIDER (must be "openai" or "azure")']);
 });

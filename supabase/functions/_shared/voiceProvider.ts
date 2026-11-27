@@ -16,6 +16,25 @@ function azureOrigin(value: string) {
   return ['/', '/openai/v1', '/openai/v1/'].includes(url.pathname) ? url.origin : null;
 }
 
+/**
+ * Names (never values) of the settings that stop voiceProvider from working, for the function logs.
+ * Empty when the provider is fully configured.
+ */
+export function missingVoiceSettings(task: Task, settings: Settings): string[] {
+  const get = (name: string) => settings(name)?.trim() || undefined;
+  const provider = get('VOICE_AI_PROVIDER') ?? 'openai';
+  if (provider === 'openai') {
+    return ['OPENAI_API_KEY', openAiModels[task]].filter((name) => !get(name));
+  }
+  if (provider !== 'azure') return ['VOICE_AI_PROVIDER (must be "openai" or "azure")'];
+  const missing = [azureModels[task]].filter((name) => !get(name));
+  const endpoint = get('AZURE_OPENAI_ENDPOINT');
+  if (!endpoint) missing.unshift('AZURE_OPENAI_ENDPOINT');
+  else if (!azureOrigin(endpoint)) missing.unshift('AZURE_OPENAI_ENDPOINT (must be https://<resource>.openai.azure.com)');
+  if (!get('AZURE_OPENAI_API_KEY') && !get('OPENAI_API_KEY')) missing.push('AZURE_OPENAI_API_KEY');
+  return missing;
+}
+
 export function voiceProvider(task: Task, settings: Settings): { model: string; url: string; headers: Record<string, string> } | null {
   const get = (name: string) => settings(name)?.trim() || undefined;
   const provider = get('VOICE_AI_PROVIDER') ?? 'openai';

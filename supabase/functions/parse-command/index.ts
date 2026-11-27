@@ -1,4 +1,4 @@
-import { voiceProvider } from '../_shared/voiceProvider.ts';
+import { missingVoiceSettings, voiceProvider } from '../_shared/voiceProvider.ts';
 import { openAiFailure } from '../_shared/openAiFailure.ts';
 import { z } from 'zod';
 import { aiCaller, aiJson, aiPreflight, chargeAiQuota } from '../_shared/aiAccess.ts';
@@ -59,7 +59,11 @@ Deno.serve(async (request) => {
   const caller = await aiCaller(request);
   if (caller.error) return caller.error;
   const provider = voiceProvider('parse', (name) => Deno.env.get(name));
-  if (!provider) return aiJson({ error: 'parserConfiguration' }, 503);
+  if (!provider) {
+    // Setting names only, never values, so the owner can see what to add in Edge Function secrets.
+    console.error('voice setup incomplete, missing:', missingVoiceSettings('parse', (name) => Deno.env.get(name)).join(', '));
+    return aiJson({ error: 'parserConfiguration' }, 503);
+  }
   const transcript = await readTranscript(request);
   if (!transcript) return aiJson({ error: 'transcriptLimit' }, 400);
   const denied = await chargeAiQuota(caller);
