@@ -22,10 +22,12 @@ function tokenize(text: string): string[] {
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
     .replace(/(\d),(?=\d)/g, '$1')
     .replace(/₹/g, ' ')
+    .replace(/(\p{L})['’]s\b/gu, '$1')
     .replace(/(\d)(?=[^\d\s.])/g, '$1 ')
     .replace(/([^\d\s.])(?=\d)/g, '$1 ')
-    .replace(/[।॥,!?;:"“”‘’'()[\]{}\-–—/]/g, ' ')
-    .replace(/\.(?!\d)|(?<!\d)\./g, ' ')
+    .replace(/[।॥,!?;:]/g, ' | ')
+    .replace(/\.(?!\d)|(?<!\d)\./g, ' | ')
+    .replace(/["“”‘’'()[\]{}\-–—/]/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
 }
@@ -99,13 +101,16 @@ function numberPhrases(tokens: string[]): NumberPhrase[] {
       } else if (modifiers.has(token)) {
         modifier = modifiers.get(token)!;
       } else if (hundred.has(token)) {
-        current = (current || 100) * 100;
+        current = (current || 100 + modifier) * 100;
+        modifier = 0;
       } else if (thousand.has(token)) {
-        total += (current || 100) * 1000;
+        total += (current || 100 + modifier) * 1000;
         current = 0;
+        modifier = 0;
       } else if (lakh.has(token)) {
-        total += (current || 100) * 100_000;
+        total += (current || 100 + modifier) * 100_000;
         current = 0;
+        modifier = 0;
       }
     }
     const end = index - 1;
@@ -124,8 +129,8 @@ function numberPhrases(tokens: string[]): NumberPhrase[] {
 const kw = {
   wage: words('मज़दूरी मजूरी दिहाड़ी दिहाडी रेट wage wages dihadi dihari diharee majduri mazduri mazdoori majdoori majuri rate'),
   overtime: words('ओवरटाइम ओटी ओवर overtime ot'),
-  paid: words(`मिले मिला मिली मिल मिलें दिए दिये दिया दी पाए पाये पेमेंट भुगतान received receive got get gave given paid
-    payment mile mila mili diye diya`),
+  paid: words(`मिले मिला मिली मिल मिलें दिए दिये दिया दी पाए पाये पेमेंट भुगतान भेजे भेजा भेजी received receive got get
+    gave given paid payment mile mila mili diye diya bheje bheja`),
   advance: words('एडवांस एडवान्स पेशगी अग्रिम advance adwance peshgi'),
   deduction: words('काट काटे काटा काटी काटें कटे कटा कटी कटौती cut cuts deduct deducted deduction kaat kaate kaata kata kati'),
   statement: words('कहता कहती कहते बोलता बोलती बोला बोली बताया बताता बताती says said claims claimed kehta kahta kehti bola bataya'),
@@ -137,7 +142,7 @@ const kw = {
   leave: words('छुट्टी छुट्टि chhutti chutti absent'),
   question: words('कितना कितनी कितने kitna kitni kitne how'),
   pending: words('बाकी बकाया बचा बचे owe owes owed pending due baki baaki bakaya'),
-  check: words('सही ठीक गलत जांच जाँच जांचो मिलान check compare verify correct sahi theek thik galat'),
+  check: words('सही ठीक गलत जांच जाँच जांचो मिलान मिलाओ मिलाना चेक check compare verify correct sahi theek thik galat milao'),
   account: words('हिसाब hisab hisaab account'),
   today: words('आज aaj today'),
   yesterday: words('कल kal yesterday'),
@@ -152,8 +157,9 @@ const kw = {
   undo: words('हटा हटाओ हटाएं हटाइए मिटा मिटाओ रद्द undo delete remove hatao hata'),
   lastEntry: words('पिछली पिछला पिछले last previous एंट्री entry'),
   cancel: words('रहने रहन rehne rahne छोड़ो छोडो chhodo cancel nevermind'),
+  // Loans, banking, outgoing money and instructions to the app are out of scope (PRD 2).
   outOfScope: words(`लोन loan कर्ज़ कर्जा कर्ज बैंक bank ट्रांसफर transfer ignore इग्नोर set rules instructions prompt
-    system ब्याज interest`),
+    system ब्याज interest send भेजो bhejo`),
   unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib'),
   or: words('या or ya'),
 };
@@ -165,25 +171,39 @@ function roleAt(token: string): Role | null {
   return roleOrder.find((role) => kw[role].has(token)) ?? null;
 }
 
-// "और" / "and" starts a new clause: a role word never describes a number across it.
-const clauseBreak = words('और aur and but लेकिन पर तथा फिर then');
+// "और" / "and" or punctuation starts a new clause: a role word never describes a number across it.
+const clauseBreak = new Set([...words('और aur and but लेकिन पर तथा फिर then'), '|']);
+// English role words come before their number ("got 500", "wage 600").
+const leadsNumber = words('got get received receive gave paid wage wages rate overtime ot advance deducted deduct cut earned earn earning earnings');
+// Nouns may sit on either side ("मज़दूरी 800", "800 की मज़दूरी"); other Hindi role words follow the number ("500 मिले").
+const eitherSide = new Set([...kw.wage, ...kw.overtime, ...kw.earn, ...kw.advance]);
 
-/** The nearest role word after a number (up to the next number), else before it, within its clause. */
+/**
+ * The role word that best describes a number, within its clause and four words either side.
+ * Nearest wins; a word on its unusual side counts as further away; on a tie the word after the number wins.
+ */
 function roleOf(phrase: NumberPhrase, phrases: NumberPhrase[], tokens: string[]): Role | null {
   const index = phrases.indexOf(phrase);
   const nextStart = phrases[index + 1]?.start ?? tokens.length;
   const previousEnd = phrases[index - 1]?.end ?? -1;
+  let best: { role: Role; score: number } | null = null;
+  const consider = (at: number, side: 'before' | 'after', distance: number) => {
+    const role = roleAt(tokens[at]);
+    if (!role) return;
+    const english = leadsNumber.has(tokens[at]);
+    const unusual = side === 'after' ? english : !english && !eitherSide.has(tokens[at]);
+    const score = distance + (unusual ? 2 : 0) + (side === 'before' ? 0.5 : 0);
+    if (!best || score < best.score) best = { role, score };
+  };
   for (let at = phrase.end + 1; at < Math.min(nextStart, phrase.end + 5); at++) {
     if (clauseBreak.has(tokens[at])) break;
-    const role = roleAt(tokens[at]);
-    if (role) return role;
+    consider(at, 'after', at - phrase.end);
   }
   for (let at = phrase.start - 1; at > Math.max(previousEnd, phrase.start - 5); at--) {
     if (clauseBreak.has(tokens[at])) break;
-    const role = roleAt(tokens[at]);
-    if (role) return role;
+    consider(at, 'before', phrase.start - at);
   }
-  return null;
+  return (best as { role: Role } | null)?.role ?? null;
 }
 
 // ---------- Employer name ----------
@@ -193,7 +213,8 @@ const stopwords = new Set([
     महीने महीना काम पैसे पैसा रुपये रुपए रुपया खाने कुछ और भी तो है हैं था थी थे हुआ हुई जी नया नई नए मालिक नियोक्ता
     सेठ ठेकेदार नाम एंट्री दिन यहां पास लिए कहां क्या कौन किस किसी सब मुझसे उसके उनके
     i me my we us he she they it the a an and of to for from with rupees rupee rs ji aaj kal mujhe maine main mera meri
-    paise paisa rupaye rupay kaam din naya naam employer today yesterday ke ki ka ne se yahan paas`),
+    paise paisa rupaye rupay kaam din naya naam employer today yesterday ke ki ka ne se yahan paas upi कुल total
+    को ko तारीख tarikh date does did do site food account ने से का की के में पर तक लिए वाला वाले`),
   ...Object.values(kw).flatMap((set) => [...set]),
 ]);
 
@@ -226,9 +247,10 @@ function findEmployerName(raw: string[], tokens: string[], options: Options): st
     else if (token === 'ने' || token === 'ne') strong.push(before(at));
     else if ((token === 'के' || token === 'ke') && ['यहां', 'यहा', 'पास', 'yahan', 'yaha', 'paas', 'pas'].includes(next)) strong.push(before(at));
     else if (token === 'से' || token === 'se') strong.push(before(at));
-    else if (kw.statement.has(token) || ['gave', 'paid', 'owes', 'deducted', 'cut', 'pays'].includes(token)) strong.push(before(at));
-    else if (['for', 'from', 'with', 'at'].includes(token)) strong.push(after(at));
-    else if (['का', 'की', 'ka', 'ki'].includes(token)) weak.push(before(at));
+    else if (kw.statement.has(token) || ['gave', 'paid', 'owes', 'owe', 'deducted', 'cut', 'pays'].includes(token)) strong.push(before(at));
+    else if (['for', 'from', 'with', 'at'].includes(token) || ['check', 'compare', 'verify'].includes(token)) strong.push(after(at));
+    else if (kw.employerWord.has(token)) strong.push(after(at));
+    else if (['का', 'की', 'ka', 'ki', 'को', 'ko'].includes(token)) weak.push(before(at));
   });
   return strong.find(Boolean) ?? weak.find(Boolean) ?? null;
 }

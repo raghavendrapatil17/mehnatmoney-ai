@@ -50,11 +50,11 @@ text, overdue note, spoken "हाँ" saves and "नहीं" saves nothing.
 ## Parser
 
 The default parser is rule-based (`src/lib/ruleParser.ts`). `npm test` runs it on every phrase in
-`tests/utterances.json`, prints intent and amount accuracy, and fails below the PRD targets. Today: 24/24 intents,
-14/14 amounts. PARSE-01..06 add browser-style transcripts (digits, ₹, commas), romanized Hindi, English, hedged
+`tests/utterances.json`, prints intent and amount accuracy, and fails below the PRD targets. Today: 100/100 intents,
+59/59 amounts, every field correct. AI-25 onward are written phrases; replace them with real recordings when available. PARSE-01..06 add browser-style transcripts (digits, ₹, commas), romanized Hindi, English, hedged
 amounts, dates and prompt-injection text.
 
-`tests/utterances.json` holds 24 starting phrases. Report intent accuracy and amount accuracy separately. On a set this small, 98% amount accuracy means no amount errors. Test typed text first, then real recordings with background noise.
+`tests/utterances.json` holds 100 phrases. Report intent accuracy and amount accuracy separately. On a set this small, 98% amount accuracy means no amount errors. Test typed text first, then real recordings with background noise.
 
 ## Manual checks on a phone
 
