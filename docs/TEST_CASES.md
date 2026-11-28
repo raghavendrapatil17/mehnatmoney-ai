@@ -41,7 +41,8 @@
 
 ## Automated: browser (`npm run test:e2e`, Playwright, Pixel 7 viewport)
 
-R1 consent gate and language, R4-R6 the Hindi demo sentence by voice (speech service faked, everything after it real),
+R1 consent gate and language, R4-R6 the Hindi demo sentence by voice in one tap, straight to the read-aloud confirm screen
+(speech services faked, everything in between real), R11 unclear speech and an unknown employer answered out loud,
 an English voice payment, a browser without speech recognition, R6 confirm-then-save with the ₹300 reply, R9 undo, R10 ₹2,000 shortfall,
 R3 add employer and unpaid days, UI-08 duplicate day, R12 demo deletion, PWA icons; P1: first-run guide (and that a
 language chosen by link survives a reload), employer quick actions, "Same as yesterday", monthly summary and WhatsApp

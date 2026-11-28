@@ -49,6 +49,7 @@ export function VoicePage() {
       case 'ADD_EMPLOYER':
         // Never created silently: the worker reviews and confirms the new employer.
         if (!command.employer_name) return 'voiceClarify';
+        speak(t('replyAddEmployer', { name: command.employer_name }), language);
         navigate('/employers', { state: { name: command.employer_name } });
         return null;
       case 'GET_PENDING': {
@@ -75,6 +76,7 @@ export function VoicePage() {
       case 'UNDO_LAST':
         // Undo also needs a Confirm tap, on the home screen.
         if (!lastUndoable(data.entries)) return 'voiceNoUndo';
+        speak(t('replyConfirmUndo'), language);
         navigate('/', { state: { undo: true } });
         return null;
       case 'CANCEL': return 'voiceCancelled';

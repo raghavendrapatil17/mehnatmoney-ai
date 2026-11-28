@@ -87,9 +87,11 @@ in the demo too. Use Chrome on Android or Safari on iPhone; on a computer, Chrom
 `localhost` or HTTPS for the microphone.
 
 1. Run `npm run dev`, open the app, choose Hindi, and tap the large microphone button (or **Voice entry**).
-2. Tap **Record**, say “आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।”, then **Stop**.
-3. Check the transcript, tap **Prepare draft**, check the employer, date and amounts, then **Review** and **Confirm**.
-   The reply says ₹300 is pending for Ramesh.
+2. Tap **Record** once and say “आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।”
+   Recording stops by itself when you pause (or tap **Stop**).
+3. A complete entry opens straight on the confirm screen and is read aloud. Tap **Confirm** or answer “हाँ”.
+   The reply, spoken and shown, says ₹300 is pending for Ramesh. If something is missing or unclear, the app
+   says what to do, out loud as well as on screen.
 
 The parser is in `src/lib/ruleParser.ts`. `npm test` runs it on every phrase in `tests/utterances.json` and prints
 intent and amount accuracy. Firefox has no speech recognition, so it shows manual entry.

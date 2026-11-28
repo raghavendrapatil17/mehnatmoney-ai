@@ -105,59 +105,92 @@ test('R12 (demo) delete demo data asks first, then clears everything', async ({ 
   await expect(page.getByText('Add an employer to start your diary.').first()).toBeVisible();
 });
 
-/** Stands in for the browser's speech service: it "hears" the given sentence. Everything after is real. */
+/**
+ * Stands in for the browser's speech services: recognition "hears" the given phrases in turn, and
+ * text-to-speech records what the app says (window.spoken). Everything in between is the real app.
+ */
 async function fakeSpeech(page: Page, heard: string | string[]) {
   await page.addInitScript((said) => {
     const queue = Array.isArray(said) ? [...said] : [said];
+    const scope = window as unknown as { heardLanguage: string; spoken: string[] };
+    scope.spoken = [];
     class FakeRecognition {
       lang = ''; continuous = false; interimResults = false; maxAlternatives = 1;
       onresult: ((event: unknown) => void) | null = null;
       onerror: ((event: unknown) => void) | null = null;
       onend: (() => void) | null = null;
       start() {
-        (window as unknown as { heardLanguage: string }).heardLanguage = this.lang;
+        scope.heardLanguage = this.lang;
         const text = queue.length > 1 ? queue.shift()! : queue[0];
         setTimeout(() => this.onresult?.({ resultIndex: 0, results: { length: 1, 0: { isFinal: true, length: 1, 0: { transcript: text } } } }), 50);
       }
       stop() { setTimeout(() => this.onend?.(), 10); }
       abort() { this.onend?.(); }
     }
-    Object.assign(window, { SpeechRecognition: FakeRecognition, webkitSpeechRecognition: FakeRecognition });
+    class FakeUtterance { voice: unknown = null; lang = ''; constructor(public text: string) {} }
+    const synthesis = {
+      getVoices: () => [{ lang: 'hi-IN', name: 'Hindi' }, { lang: 'en-IN', name: 'English' }],
+      speak: (utterance: FakeUtterance) => { scope.spoken.push(utterance.text); },
+      cancel: () => undefined,
+    };
+    Object.assign(window, { SpeechRecognition: FakeRecognition, webkitSpeechRecognition: FakeRecognition, SpeechSynthesisUtterance: FakeUtterance });
+    Object.defineProperty(window, 'speechSynthesis', { value: synthesis, configurable: true });
   }, heard);
 }
 
-test('R4-R6 PRD demo sentence by voice in Hindi: transcript, draft, Confirm, ₹300 pending (no API key)', async ({ page }) => {
-  await fakeSpeech(page, 'आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।');
+const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.join(' | '));
+
+async function speakInHindiDemo(page: Page) {
   await page.goto('/?lang=hi');
   await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
   await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
   await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
+}
+
+test('R4-R6 PRD demo sentence by voice in Hindi: one tap, stops on a pause, straight to Confirm (no API key)', async ({ page }) => {
+  await fakeSpeech(page, 'आज मैंने रमेश के यहाँ काम किया। मेरी मज़दूरी आठ सौ रुपये थी और मुझे पाँच सौ रुपये मिले।');
+  await speakInHindiDemo(page);
   await expect(page.getByText('मेरी मज़दूरी आठ सौ रुपये थी')).toBeVisible();
-  await page.getByRole('button', { name: 'रोकें' }).click();
   expect(await page.evaluate(() => (window as unknown as { heardLanguage: string }).heardLanguage)).toBe('hi-IN');
 
-  await page.getByRole('button', { name: 'मसौदा बनाएँ' }).click();
-  await expect(page.getByRole('heading', { name: 'आवाज़ से बने मसौदे की जाँच' })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: /^नियोक्ता/ })).toHaveValue('ramesh');
-  await expect(page.getByLabel('उस दिन की मज़दूरी (₹)')).toHaveValue('800');
-  await expect(page.getByLabel('मिला भुगतान (₹)')).toHaveValue('500');
+  // No Stop, Prepare or Review tap: a complete draft opens on the confirm screen and is read aloud.
+  await expect(page.getByRole('heading', { name: 'एंट्री की पुष्टि' })).toBeVisible();
+  await expect(page.getByText('रमेश', { exact: true })).toBeVisible();
+  await expect(page.getByText('₹800', { exact: true })).toBeVisible();
+  await expect(page.getByText('₹500', { exact: true })).toBeVisible();
+  await expect.poll(() => spoken(page)).toContain('सहेजने के लिए “हाँ”');
 
   // Nothing is saved until Confirm.
-  await page.getByRole('button', { name: 'जाँचें' }).click();
   await page.getByRole('button', { name: 'पुष्टि करें' }).click();
   await expect(page.getByText(/सहेज लिया। रमेश पर आपके ₹300 बाकी हैं।/)).toBeVisible();
+  await expect.poll(() => spoken(page)).toContain('सहेज लिया। रमेश पर आपके ₹300 बाकी हैं।');
 });
 
-test('R4 an English sentence by voice becomes a payment draft; unclear speech asks again', async ({ page }) => {
+test('R4 an English sentence by voice opens a payment ready to confirm', async ({ page }) => {
   await fakeSpeech(page, 'Suresh gave me 1,500 rupees yesterday');
   await openDemo(page);
   await page.getByRole('link', { name: 'Speak an entry' }).click();
   await page.getByRole('button', { name: 'Record' }).click();
-  await page.getByRole('button', { name: 'Stop' }).click();
-  await page.getByRole('button', { name: 'Prepare draft' }).click();
-  await expect(page.getByRole('radio', { name: 'Payment', exact: true })).toBeChecked();
-  await expect(page.getByLabel('Amount (₹)')).toHaveValue('1500');
-  await expect(page.getByRole('combobox', { name: /^Employer/ })).toHaveValue('suresh');
+  await expect(page.getByRole('heading', { name: 'Confirm entry' })).toBeVisible();
+  await expect(page.getByText('Payment', { exact: true })).toBeVisible();
+  await expect(page.getByText('₹1,500', { exact: true })).toBeVisible();
+  await expect(page.getByText('सुरेश', { exact: true })).toBeVisible();
+  await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
+});
+
+test('R11 unclear speech is answered out loud, not only on screen', async ({ page }) => {
+  await fakeSpeech(page, 'शायद पाँच सौ मिले');
+  await speakInHindiDemo(page);
+  await expect(page.getByText(/फिर बोलें। नियोक्ता का नाम/)).toBeVisible();
+  await expect.poll(() => spoken(page)).toContain('फिर बोलें। नियोक्ता का नाम');
+});
+
+test('R11 an unknown employer keeps the form open, says why, and offers to add them', async ({ page }) => {
+  await fakeSpeech(page, 'महेश ने 500 रुपये दिए');
+  await speakInHindiDemo(page);
+  await expect(page.getByRole('heading', { name: 'आवाज़ से बने मसौदे की जाँच' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '“महेश” को नए नियोक्ता के रूप में जोड़ें' })).toBeVisible();
+  await expect.poll(() => spoken(page)).toContain('नियोक्ता चुनें। बोला गया नाम डायरी में नहीं मिला।');
 });
 
 test('R4 a browser without speech recognition offers manual entry', async ({ page }) => {
@@ -270,13 +303,7 @@ test('OVERDUE the oldest unpaid day and how long it has waited, as information o
 
 test('VOICE-YES saying "हाँ" on the confirm screen saves; "नहीं" saves nothing', async ({ page }) => {
   await fakeSpeech(page, ['आज रमेश के यहाँ काम किया, मज़दूरी 800 रुपये', 'हाँ']);
-  await page.goto('/?lang=hi');
-  await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
-  await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
-  await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
-  await page.getByRole('button', { name: 'रोकें' }).click();
-  await page.getByRole('button', { name: 'मसौदा बनाएँ' }).click();
-  await page.getByRole('button', { name: 'जाँचें' }).click();
+  await speakInHindiDemo(page);
   await expect(page.getByText('आज', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'बोलकर जवाब दें (हाँ / नहीं)' }).click();
   await expect(page.getByText(/सहेज लिया। रमेश पर आपके ₹800 बाकी हैं।/)).toBeVisible();
@@ -284,13 +311,7 @@ test('VOICE-YES saying "हाँ" on the confirm screen saves; "नहीं" s
 
 test('VOICE-NO saying "नहीं" cancels and nothing is saved', async ({ page }) => {
   await fakeSpeech(page, ['आज रमेश के यहाँ काम किया, मज़दूरी 800 रुपये', 'नहीं']);
-  await page.goto('/?lang=hi');
-  await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
-  await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
-  await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
-  await page.getByRole('button', { name: 'रोकें' }).click();
-  await page.getByRole('button', { name: 'मसौदा बनाएँ' }).click();
-  await page.getByRole('button', { name: 'जाँचें' }).click();
+  await speakInHindiDemo(page);
   await page.getByRole('button', { name: 'बोलकर जवाब दें (हाँ / नहीं)' }).click();
   await expect(page.getByText('रद्द किया। कुछ सहेजा नहीं गया।')).toBeVisible();
   await expect(page.getByRole('link', { name: /^रमेश.*₹0/ })).toBeVisible();

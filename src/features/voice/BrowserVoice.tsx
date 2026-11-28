@@ -8,14 +8,20 @@ import type { Employer } from '@/lib/demoLedger';
 import { todayInKolkata } from '@/lib/demoLedger';
 import type { Language } from '@/lib/format';
 import { understand } from '@/lib/ruleParser';
+import { speak } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import { t, type VoiceError } from '@/locales/i18n';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand';
 import type { VoiceFeedback } from './ServerVoice';
 
 const MAX_SECONDS = 30;
+/** After this much quiet following some speech, recording stops by itself. */
+export const SILENCE_MS = 2500;
 
-/** R4 and R5 without API keys: the browser turns speech into text, the rule parser turns text into a draft. */
+/**
+ * R4 and R5 without API keys: the browser turns speech into text, the rule parser turns text into a draft.
+ * One tap to start; it stops on a pause and prepares the draft by itself. Every outcome is also spoken (R11).
+ */
 export function BrowserVoice({ language, employers, onCommand, onManual }: {
   language: Language;
   employers: Employer[];
@@ -28,42 +34,66 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
   const [feedback, setFeedback] = useState<VoiceFeedback | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const silence = useRef<number | undefined>(undefined);
   const heard = useRef('');
 
   // Stop listening when the screen closes; nothing is kept.
   useEffect(() => () => {
     window.clearTimeout(timer.current);
+    window.clearTimeout(silence.current);
     recognition.current?.abort();
   }, []);
 
+  /** Shows a message and reads it aloud, so a worker who does not read still hears it. */
+  function fail(key: VoiceError) {
+    setError(key);
+    speak(t(key), language);
+  }
+
+  function answer(key: VoiceFeedback | null) {
+    setFeedback(key);
+    if (key) speak(t(key), language);
+  }
+
+  function prepare(text: string) {
+    setError(null);
+    answer(onCommand(understand(text, { today: todayInKolkata(), employers })));
+  }
+
   function record() {
+    window.speechSynthesis?.cancel();
     setTranscript('');
     setError(null);
     setFeedback(null);
     heard.current = '';
-    if (!window.isSecureContext) return setError('https');
+    if (!window.isSecureContext) return fail('https');
     const recogniser = speechRecognitionAvailable() ? createRecognition(language) : null;
-    if (!recogniser) return setError('unsupported');
+    if (!recogniser) return fail('unsupported');
     let failed = false;
     recogniser.onresult = (event) => {
       heard.current = transcriptOf(event);
       setTranscript(heard.current);
+      window.clearTimeout(silence.current);
+      silence.current = window.setTimeout(stop, SILENCE_MS);
     };
     recogniser.onerror = (event) => {
       if (event.error === 'aborted') return;
       failed = true;
-      setError(speechErrorKey(event.error));
+      fail(speechErrorKey(event.error));
     };
     recogniser.onend = () => {
       window.clearTimeout(timer.current);
+      window.clearTimeout(silence.current);
       recognition.current = null;
       setListening(false);
-      if (!failed && !heard.current) setError('emptyTranscript');
+      if (failed) return;
+      if (!heard.current) return fail('emptyTranscript');
+      prepare(heard.current);
     };
     try {
       recogniser.start();
     } catch {
-      return setError('recording');
+      return fail('recording');
     }
     recognition.current = recogniser;
     setListening(true);
@@ -72,13 +102,6 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
 
   function stop() {
     recognition.current?.stop();
-  }
-
-  function prepare() {
-    setError(null);
-    const command = understand(transcript, { today: todayInKolkata(), employers });
-    setTranscript('');
-    setFeedback(onCommand(command));
   }
 
   return (
@@ -94,7 +117,7 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
         {t(listening ? 'stop' : 'record')}
       </button>
       <div aria-live="polite" aria-atomic="true" className="flex flex-col gap-3">
-        {listening && <p className="m-0 text-center font-semibold">{t('listening')}</p>}
+        {listening && <p className="m-0 text-center font-semibold">{t('listeningHint')}</p>}
         {transcript && <div className="rounded-lg bg-muted p-4">
           <h2 className="m-0 text-base font-semibold text-muted-foreground">{t('transcript')}</h2>
           <p className="m-0 text-lg" lang={language}>{transcript}</p>
@@ -103,7 +126,6 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
         {feedback && <Alert>{t(feedback)}</Alert>}
       </div>
       <div className="flex flex-wrap gap-3">
-        {transcript && !listening && <Button size="lg" onClick={prepare}>{t('prepareVoice')}</Button>}
         <Button size="lg" variant="outline" onClick={onManual}><PencilLine />{t('manualEntry')}</Button>
       </div>
     </Card>

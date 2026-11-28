@@ -1,5 +1,9 @@
 export const demoStrings = {
   en: {
+    replyAddEmployer: 'Check the new employer {{name}}, then tap Review and Confirm.',
+    replyConfirmUndo: 'Tap Confirm to cancel your last entry.',
+    listeningHint: 'Speak now. Recording stops by itself when you pause.',
+    voiceDraftIncomplete: 'Some details are missing. Fill them in, then tap Review.',
     showGuide: 'Show the guide again',
     today: 'Today',
     yesterday: 'Yesterday',
@@ -110,6 +114,10 @@ export const demoStrings = {
     back: 'Back to employers', entryTotal: 'Entry amount', employerExists: 'An employer with this name already exists.',
   },
   hi: {
+    replyAddEmployer: 'नए नियोक्ता {{name}} की जानकारी जाँचें, फिर “जाँचें” और “पुष्टि करें” दबाएँ।',
+    replyConfirmUndo: 'पिछली एंट्री रद्द करने के लिए “पुष्टि करें” दबाएँ।',
+    listeningHint: 'अब बोलें। रुकने पर रिकॉर्डिंग अपने-आप बंद हो जाएगी।',
+    voiceDraftIncomplete: 'कुछ जानकारी बाकी है। उसे भरें, फिर “जाँचें” दबाएँ।',
     showGuide: 'गाइड फिर दिखाएँ',
     today: 'आज',
     yesterday: 'कल',
