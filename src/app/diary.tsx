@@ -2,12 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   demoDiaryData, periodSummary, sampleEmployers, sampleEntries, type DiaryData, type Employer, type Entry,
-} from '@/lib/demoLedger';
+} from '@core/demoLedger';
 import {
   addSampleDiary, checkDiscrepancy, deleteAccount, ensureProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
 } from '@/lib/supabaseDiary';
-import type { Language } from '@/lib/format';
+import type { Language } from '@core/format';
 
 export type Mode = 'demo' | 'connected';
 export type StorageError = 'connectFailed' | 'anonymousDisabled' | 'storageFailed' | 'loadFailed' | 'deleteFailed';

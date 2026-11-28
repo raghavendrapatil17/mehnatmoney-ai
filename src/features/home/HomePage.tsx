@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
-} from '@/lib/demoLedger';
-import { formatDay, waitingFor } from '@/lib/dates';
-import { formatMoney, paiseToInput, type Language } from '@/lib/format';
+} from '@core/demoLedger';
+import { formatDay, waitingFor } from '@core/dates';
+import { formatMoney, paiseToInput, type Language } from '@core/format';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import type { EntryState } from '@/features/entries/EntryPage';

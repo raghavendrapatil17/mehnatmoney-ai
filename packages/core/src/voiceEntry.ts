@@ -1,5 +1,5 @@
-import { diaryMonth } from '../../supabase/functions/_shared/diaryDates.ts';
-import type { VoiceCommand } from '../../supabase/functions/_shared/voiceCommand.ts';
+import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
+import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
 import type { Attendance, Employer, EntryKind } from './demoLedger.ts';
 
 export type EntryFormKind = EntryKind | 'workAndPayment';

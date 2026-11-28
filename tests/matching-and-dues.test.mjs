@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { matchVoiceEmployer, nameKey } from '../src/lib/voiceEntry.ts';
-import { demoDiaryData, lastUndoable, workDues } from '../src/lib/demoLedger.ts';
+import { matchVoiceEmployer, nameKey } from '../packages/core/src/voiceEntry.ts';
+import { demoDiaryData, lastUndoable, workDues } from '../packages/core/src/demoLedger.ts';
 
 const employer = (id, name) => ({ id, name, rate: 80_000, opening: 0 });
 

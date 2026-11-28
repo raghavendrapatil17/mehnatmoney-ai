@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import i18next from 'i18next';
-import { setupI18n } from '../src/locales/i18n.ts';
+import { setupI18n } from '../packages/core/src/i18n.ts';
 import {
   daysBetween, demoDiaryData, monthSummary, oldestUnpaid, repeatableYesterday, sampleEmployers, sampleEntriesFor,
-} from '../src/lib/demoLedger.ts';
-import { formatDay, waitingFor } from '../src/lib/dates.ts';
-import { readAnswer } from '../src/lib/yesNo.ts';
-import { summaryText, whatsappLink } from '../src/lib/share.ts';
+} from '../packages/core/src/demoLedger.ts';
+import { formatDay, waitingFor } from '../packages/core/src/dates.ts';
+import { readAnswer } from '../packages/core/src/yesNo.ts';
+import { summaryText, whatsappLink } from '../packages/core/src/share.ts';
 
 await setupI18n('en');
 const today = '2026-11-27';
@@ -91,8 +91,8 @@ test('SHARE-01 WhatsApp text uses stored amounts and says it is self-recorded', 
 });
 
 test('FORMAT-01 rates go back into inputs exactly; months shift across years', async () => {
-  const { paiseToInput, shiftMonth } = await import('../src/lib/format.ts');
-  const { parsePaise } = await import('../src/lib/demoLedger.ts');
+  const { paiseToInput, shiftMonth } = await import('../packages/core/src/format.ts');
+  const { parsePaise } = await import('../packages/core/src/demoLedger.ts');
   for (const paise of [80_000, 80_001, 80_050, 5, 0, 99_999_999]) assert.equal(parsePaise(paiseToInput(paise)), paise);
   assert.equal(paiseToInput(80_005), '800.05');
   assert.equal(shiftMonth('2026-01', -1), '2025-12');

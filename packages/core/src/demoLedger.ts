@@ -25,7 +25,7 @@ export type DiaryData = {
   dues: DueDay[];
 };
 
-export { todayInKolkata } from '../../supabase/functions/_shared/diaryDates.ts';
+export { todayInKolkata } from '../../../supabase/functions/_shared/diaryDates.ts';
 
 export function parsePaise(raw: string): number | null {
   const normalized = raw.trim().replace(/[०-९]/g, (digit) =>

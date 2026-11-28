@@ -4,8 +4,8 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
-import type { Employer } from '@/lib/demoLedger';
-import type { Language } from '@/lib/format';
+import type { Employer } from '@core/demoLedger';
+import type { Language } from '@core/format';
 import { speak } from '@/lib/speech';
 import { t } from '@/locales/i18n';
 

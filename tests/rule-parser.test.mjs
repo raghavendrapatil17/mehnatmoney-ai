@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
-import { parseUtterance, understand } from '../src/lib/ruleParser.ts';
+import { parseUtterance, understand } from '../packages/core/src/ruleParser.ts';
 import { unknownCommand, voiceCommand } from '../supabase/functions/_shared/voiceCommand.ts';
 
 const { cases } = JSON.parse(readFileSync(new URL('./utterances.json', import.meta.url), 'utf8'));

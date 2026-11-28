@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Language } from '@/lib/format';
+import type { Language } from '@core/format';
 
 export const LanguageContext = createContext<{ language: Language; setLanguage: (next: Language) => void } | null>(null);
 

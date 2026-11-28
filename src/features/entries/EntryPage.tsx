@@ -12,15 +12,15 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
   parsePaise, todayInKolkata, workAmount, type Attendance, type Employer, type Entry, type EntryKind,
-} from '@/lib/demoLedger';
+} from '@core/demoLedger';
 import { createRecognition, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
-import { formatDay } from '@/lib/dates';
-import { formatMoney, formatMonth, type Language } from '@/lib/format';
-import { readAnswer } from '@/lib/yesNo';
-import { savedReply } from '@/lib/reply';
+import { formatDay } from '@core/dates';
+import { formatMoney, formatMonth, type Language } from '@core/format';
+import { readAnswer } from '@core/yesNo';
+import { savedReply } from '@core/reply';
 import { speak } from '@/lib/speech';
 import type { EntryDraft } from '@/lib/supabaseDiary';
-import { dailyRateForEntry, matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@/lib/voiceEntry';
+import { dailyRateForEntry, matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';

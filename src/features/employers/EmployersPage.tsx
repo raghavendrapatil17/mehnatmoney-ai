@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { parsePaise, type Employer } from '@/lib/demoLedger';
-import { formatMoney } from '@/lib/format';
+import { parsePaise, type Employer } from '@core/demoLedger';
+import { formatMoney } from '@core/format';
 import { t } from '@/locales/i18n';
 
 /** PRD screen 5 (list) and R3: add an employer with an optional daily rate and old balance. */

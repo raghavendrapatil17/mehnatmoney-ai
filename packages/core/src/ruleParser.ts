@@ -1,8 +1,8 @@
 // Rule-based understanding of one wage-diary sentence, in Hindi, Hinglish or English.
 // It only turns text into the parser JSON (PRD section 6). It never calculates balances or saves anything.
 // Anything unclear becomes CLARIFY, so the worker is asked instead of the app guessing.
-import { diaryDate } from '../../supabase/functions/_shared/diaryDates.ts';
-import { unknownCommand, voiceCommand, type VoiceCommand } from '../../supabase/functions/_shared/voiceCommand.ts';
+import { diaryDate } from '../../../supabase/functions/_shared/diaryDates.ts';
+import { unknownCommand, voiceCommand, type VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
 import { nameKey } from './voiceEntry.ts';
 import { parsePaise } from './demoLedger.ts';
 

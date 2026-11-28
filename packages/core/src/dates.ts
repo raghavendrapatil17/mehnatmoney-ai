@@ -1,5 +1,5 @@
 // Friendly dates for people who do not read ISO dates: "आज", "कल", "5 नवंबर". Asia/Kolkata calendar days.
-import { t } from '../locales/i18n.ts';
+import { t } from './i18n.ts';
 import { daysBetween, todayInKolkata } from './demoLedger.ts';
 import type { Language } from './format.ts';
 

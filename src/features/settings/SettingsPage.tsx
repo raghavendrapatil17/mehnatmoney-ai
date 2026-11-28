@@ -7,7 +7,7 @@ import { ConfirmActions, type Flash } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { todayInKolkata } from '@/lib/demoLedger';
+import { todayInKolkata } from '@core/demoLedger';
 import { supabase } from '@/lib/supabaseDiary';
 import { t } from '@/locales/i18n';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';

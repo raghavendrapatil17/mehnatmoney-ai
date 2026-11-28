@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { diaryDate, diaryMonth, todayInKolkata } from '../supabase/functions/_shared/diaryDates.ts';
 import { unknownCommand, voiceCommand } from '../supabase/functions/_shared/voiceCommand.ts';
-import { parsePaise, workAmount } from '../src/lib/demoLedger.ts';
-import { dailyRateForEntry, findVoiceEmployer, voiceEntryFields } from '../src/lib/voiceEntry.ts';
+import { parsePaise, workAmount } from '../packages/core/src/demoLedger.ts';
+import { dailyRateForEntry, findVoiceEmployer, voiceEntryFields } from '../packages/core/src/voiceEntry.ts';
 
 const today = '2026-11-26';
 const employers = [

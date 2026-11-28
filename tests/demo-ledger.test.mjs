@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import {
   employerBalance, parsePaise, periodSummary, sampleEmployers, sampleEntries, sampleMonth,
   todayInKolkata, workAmount,
-} from '../src/lib/demoLedger.ts';
+} from '../packages/core/src/demoLedger.ts';
 
 test('October demo keeps pending and discrepancy separate', () => {
   const employer = sampleEmployers[0];

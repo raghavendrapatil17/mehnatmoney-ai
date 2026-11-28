@@ -1,0 +1,222 @@
+// Saved-diary calls to Supabase, shared by the web and mobile apps. Each app passes its own client
+// (with its own session storage) and id generator once, at start-up, with configureDiaryApi.
+// Financial writes go only through save_entry and void_command (rules 4 and 5).
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import {
+  SAMPLE_DAILY_RATE, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer, type Entry,
+} from './demoLedger.ts';
+
+/** Bump when the consent text changes, so existing users see it again. */
+export const CONSENT_VERSION = '2';
+
+let supabase: SupabaseClient | null = null;
+let newId: () => string = () => { throw new Error('configureDiaryApi was not called'); };
+
+export function configureDiaryApi(client: SupabaseClient | null, makeId: () => string) {
+  supabase = client;
+  newId = makeId;
+}
+
+function client() {
+  if (!supabase) throw new Error('Supabase is not configured');
+  return supabase;
+}
+
+export type EntryDraft = Entry & {
+  source?: 'tap' | 'voice';
+  work?: { attendance: Attendance; rate: number; overtime: number };
+  paymentAmount?: number;
+};
+
+type Row = {
+  id: string;
+  employer_id: string;
+  command_id: string | null;
+  created_at: string;
+  voided_at: string | null;
+};
+
+const pageSize = 500;
+
+async function allRows<RowType>(table: string, columns: string, orderBy = 'id'): Promise<RowType[]> {
+  const rows: RowType[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await client().from(table).select(columns).order(orderBy).range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = data as unknown as RowType[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+export async function signInDiary(language: 'hi' | 'en') {
+  const auth = client().auth;
+  const current = await auth.getSession();
+  if (current.error) throw current.error;
+  if (current.data.session) return current.data.session;
+  const result = await auth.signInAnonymously({
+    options: { data: { diary_consent_version: CONSENT_VERSION, diary_language: language } },
+  });
+  if (result.error) throw result.error;
+  if (!result.data.session) throw new Error('Session unavailable');
+  return result.data.session;
+}
+
+export async function ensureProfile(session: Session, language: 'hi' | 'en') {
+  const { error } = await client().from('profiles').upsert({
+    id: session.user.id, language, consent_version: CONSENT_VERSION, consented_at: new Date().toISOString(),
+  }, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export function hasCurrentConsent(session: Session) {
+  return session.user.user_metadata?.diary_consent_version === CONSENT_VERSION;
+}
+
+/** Records the consent the user just gave on the consent screen. */
+export async function recordConsent(session: Session, language: 'hi' | 'en') {
+  await ensureProfile(session, language);
+  const { error } = await client().from('profiles').update({
+    language, consent_version: CONSENT_VERSION, consented_at: new Date().toISOString(),
+  }).eq('id', session.user.id);
+  if (error) throw error;
+  if (!hasCurrentConsent(session)) {
+    const result = await client().auth.updateUser({
+      data: { diary_consent_version: CONSENT_VERSION, diary_language: language },
+    });
+    if (result.error) throw result.error;
+  }
+}
+
+export async function loadDiary(): Promise<DiaryData> {
+  const common = 'id,employer_id,command_id,created_at,voided_at,';
+  const [employers, work, payments, deductions, statements, balances, dues] = await Promise.all([
+    allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null }>(
+      'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at'),
+    allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number }>(
+      'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise'),
+    allRows<Row & { payment_date: string; amount_paise: number; kind: 'wage' | 'advance' }>(
+      'payments', common + 'payment_date,amount_paise,kind'),
+    allRows<Row & { deduction_date: string; amount_paise: number }>('deductions', common + 'deduction_date,amount_paise'),
+    allRows<Row & { period_start: string; stated_earnings_paise: number }>(
+      'employer_statements', common + 'period_start,stated_earnings_paise'),
+    // Balances and unpaid days come from the database views, the tested source of the money rules.
+    allRows<{ employer_id: string; pending_paise: number; advance_held_paise: number }>(
+      'employer_balances', 'employer_id,pending_paise,advance_held_paise', 'employer_id'),
+    allRows<{ work_log_id: string; employer_id: string; work_date: string; earned_paise: number; due_paise: number }>(
+      'work_log_dues', 'work_log_id,employer_id,work_date,earned_paise,due_paise', 'work_log_id'),
+  ]);
+
+  function entry(row: Row, kind: Entry['kind'], day: string, amount: number): Entry & { createdAt: string } {
+    return {
+      id: row.id, commandId: row.command_id, employerId: row.employer_id, kind,
+      day, amount, voided: Boolean(row.voided_at), createdAt: row.created_at,
+    };
+  }
+
+  return {
+    employers: employers.sort((a, b) => a.name.localeCompare(b.name)).map((row): Employer => ({
+      id: row.id, name: row.name, rate: row.default_daily_rate_paise ?? 0,
+      opening: row.opening_balance_paise, archived: Boolean(row.archived_at),
+    })),
+    entries: [
+      ...work.map((row) => ({
+        ...entry(row, 'work', row.work_date, Number(row.earned_paise)),
+        work: { attendance: row.attendance, rate: Number(row.daily_rate_paise ?? 0), overtime: Number(row.overtime_paise) },
+      })),
+      ...payments.map((row) => entry(row, row.kind === 'wage' ? 'payment' : 'advance', row.payment_date, row.amount_paise)),
+      ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
+      ...statements.map((row) => entry(row, 'statement', row.period_start, row.stated_earnings_paise)),
+    ].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+    balances: Object.fromEntries(balances.map((row): [string, Balance] =>
+      [row.employer_id, { pending: Number(row.pending_paise), advance: Number(row.advance_held_paise) }])),
+    dues: dues.map((row): DueDay => ({
+      workLogId: row.work_log_id, employerId: row.employer_id, day: row.work_date,
+      earned: Number(row.earned_paise), due: Number(row.due_paise),
+    })).sort((a, b) => a.day.localeCompare(b.day)),
+  };
+}
+
+export async function saveEmployer(employer: Employer) {
+  const { error } = await client().from('employers').upsert({
+    id: employer.id, name: employer.name, default_daily_rate_paise: employer.rate || null,
+    opening_balance_paise: employer.opening,
+  }, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function saveEntry(entry: EntryDraft) {
+  const employer_id = entry.employerId;
+  const amount_paise = entry.amount;
+  const args = { p_idempotency_key: entry.id, p_source: entry.source ?? 'tap' };
+  const date = entry.day;
+  const { kind } = entry;
+  let data: Record<string, unknown>;
+  switch (kind) {
+    case 'work':
+      if (!entry.work) throw new Error('Work details required');
+      data = { p_intent: 'RECORD_WORK', p_work: {
+        employer_id, work_date: date, attendance: entry.work.attendance,
+        daily_rate_paise: entry.work.rate || null, overtime_paise: entry.work.overtime,
+      } };
+      if (entry.paymentAmount !== undefined) {
+        data.p_intent = 'RECORD_WORK_AND_PAYMENT';
+        data.p_payment = { employer_id, payment_date: date, amount_paise: entry.paymentAmount };
+      }
+      break;
+    case 'payment':
+    case 'advance':
+      data = { p_intent: kind === 'payment' ? 'RECORD_PAYMENT' : 'RECORD_ADVANCE',
+        p_payment: { employer_id, payment_date: date, amount_paise } };
+      break;
+    case 'deduction':
+      data = { p_intent: 'RECORD_DEDUCTION', p_deduction: { employer_id, deduction_date: date, amount_paise } };
+      break;
+    case 'statement': {
+      const [year, month] = date.split('-').map(Number);
+      const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+      data = { p_intent: 'RECORD_STATEMENT', p_statement: {
+        employer_id, period_start: date, period_end: end,
+        stated_earnings_paise: amount_paise,
+      } };
+      break;
+    }
+  }
+  const { error } = await client().rpc('save_entry', { ...args, ...data });
+  if (error) throw error;
+}
+
+
+export async function voidEntry(commandId: string) {
+  const { error } = await client().rpc('void_command', { p_command_id: commandId });
+  if (error) throw error;
+}
+
+/** Deletes every app record and the login, then clears the local session. */
+export async function deleteAccount() {
+  const { error } = await client().functions.invoke('delete-account', { method: 'POST' });
+  if (error) throw error;
+  await client().auth.signOut({ scope: 'local' });
+}
+
+/** Adds the PRD demo employer with labelled sample data for the given month, through save_entry. */
+export async function addSampleDiary(name: string, month: string) {
+  const employer: Employer = { id: newId(), name, rate: SAMPLE_DAILY_RATE, opening: 0 };
+  await saveEmployer(employer);
+  for (const entry of sampleEntriesFor(month, employer.id)) {
+    await saveEntry({
+      ...entry, id: newId(), source: 'tap',
+      work: entry.kind === 'work' ? { attendance: 'full', rate: entry.amount, overtime: 0 } : undefined,
+    });
+  }
+  return employer.id;
+}
+
+/** Runs the database discrepancy check for one employer statement. */
+export async function checkDiscrepancy(statementId: string) {
+  const { data, error } = await client().rpc('check_discrepancy', { p_statement_id: statementId });
+  if (error) throw error;
+  const row = (data as { expected_paise: number; stated_paise: number; days_recorded: number }[] | null)?.[0];
+  if (!row) return null;
+  return { expected: Number(row.expected_paise), stated: Number(row.stated_paise), days: Number(row.days_recorded) };
+}

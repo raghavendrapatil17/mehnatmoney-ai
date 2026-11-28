@@ -7,9 +7,9 @@ import { Alert } from '@/components/ui/alert';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { sampleMonth, todayInKolkata } from '@/lib/demoLedger';
-import { formatMoney } from '@/lib/format';
-import { discrepancyReply } from '@/lib/reply';
+import { sampleMonth, todayInKolkata } from '@core/demoLedger';
+import { formatMoney } from '@core/format';
+import { discrepancyReply } from '@core/reply';
 import { speak } from '@/lib/speech';
 import { t } from '@/locales/i18n';
 

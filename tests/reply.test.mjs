@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import i18next from 'i18next';
-import { setupI18n } from '../src/locales/i18n.ts';
-import { balanceReply, discrepancyReply, earningsReply, savedReply } from '../src/lib/reply.ts';
-import { formatMoney, formatMonth } from '../src/lib/format.ts';
-import { employerBalance, periodSummary, sampleEntriesFor } from '../src/lib/demoLedger.ts';
+import { setupI18n } from '../packages/core/src/i18n.ts';
+import { balanceReply, discrepancyReply, earningsReply, savedReply } from '../packages/core/src/reply.ts';
+import { formatMoney, formatMonth } from '../packages/core/src/format.ts';
+import { employerBalance, periodSummary, sampleEntriesFor } from '../packages/core/src/demoLedger.ts';
 
 await setupI18n('en');
 

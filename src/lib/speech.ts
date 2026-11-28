@@ -1,4 +1,4 @@
-import type { Language } from './format';
+import type { Language } from '@core/format';
 
 /** Reads text aloud in the chosen language. Returns false when no suitable voice exists. */
 export function speak(text: string, language: Language): boolean {

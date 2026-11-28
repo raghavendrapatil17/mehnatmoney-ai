@@ -6,12 +6,12 @@ import { useLanguage } from '@/app/language';
 import { ConfirmActions, Facts, type Flash } from '@/components/diary';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { daysBetween, oldestUnpaid, todayInKolkata, type Entry } from '@/lib/demoLedger';
-import { formatDay, waitingFor } from '@/lib/dates';
+import { daysBetween, oldestUnpaid, todayInKolkata, type Entry } from '@core/demoLedger';
+import { formatDay, waitingFor } from '@core/dates';
 import { cn } from '@/lib/utils';
 import type { CompareState } from '@/features/compare/ComparePage';
 import type { EntryState } from '@/features/entries/EntryPage';
-import { formatMoney, formatMonth } from '@/lib/format';
+import { formatMoney, formatMonth } from '@core/format';
 import { t } from '@/locales/i18n';
 
 /** PRD screen 5 (detail): balance, unpaid days, history and cancelling an entry. */

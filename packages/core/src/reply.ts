@@ -1,5 +1,5 @@
 // Fixed-template replies built from recorded values. The AI never writes these.
-import { t } from '../locales/i18n.ts';
+import { t } from './i18n.ts';
 import { formatMoney, formatMonth, type Language } from './format.ts';
 
 export function balanceReply(language: Language, employer: string, balance: { pending: number; advance: number }) {
