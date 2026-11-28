@@ -38,6 +38,8 @@
 | VOICE-YES | Spoken haan / nahin / badlo; mixed or unrelated speech is never "yes" |
 | SHARE-01 | WhatsApp text uses stored amounts and says it is self-recorded |
 | FORMAT-01 | Stored rates go back into inputs exactly; months shift across years |
+| DRAFT-01 | Balance after a draft, for the confirm sheet: work and payment, payment into advance, statement unchanged |
+| DATE-02 | A typed day/month (5/11) becomes a past India date; impossible dates refused |
 
 ## Automated: browser (`npm run test:e2e`, Playwright, Pixel 7 viewport)
 

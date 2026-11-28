@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Undo2 } from 'lucide-react-native';
+import { t } from '@core/i18n.ts';
+import {
+  daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
+} from '@core/demoLedger.ts';
+import { formatDay, waitingFor } from '@core/dates.ts';
+import { formatMoney, paiseToInput } from '@core/format.ts';
+import { diaryDate } from '../../../../supabase/functions/_shared/diaryDates.ts';
+import { FlashBanner, openEntry } from '@/components/flash';
+import { Avatar, Button, Card, Chip, Screen, Stat, Txt } from '@/components/ui';
+import { useDiary } from '@/state/diary';
+import { useLanguage } from '@/state/language';
+import { colors, radius } from '@/theme';
+
+/** PRD screen 2: total pending as the hero, the microphone, and one-tap shortcuts per employer. */
+export default function Home() {
+  const { data, mode, busy, undo, setFlash } = useDiary();
+  const { language, setLanguage } = useLanguage();
+  // A spoken "undo" opens this screen with the confirmation already showing.
+  const { undo: undoRequested } = useLocalSearchParams<{ undo?: string }>();
+  const [confirmUndo, setConfirmUndo] = useState(undoRequested === '1');
+  if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
+
+  const money = (paise: number) => formatMoney(paise, language);
+  const today = todayInKolkata();
+  const month = today.slice(0, 7);
+  const employers = data.employers.filter((employer) => !employer.archived);
+  const pending = Object.values(data.balances).reduce((sum, balance) => sum + balance.pending, 0);
+  const owing = Object.values(data.balances).filter((balance) => balance.pending > 0).length;
+  const earned = periodSummary(data.entries, month).earned;
+  const received = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month)
+    && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
+  const last = lastUndoable(data.entries);
+  const repeat = repeatableYesterday(data.entries, today, diaryDate('yesterday', today)!)
+    .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
+  const workedToday = new Set(data.entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === today)
+    .map((entry) => entry.employerId));
+
+  async function confirm() {
+    if (last && await undo(last)) {
+      setConfirmUndo(false);
+      setFlash({ notice: 'undone' });
+    }
+  }
+
+  return <Screen>
+    <View style={styles.header}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+        <View style={styles.logo}><Txt variant="heading" style={{ color: '#FFFFFF' }}>₹</Txt></View>
+        <View style={{ flex: 1 }}>
+          <Txt variant="label">{t(mode === 'connected' ? 'greeting' : 'demo')}</Txt>
+          <Txt variant="heading" numberOfLines={1}>{t('myDiary')}</Txt>
+        </View>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('language')} onPress={() => setLanguage(language === 'hi' ? 'en' : 'hi')} style={styles.langPill}>
+        <Txt variant="bodyStrong">{language === 'hi' ? 'हि · EN' : 'EN · हि'}</Txt>
+      </Pressable>
+    </View>
+
+    <FlashBanner />
+
+    <View style={styles.hero}>
+      <View>
+        <Txt variant="label" style={{ color: colors.onPrimarySoft, fontSize: 15 }}>{t('totalPending')}</Txt>
+        <Txt variant="amount" style={{ color: '#FFFFFF' }} accessibilityRole="header">{money(pending)}</Txt>
+        <Txt variant="small" style={{ color: colors.onPrimarySoft }}>{t('fromEmployers', { count: owing })}</Txt>
+      </View>
+      <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.18)' }} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Stat inverse label={t('monthly')} value={money(earned)} />
+        <Stat inverse label={t('receivedThisMonth')} value={money(received)} />
+      </View>
+    </View>
+
+    <Button label={t('speakEntry')} icon={Mic} variant="mic" onPress={() => router.push('/voice')} style={styles.speak} />
+    <Button label={t('manualEntry')} icon={PencilLine} variant="secondary" onPress={() => openEntry()} />
+
+    {repeat.map((entry) => {
+      const employer = employers.find((item) => item.id === entry.employerId)!;
+      const work = entry.work!;
+      return <Card key={entry.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={[styles.squareIcon, { backgroundColor: colors.marigoldSoft }]}><Repeat color={colors.onMarigoldSoft} size={22} /></View>
+        <View style={{ flex: 1 }}>
+          <Txt variant="bodyStrong">{t('sameAsYesterdayFor', { employer: employer.name })}</Txt>
+          <Txt variant="small">{t('sameAsYesterdayHint', { attendance: t(work.attendance), rate: money(work.rate) })}</Txt>
+        </View>
+        <Button label={t('recordIt')} variant="quick" style={{ minHeight: 48, paddingHorizontal: 14 }}
+          onPress={() => openEntry({ kind: 'work', employerId: employer.id, attendance: work.attendance,
+            amount: paiseToInput(work.rate), overtime: work.overtime ? paiseToInput(work.overtime) : '' })} />
+      </Card>;
+    })}
+
+    <View style={styles.sectionHead}>
+      <Txt variant="heading" accessibilityRole="header">{t('employers')}</Txt>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/employers')} hitSlop={10}>
+        <Txt variant="bodyStrong" style={{ color: colors.primary }}>{t('seeAll')}</Txt>
+      </Pressable>
+    </View>
+
+    {employers.length === 0 && <Card>
+      <Txt>{t('emptyEmployers')}</Txt>
+      <Button label={t('addEmployer')} onPress={() => router.push('/employer/new')} />
+    </Card>}
+    {employers.map((employer) => <EmployerCard key={employer.id} employer={employer} worked={workedToday.has(employer.id)}
+      data={data} today={today} money={money} />)}
+
+    {last && !confirmUndo && <Button label={t('undo')} icon={Undo2} variant="secondary" onPress={() => setConfirmUndo(true)} />}
+    {last && confirmUndo && <Card>
+      <Txt variant="heading">{t('confirmVoid')}</Txt>
+      <Txt>{t(last.kind)} · {money(last.amount)} · {formatDay(last.day, language, today)}</Txt>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button label={t('cancel')} variant="secondary" onPress={() => setConfirmUndo(false)} style={{ flex: 1 }} />
+        <Button label={t('confirm')} disabled={busy} onPress={() => void confirm()} style={{ flex: 2 }} />
+      </View>
+    </Card>}
+  </Screen>;
+}
+
+/** One employer: balance, how long the oldest day has waited, and three one-tap shortcuts. */
+function EmployerCard({ employer, worked, data, today, money }: {
+  employer: Employer; worked: boolean; data: DiaryData; today: string; money: (paise: number) => string;
+}) {
+  const balance = data.balances[employer.id] ?? { pending: 0, advance: 0 };
+  const oldest = oldestUnpaid(data.dues, employer.id);
+  const late = oldest ? daysBetween(oldest.day, today) > 7 : false;
+  return <Card>
+    <Pressable accessibilityRole="button" onPress={() => router.push(`/employer/${employer.id}`)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Avatar name={employer.name} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt variant="heading">{employer.name}</Txt>
+        {worked ? <Chip tone="settled" icon={Check} label={t('todayRecorded')} />
+          : oldest ? <Chip tone={late ? 'red' : 'grey'} icon={Clock} label={t('unpaidSince', { ago: waitingFor(oldest.day, today) })} /> : null}
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Txt variant="label">{t(balance.advance ? 'advanceHeld' : 'pending')}</Txt>
+        <Txt variant="amountM">{money(balance.advance || balance.pending)}</Txt>
+      </View>
+    </Pressable>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Button stacked variant="quick" icon={BriefcaseBusiness} label={t('workedToday')} disabled={worked} style={{ flex: 1 }}
+        onPress={() => openEntry({ kind: 'work', employerId: employer.id })} />
+      <Button stacked variant="quick" icon={Banknote} label={t('gotPaid')} style={{ flex: 1 }}
+        onPress={() => openEntry({ kind: 'payment', employerId: employer.id })} />
+      <Button stacked variant="quick" icon={HandCoins} label={t('advance')} style={{ flex: 1 }}
+        onPress={() => openEntry({ kind: 'advance', employerId: employer.id })} />
+    </View>
+  </Card>;
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  logo: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  langPill: { minHeight: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, justifyContent: 'center' },
+  hero: { backgroundColor: colors.primary, borderRadius: radius.hero, padding: 20, gap: 14 },
+  speak: { minHeight: 64 },
+  squareIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 },
+});

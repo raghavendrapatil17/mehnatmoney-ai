@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Mic, UserPlus, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
@@ -10,20 +10,20 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
-import {
-  parsePaise, todayInKolkata, workAmount, type Attendance, type Employer, type Entry, type EntryKind,
-} from '@core/demoLedger';
+import { todayInKolkata, type Attendance } from '@core/demoLedger';
 import { createRecognition, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
-import { formatDay } from '@core/dates';
-import { formatMoney, formatMonth, type Language } from '@core/format';
+import type { Language } from '@core/format';
+import { buildDraft, draftFacts } from '@core/draft';
 import { readAnswer } from '@core/yesNo';
 import { savedReply } from '@core/reply';
 import { speak } from '@/lib/speech';
 import type { EntryDraft } from '@/lib/supabaseDiary';
-import { dailyRateForEntry, matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry';
+import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
-import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';
+
+/** One id per draft: the idempotency key for save_entry, reused on retries (rule 4). */
+const newId = () => crypto.randomUUID();
 
 const kinds: EntryFormKind[] = ['work', 'payment', 'workAndPayment', 'advance', 'deduction', 'statement'];
 
@@ -59,7 +59,7 @@ export function EntryPage() {
   const [initial] = useState(() => voice && data ? buildDraft({
     employerId: voice.employerId, kind: voice.kind, day: voice.day, month: voice.month, // no spoken month: ask
     attendance: voice.attendance, amount: voice.amount, overtime: voice.overtime, payment: voice.payment,
-    entries: data.entries, employers, today, voice: true,
+    entries: data.entries, employers, today, voice: true, newId,
   }) : null);
   const [draft, setDraft] = useState<EntryDraft | null>(initial && typeof initial === 'object' ? initial : null);
   const [error, setError] = useState<'invalid' | 'duplicate' | null>(initial === 'duplicate' ? 'duplicate' : null);
@@ -91,7 +91,7 @@ export function EntryPage() {
 
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = buildDraft({ ...fields(), entries: data!.entries, employers, today, voice: Boolean(voice) });
+    const result = buildDraft({ ...fields(), entries: data!.entries, employers, today, voice: Boolean(voice), newId });
     if (typeof result === 'string') return setError(result);
     setError(null);
     setVoiceUnavailable(false);
@@ -189,18 +189,6 @@ export function EntryPage() {
   </Card>;
 }
 
-/** The facts shown, and read aloud, before Confirm (R6). */
-function draftFacts(draft: EntryDraft, employerName: string, language: Language): [string, ReactNode][] {
-  const combined = draft.paymentAmount !== undefined;
-  const items: [string, ReactNode][] = [
-    [t('employer'), employerName], [t('type'), t(combined ? 'workAndPayment' : draft.kind)],
-    draft.kind === 'statement' ? [t('period'), formatMonth(draft.day.slice(0, 7), language)] : [t('date'), formatDay(draft.day, language)],
-    [t(combined ? 'earnedAmount' : 'entryTotal'), formatMoney(draft.amount, language)],
-  ];
-  if (draft.work) items.push([t('attendance'), t(draft.work.attendance)]);
-  if (combined) items.push([t('paidAmount'), formatMoney(draft.paymentAmount!, language)]);
-  return items;
-}
 
 /**
  * Spoken confirmation (PRD P1). The worker taps this button, then says "haan", "nahin" or "badlo".
@@ -251,52 +239,4 @@ function VoiceAnswer({ language, busy, onAnswer }: {
     {state === 'unclear' && <p role="status" className="m-0 font-semibold">{t('answerUnclear')}</p>}
     {state === 'unsupported' && <p role="status" className="m-0 font-semibold">{t('unsupported')}</p>}
   </div>;
-}
-
-type DraftFields = {
-  employerId: string; kind: EntryFormKind; day: string; month: string; attendance: Attendance | '';
-  amount: string; overtime: string; payment: string;
-};
-
-/**
- * Turns form fields into a draft for the confirm screen, or says why it cannot.
- * Money is parsed once into integer paise. One new id per draft: the idempotency key for save_entry.
- */
-function buildDraft(input: DraftFields & { entries: Entry[]; employers: Employer[]; today: string; voice: boolean }):
-  EntryDraft | 'invalid' | 'duplicate' {
-  const { employerId, kind, day, month, attendance, amount, overtime, payment, entries, employers, today, voice } = input;
-  const employer = employers.find((item) => item.id === employerId);
-  const includesWork = kind === 'work' || kind === 'workAndPayment';
-  const includesPayment = kind === 'workAndPayment';
-  const date = kind === 'statement' ? month + '-01' : day;
-  if (!employer || !date || !diaryDate(date, today)) return 'invalid';
-  if (includesWork && entries.some((item) => item.employerId === employerId && item.kind === 'work'
-    && item.day === date && !item.voided)) return 'duplicate';
-  let work: EntryDraft['work'];
-  let value: number | null;
-  if (includesWork) {
-    if (!attendance) return 'invalid';
-    if (attendance === 'absent') {
-      work = { attendance, rate: 0, overtime: 0 };
-      value = 0;
-    } else {
-      const entered = amount.trim();
-      const base = entered ? parsePaise(entered) : employer.rate;
-      const extra = parsePaise(overtime || '0');
-      if (!base || extra === null) return 'invalid';
-      const rate = dailyRateForEntry(base, attendance, voice && Boolean(entered));
-      if (rate > 1_000_000_000) return 'invalid';
-      work = { attendance, rate, overtime: extra };
-      value = workAmount(rate, attendance, extra);
-    }
-  } else {
-    value = parsePaise(amount);
-    if (value === null || (kind !== 'statement' && value === 0)) return 'invalid';
-  }
-  const paymentAmount = includesPayment ? parsePaise(payment) : undefined;
-  if (paymentAmount === null || paymentAmount === 0) return 'invalid';
-  return {
-    id: crypto.randomUUID(), employerId, kind: includesPayment ? 'work' : kind as EntryKind,
-    day: date, amount: value, work, paymentAmount, source: voice ? 'voice' : 'tap',
-  };
 }

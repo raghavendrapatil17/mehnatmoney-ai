@@ -1,0 +1,60 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
+import Tabs, { type BottomTabBarProps } from 'expo-router/tabs';
+import { CalendarDays, House, Mic, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react-native';
+import { t } from '@core/i18n.ts';
+import { useDiary } from '@/state/diary';
+import { colors, fonts, shadow } from '@/theme';
+
+const icons: Record<string, { icon: LucideIcon; label: string }> = {
+  index: { icon: House, label: 'tabHome' },
+  employers: { icon: Users, label: 'employers' },
+  summary: { icon: CalendarDays, label: 'summaryNav' },
+  settings: { icon: SlidersHorizontal, label: 'settings' },
+};
+
+/** Four tabs with the microphone raised in the middle, on every main screen. */
+function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
+  const tab = (index: number) => {
+    const route = state.routes[index];
+    const { icon: Icon, label } = icons[route.name];
+    const focused = state.index === index;
+    const color = focused ? colors.primary : colors.muted;
+    return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
+      onPress={() => { if (!focused) navigateToTab(route.key); }} style={styles.tab}>
+      <Icon color={color} size={24} strokeWidth={2} />
+      <Text numberOfLines={1} style={[styles.label, { color, fontFamily: focused ? fonts.bold : fonts.semibold }]}>{t(label)}</Text>
+    </Pressable>;
+  };
+  return <View style={[styles.bar, { paddingBottom: insets.bottom, height: 72 + insets.bottom }]}>
+    {tab(0)}{tab(1)}
+    <View style={styles.tab}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('speakEntry')} testID="mic"
+        onPress={() => router.push('/voice')} style={({ pressed }) => [styles.mic, shadow, pressed && { transform: [{ scale: 0.96 }] }]}>
+        <Mic color={colors.ink} size={30} strokeWidth={2.2} />
+      </Pressable>
+    </View>
+    {tab(2)}{tab(3)}
+  </View>;
+}
+
+export default function TabsLayout() {
+  const { mode } = useDiary();
+  if (!mode) return <Redirect href="/consent" />;
+  return <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs.Screen name="index" />
+    <Tabs.Screen name="employers" />
+    <Tabs.Screen name="summary" />
+    <Tabs.Screen name="settings" />
+  </Tabs>;
+}
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 56 },
+  label: { fontSize: 12, lineHeight: 16 },
+  mic: {
+    width: 68, height: 68, borderRadius: 34, marginTop: -30, backgroundColor: colors.marigold,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: colors.ground,
+  },
+});

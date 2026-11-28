@@ -80,6 +80,20 @@ The demo keeps edits in the current tab. Wage comparison opens on the October sa
 
 4. Restart Vite after editing `.env.local`. Click **Start saved diary**, add an employer, then review and confirm an entry. Refresh and verify that it reappears in the same browser. The **Continue to demo** option uses tab-only sample data.
 
+## Android app (Expo)
+
+`apps/mobile` is the Android app, built with Expo on the same shared core (`packages/core`) and Supabase backend as the web.
+It follows the approved "Khata Green" design: big amounts first, one main action per screen, and a raised microphone
+in the middle of the tab bar. Voice uses the phone's own speech recognition (`expo-speech-recognition`) and voice
+(`expo-speech`). No API keys.
+
+1. `cd apps/mobile`, `npm install`, then copy `.env.example` to `.env.local` with the Supabase URL and publishable key.
+2. `npx expo start` and open it in a development build on an Android phone. Speech recognition is a native module,
+   so it does not run in Expo Go. `npm run web` shows the screens in a browser.
+3. Android build: `npx eas build --platform android --profile preview` gives an installable APK (needs an Expo account).
+
+From the repo root: `npm run mobile:typecheck` and `npm run mobile:bundle` (bundles the app for Android with Metro).
+
 ## Voice entry (no API keys)
 
 Voice uses the browser's own speech recognition and a rule-based parser, so it needs no keys and works

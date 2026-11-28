@@ -1,0 +1,232 @@
+// Diary state for the app: tab-only demo or saved diary, through TanStack Query. Ported from the web app.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  demoDiaryData, periodSummary, sampleEmployers, sampleEntries, type DiaryData, type Employer, type Entry,
+} from '@core/demoLedger.ts';
+import {
+  addSampleDiary, checkDiscrepancy, deleteAccount, ensureProfile, hasCurrentConsent, loadDiary, recordConsent,
+  saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, voidEntry, type EntryDraft,
+} from '@core/diaryApi.ts';
+import type { Language } from '@core/format.ts';
+import { supabase } from '@/lib/supabase';
+
+/** A one-off message for the next screen: a notice key and/or a spoken reply already read aloud. */
+export type Flash = {
+  notice?: 'saved' | 'stored' | 'undone' | 'deleted' | 'accountDeleted' | 'sampleAdded' | 'notSaved';
+  reply?: string;
+};
+
+export type Mode = 'demo' | 'connected';
+export type StorageError = 'connectFailed' | 'anonymousDisabled' | 'storageFailed' | 'loadFailed' | 'deleteFailed';
+
+type DiaryContextValue = {
+  flash: Flash | null;
+  setFlash: (flash: Flash | null) => void;
+  mode: Mode | null;
+  checking: boolean;
+  data: DiaryData | undefined;
+  busy: boolean;
+  error: StorageError | null;
+  connect: (language: Language) => Promise<boolean>;
+  startDemo: () => void;
+  leave: () => void;
+  saveEmployer: (employer: Employer) => Promise<DiaryData | null>;
+  saveEntry: (entry: EntryDraft) => Promise<DiaryData | null>;
+  undo: (entry: Entry) => Promise<DiaryData | null>;
+  addSample: (name: string, month: string) => Promise<DiaryData | null>;
+  clearDemo: () => Promise<DiaryData | null>;
+  deleteEverything: () => Promise<boolean>;
+};
+
+const DiaryContext = createContext<DiaryContextValue | null>(null);
+
+export function useDiary() {
+  const value = useContext(DiaryContext);
+  if (!value) throw new Error('useDiary must be used inside DiaryProvider');
+  return value;
+}
+
+export function DiaryProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const [checking, setChecking] = useState(Boolean(supabase));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<StorageError | null>(null);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const inFlight = useRef(false);
+  const demo = useRef({ employers: sampleEmployers, entries: sampleEntries });
+
+  const queryKey = useMemo(() => ['diary', mode, generation] as const, [mode, generation]);
+  const queryFn = useCallback(async () => mode === 'connected'
+    ? loadDiary()
+    : demoDiaryData(demo.current.employers, demo.current.entries), [mode]);
+  const query = useQuery({ queryKey, queryFn, enabled: mode !== null, staleTime: Infinity });
+
+  useEffect(() => {
+    if (query.isError) setError('loadFailed');
+  }, [query.isError]);
+
+  // Reopen a saved diary for a returning user who agreed to the current consent text.
+  useEffect(() => {
+    if (!supabase) return;
+    const auth = supabase.auth;
+    let active = true;
+    const { data: { subscription } } = auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setMode((current) => current === 'connected' ? null : current);
+        setGeneration((value) => value + 1);
+        queryClient.removeQueries({ queryKey: ['diary'] });
+      }
+    });
+    void auth.getSession().then(async ({ data, error: sessionError }) => {
+      if (sessionError) throw sessionError;
+      if (!active || !data.session || !hasCurrentConsent(data.session)) return;
+      const language = data.session.user.user_metadata.diary_language === 'en' ? 'en' : 'hi';
+      await ensureProfile(data.session, language);
+      if (active) setMode((current) => current ?? 'connected');
+    }).catch(() => {
+      if (active) setError('loadFailed');
+    }).finally(() => {
+      if (active) setChecking(false);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [queryClient]);
+
+  /** Runs one write at a time, then reloads the diary so replies use stored values. */
+  const run = useCallback(async (write: () => Promise<unknown>, failure: StorageError = 'storageFailed') => {
+    if (inFlight.current) return null;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await write();
+      void queryClient.invalidateQueries({ queryKey: ['discrepancy'] });
+      return await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 });
+    } catch {
+      setError(failure);
+      return null;
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }, [queryClient, queryKey, queryFn]);
+
+  const connect = useCallback(async (language: Language) => {
+    if (!supabase || inFlight.current) return false;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const session = await signInDiary(language);
+      await recordConsent(session, language);
+      setGeneration((value) => value + 1);
+      setMode('connected');
+      return true;
+    } catch (cause) {
+      const disabled = typeof cause === 'object' && cause !== null && 'code' in cause
+        && cause.code === 'anonymous_provider_disabled';
+      setError(disabled ? 'anonymousDisabled' : 'connectFailed');
+      return false;
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }, []);
+
+  const startDemo = useCallback(() => {
+    demo.current = { employers: sampleEmployers, entries: sampleEntries };
+    setError(null);
+    setGeneration((value) => value + 1);
+    setMode('demo');
+  }, []);
+
+  const leave = useCallback(() => {
+    setError(null);
+    setMode(null);
+  }, []);
+
+  const value = useMemo<DiaryContextValue>(() => ({
+    flash, setFlash, mode, checking, data: query.data, busy, error, connect, startDemo, leave,
+    saveEmployer: (employer) => run(async () => {
+      if (mode === 'connected') return storeEmployer(employer);
+      if (!demo.current.employers.some((item) => item.id === employer.id)) {
+        demo.current = { ...demo.current, employers: [...demo.current.employers, employer] };
+      }
+    }),
+    saveEntry: (entry) => run(async () => {
+      if (mode === 'connected') return storeEntry(entry);
+      // The draft id is the idempotency key: a repeated tap saves nothing new.
+      if (demo.current.entries.some((item) => item.id === entry.id)) return;
+      const additions: Entry[] = [{
+        id: entry.id, employerId: entry.employerId, kind: entry.kind, day: entry.day, amount: entry.amount, commandId: entry.id,
+        work: entry.work,
+      }];
+      if (entry.paymentAmount !== undefined) {
+        additions.push({
+          id: entry.id + '-payment', commandId: entry.id, employerId: entry.employerId,
+          kind: 'payment', day: entry.day, amount: entry.paymentAmount,
+        });
+      }
+      demo.current = { ...demo.current, entries: [...demo.current.entries, ...additions] };
+    }),
+    undo: (entry) => run(async () => {
+      if (!entry.commandId) return;
+      if (mode === 'connected') return voidEntry(entry.commandId);
+      demo.current = {
+        ...demo.current,
+        entries: demo.current.entries.map((item) => item.commandId === entry.commandId ? { ...item, voided: true } : item),
+      };
+    }),
+    addSample: (name, month) => run(() => addSampleDiary(name, month)),
+    clearDemo: () => run(async () => {
+      demo.current = { employers: [], entries: [] };
+    }),
+    deleteEverything: async () => {
+      if (inFlight.current) return false;
+      inFlight.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        // No reload afterwards: the account no longer exists.
+        await deleteAccount();
+        queryClient.removeQueries({ queryKey: ['diary'] });
+        queryClient.removeQueries({ queryKey: ['discrepancy'] });
+        setGeneration((value) => value + 1);
+        setMode(null);
+        return true;
+      } catch {
+        setError('deleteFailed');
+        return false;
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    },
+  }), [flash, mode, checking, query.data, busy, error, connect, startDemo, leave, run, queryClient]);
+
+  return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
+}
+
+/** Discrepancy for one employer and month: from the database when a statement is stored, else from entries. */
+export function useDiscrepancy(employerId: string, month: string) {
+  const { mode, data } = useDiary();
+  const statement = data?.entries.findLast((entry) => entry.kind === 'statement' && !entry.voided
+    && entry.employerId === employerId && entry.day.startsWith(month));
+  const local = data && employerId && month ? periodSummary(data.entries, month, employerId) : null;
+  const stored = useQuery({
+    queryKey: ['discrepancy', statement?.id],
+    queryFn: () => checkDiscrepancy(statement!.id),
+    enabled: mode === 'connected' && Boolean(statement),
+  });
+  if (!local) return null;
+  if (mode === 'connected' && statement) {
+    if (!stored.data) return { ...local, loading: stored.isPending };
+    return { ...local, ...stored.data, loading: false };
+  }
+  return { ...local, loading: false };
+}

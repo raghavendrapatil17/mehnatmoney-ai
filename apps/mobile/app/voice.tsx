@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Mic, PencilLine, Square, X } from 'lucide-react-native';
+import { t } from '@core/i18n.ts';
+import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger.ts';
+import { balanceReply, earningsReply } from '@core/reply.ts';
+import { understand } from '@core/ruleParser.ts';
+import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry.ts';
+import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
+import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
+import { Button, Txt } from '@/components/ui';
+import { speak, stopSpeaking } from '@/lib/speech';
+import { MAX_SECONDS, useListen } from '@/lib/useListen';
+import { useDiary } from '@/state/diary';
+import { useLanguage } from '@/state/language';
+import { colors, fonts, radius } from '@/theme';
+
+type Feedback = 'voiceClarify' | 'voiceUnknown' | 'voiceCancelled' | 'voiceNoUndo' | 'voiceEmployerMissing' | 'voiceEmployerAmbiguous';
+
+/** PRD screen 3: listen, show the words live, then turn them into a draft or a spoken answer. */
+export default function Voice() {
+  const { data, setFlash } = useDiary();
+  const { language } = useLanguage();
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const listen = useListen(language, (text) => {
+    const result = handle(understand(text, { today: todayInKolkata(), employers: active() }));
+    if (result) {
+      setFeedback(result);
+      speak(t(result), language);
+    }
+  });
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  const active = () => data?.employers.filter((employer) => !employer.archived) ?? [];
+
+  // The mic tap that opened this screen was the one tap: start listening straight away.
+  useEffect(() => {
+    stopSpeaking();
+    void listen.start();
+  }, []);
+
+  useEffect(() => {
+    if (listen.error) speak(t(listen.error), language);
+  }, [listen.error, language]);
+
+  useEffect(() => {
+    if (!listen.listening) return;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((value) => Math.min(value + 1, MAX_SECONDS)), 1000);
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => { clearInterval(timer); loop.stop(); };
+  }, [listen.listening, pulse]);
+
+  /** The app, not the parser, finds the employer and builds every reply from recorded values. */
+  function handle(command: VoiceCommand): Feedback | null {
+    if (!data) return 'voiceClarify';
+    const today = todayInKolkata();
+    const employers = active();
+    const draft = voiceEntryFields(command, employers, today);
+    if (draft) {
+      router.replace({ pathname: '/entry', params: { voice: JSON.stringify(draft), spoken: command.employer_name ?? '' } });
+      return null;
+    }
+    const match = matchVoiceEmployer(command.employer_name, employers);
+    const employer = match.employer;
+    const missing: Feedback = match.candidates.length > 1 ? 'voiceEmployerAmbiguous' : 'voiceEmployerMissing';
+    const answer = (reply: string) => {
+      speak(reply, language);
+      setFlash({ reply });
+    };
+    switch (command.intent) {
+      case 'ADD_EMPLOYER':
+        if (!command.employer_name) return 'voiceClarify';
+        speak(t('replyAddEmployer', { name: command.employer_name }), language);
+        router.replace({ pathname: '/employer/new', params: { name: command.employer_name } });
+        return null;
+      case 'GET_PENDING':
+        if (!employer) return missing;
+        answer(balanceReply(language, employer.name, data.balances[employer.id] ?? { pending: 0, advance: 0 }));
+        router.replace(`/employer/${employer.id}`);
+        return null;
+      case 'GET_EARNINGS': {
+        if (command.employer_name && !employer) return missing;
+        const month = diaryMonth(command.period_ref ?? 'this_month', today);
+        answer(earningsReply(language, month, periodSummary(data.entries, month, employer?.id).earned, employer?.name));
+        router.back();
+        return null;
+      }
+      case 'CHECK_DISCREPANCY':
+        if (command.employer_name && !employer) return missing;
+        router.replace({ pathname: '/compare', params: {
+          employerId: employer?.id ?? '', month: command.period_ref ? diaryMonth(command.period_ref, today) : '', fromVoice: '1',
+        } });
+        return null;
+      case 'UNDO_LAST':
+        if (!lastUndoable(data.entries)) return 'voiceNoUndo';
+        speak(t('replyConfirmUndo'), language);
+        router.replace({ pathname: '/', params: { undo: '1' } });
+        return null;
+      case 'CANCEL': return 'voiceCancelled';
+      case 'UNKNOWN': return 'voiceUnknown';
+      default: return 'voiceClarify';
+    }
+  }
+
+  function again() {
+    setFeedback(null);
+    void listen.start();
+  }
+
+  const ring = (size: number, opacity: number) => ({
+    width: size, height: size, borderRadius: size / 2, backgroundColor: `rgba(242,165,22,${opacity})`,
+    alignItems: 'center' as const, justifyContent: 'center' as const,
+  });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
+  const message = listen.error ?? feedback;
+
+  return <SafeAreaView style={styles.screen}>
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={() => { listen.cancel(); router.back(); }} style={styles.round}>
+        <X color="#FFFFFF" size={24} />
+      </Pressable>
+      <View style={styles.pill}>
+        <Text style={styles.pillText}>{language === 'hi' ? 'हिन्दी' : 'English'} · 0:{String(seconds).padStart(2, '0')} / 0:{MAX_SECONDS}</Text>
+      </View>
+    </View>
+
+    <View style={styles.center}>
+      <Animated.View style={[ring(220, listen.listening ? 0.12 : 0.06), { transform: [{ scale: listen.listening ? scale : 1 }] }]}>
+        <View style={ring(168, 0.18)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t(listen.listening ? 'stop' : 'record')} testID="listen"
+            onPress={listen.listening ? listen.stop : again} style={styles.mic}>
+            {listen.listening ? <Square color={colors.ink} size={40} fill={colors.ink} /> : <Mic color={colors.ink} size={48} strokeWidth={2.2} />}
+          </Pressable>
+        </View>
+      </Animated.View>
+      <View style={{ alignItems: 'center', gap: 6 }}>
+        <Txt variant="title" style={{ color: '#FFFFFF', fontSize: 28 }} accessibilityRole="header">
+          {t(listen.listening ? 'listeningTitle' : 'tapToSpeak')}
+        </Txt>
+        <Txt style={{ color: colors.onPrimarySoft, textAlign: 'center' }}>{t(listen.listening ? 'listeningHint' : 'speakHintShort')}</Txt>
+      </View>
+      {listen.transcript ? <View accessibilityLiveRegion="polite" style={styles.transcript}>
+        <Text style={styles.transcriptText}>{listen.transcript}</Text>
+      </View> : null}
+      {message && <View accessibilityLiveRegion="assertive" style={[styles.transcript, { backgroundColor: 'rgba(254,243,242,0.95)' }]}>
+        <Txt variant="bodyStrong" style={{ color: colors.dangerInk }}>{t(message)}</Txt>
+      </View>}
+    </View>
+
+    <View style={{ gap: 12 }}>
+      {listen.listening
+        ? <Button label={t('doneSpeaking')} icon={Square} variant="secondary" onPress={listen.stop} />
+        : <Button label={t('manualEntry')} icon={PencilLine} variant="secondary" onPress={() => router.replace('/entry')} />}
+    </View>
+  </SafeAreaView>;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.primaryDark, padding: 20, justifyContent: 'space-between' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  pill: { minHeight: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)', justifyContent: 'center' },
+  pillText: { fontFamily: fonts.semibold, fontSize: 14, color: '#FFFFFF' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 },
+  mic: { width: 116, height: 116, borderRadius: 58, backgroundColor: colors.marigold, alignItems: 'center', justifyContent: 'center' },
+  transcript: { alignSelf: 'stretch', padding: 18, borderRadius: radius.card, backgroundColor: 'rgba(255,255,255,0.08)' },
+  transcriptText: { fontFamily: fonts.medium, fontSize: 21, lineHeight: 31, color: '#FFFFFF' },
+});

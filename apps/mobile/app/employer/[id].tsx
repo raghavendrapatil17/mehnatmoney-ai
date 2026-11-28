@@ -1,0 +1,134 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Banknote, BriefcaseBusiness, Clock, Scale } from 'lucide-react-native';
+import { t } from '@core/i18n.ts';
+import { daysBetween, oldestUnpaid, todayInKolkata, type Entry } from '@core/demoLedger.ts';
+import { formatDay, waitingFor } from '@core/dates.ts';
+import { formatMoney, formatMonth } from '@core/format.ts';
+import { FlashBanner, openEntry } from '@/components/flash';
+import { Avatar, Button, Card, Notice, Screen, TopBar, Txt } from '@/components/ui';
+import { useDiary } from '@/state/diary';
+import { useLanguage } from '@/state/language';
+import { colors, fonts, radius } from '@/theme';
+
+/** PRD screen 5 (detail): balance, overdue note, unpaid days, history and cancelling an entry (R9). */
+export default function EmployerDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data, busy, undo, setFlash } = useDiary();
+  const { language } = useLanguage();
+  const [tab, setTab] = useState<'unpaid' | 'history'>('unpaid');
+  const [cancelling, setCancelling] = useState<Entry | null>(null);
+  if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
+  const employer = data.employers.find((item) => item.id === id);
+  if (!employer) return <Screen><TopBar onBack={() => router.back()} /><Txt>{t('employerNotFound')}</Txt></Screen>;
+
+  const today = todayInKolkata();
+  const money = (paise: number) => formatMoney(paise, language);
+  const balance = data.balances[employer.id] ?? { pending: 0, advance: 0 };
+  const unpaid = data.dues.filter((due) => due.employerId === employer.id && due.due > 0);
+  const oldest = oldestUnpaid(data.dues, employer.id);
+  const late = oldest ? daysBetween(oldest.day, today) > 7 : false;
+  const history = data.entries.filter((entry) => entry.employerId === employer.id).slice().reverse();
+  const latestStatement = data.entries.findLast((entry) => entry.kind === 'statement' && !entry.voided && entry.employerId === employer.id);
+
+  async function confirmCancel() {
+    if (cancelling && await undo(cancelling)) {
+      setCancelling(null);
+      setFlash({ notice: 'undone' });
+    }
+  }
+
+  return <Screen edges={['top', 'bottom']} bottomSpace={32}>
+    <TopBar onBack={() => router.back()} />
+    <FlashBanner />
+    <Card style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar name={employer.name} size={56} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title" accessibilityRole="header">{employer.name}</Txt>
+          <Txt variant="small">{employer.rate ? t('perDay', { amount: money(employer.rate) }) : t('noRate')}</Txt>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <View>
+          <Txt variant="label" style={{ fontSize: 15 }}>{t('pending')}</Txt>
+          <Txt variant="amount" style={{ fontSize: 40, lineHeight: 46 }}>{money(balance.pending)}</Txt>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Txt variant="label">{t('advanceHeld')}</Txt>
+          <Txt variant="amountM">{money(balance.advance)}</Txt>
+        </View>
+      </View>
+      {oldest && <Notice tone={late ? 'red' : 'grey'} icon={Clock}>
+        <Txt variant="bodyStrong" style={{ color: late ? colors.dangerInk : colors.ink }}>
+          {t('oldestUnpaid', { day: formatDay(oldest.day, language, today), ago: waitingFor(oldest.day, today) })}
+        </Txt>
+        <Txt variant="small">{t('overdueNote')}</Txt>
+      </Notice>}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button stacked variant="quick" icon={BriefcaseBusiness} label={t('workedToday')} style={{ flex: 1 }}
+          onPress={() => openEntry({ kind: 'work', employerId: employer.id })} />
+        <Button stacked variant="quick" icon={Banknote} label={t('gotPaid')} style={{ flex: 1 }}
+          onPress={() => openEntry({ kind: 'payment', employerId: employer.id })} />
+        <Button stacked variant="quick" icon={Scale} label={t('compareShort')} style={{ flex: 1 }}
+          onPress={() => router.push({ pathname: '/compare', params: { employerId: employer.id, month: latestStatement?.day.slice(0, 7) ?? '' } })} />
+      </View>
+    </Card>
+
+    {cancelling && <Card>
+      <Txt variant="heading">{t('confirmVoid')}</Txt>
+      <Txt>{t(cancelling.kind)} · {money(cancelling.amount)} · {formatDay(cancelling.day, language, today)}</Txt>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button label={t('cancel')} variant="secondary" style={{ flex: 1 }} onPress={() => setCancelling(null)} />
+        <Button label={t('voidEntry')} variant="danger" style={{ flex: 2 }} disabled={busy} onPress={() => void confirmCancel()} />
+      </View>
+    </Card>}
+
+    <View accessibilityRole="tablist" style={styles.segment}>
+      {(['unpaid', 'history'] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }}
+        onPress={() => setTab(item)} style={[styles.segmentItem, tab === item && styles.segmentActive]}>
+        <Txt variant="bodyStrong" style={{ color: tab === item ? colors.ink : colors.muted, fontFamily: tab === item ? fonts.bold : fonts.semibold }}>
+          {item === 'unpaid' ? t('unpaidTab', { count: unpaid.length }) : t('history')}
+        </Txt>
+      </Pressable>)}
+    </View>
+
+    {tab === 'unpaid' ? <Card style={{ paddingVertical: 4, gap: 0 }}>
+      {unpaid.length === 0 && <Txt style={{ paddingVertical: 12 }}>{t('noUnpaidDays')}</Txt>}
+      {unpaid.map((due, index) => <View key={due.workLogId} style={[styles.row, index < unpaid.length - 1 && styles.rowLine]}>
+        <View><Txt variant="bodyStrong">{formatDay(due.day, language, today)}</Txt>
+          {due.due !== due.earned && <Txt variant="small">{t('unpaid')} {money(due.due)} / {money(due.earned)}</Txt>}</View>
+        <Txt variant="amountM" style={{ fontSize: 19 }}>{money(due.due)}</Txt>
+      </View>)}
+    </Card> : <Card style={{ paddingVertical: 4, gap: 0 }}>
+      {history.length === 0 && <Txt style={{ paddingVertical: 12 }}>{t('noEntries')}</Txt>}
+      {history.map((entry, index) => {
+        const canCancel = !entry.voided && !entry.sample && Boolean(entry.commandId);
+        return <View key={entry.id} style={[styles.row, index < history.length - 1 && styles.rowLine]}>
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong" style={entry.voided && { textDecorationLine: 'line-through', color: colors.muted }}>{t(entry.kind)}</Txt>
+            <Txt variant="small">
+              {entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language) : formatDay(entry.day, language, today)}
+              {entry.sample ? ' · ' + t('sample') : ''}{entry.voided ? ' · ' + t('cancelled') : ''}
+            </Txt>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <Txt variant="amountM" style={{ fontSize: 19 }}>{money(entry.amount)}</Txt>
+            {canCancel && <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCancelling(entry)}>
+              <Txt variant="label" style={{ color: colors.danger }}>{t('voidEntry')}</Txt>
+            </Pressable>}
+          </View>
+        </View>;
+      })}
+    </Card>}
+  </Screen>;
+}
+
+const styles = StyleSheet.create({
+  segment: { flexDirection: 'row', padding: 4, borderRadius: radius.control, backgroundColor: '#E6ECE8' },
+  segmentItem: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  segmentActive: { backgroundColor: colors.card },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 58, gap: 12 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: '#EEF2EF' },
+});

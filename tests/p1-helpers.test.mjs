@@ -98,3 +98,25 @@ test('FORMAT-01 rates go back into inputs exactly; months shift across years', a
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
   assert.equal(shiftMonth('2026-12', 1), '2027-01');
 });
+
+test('DRAFT-01 balance after a draft: work and payment, payment into advance, statement unchanged', async () => {
+  const { balanceAfter } = await import('../packages/core/src/draft.ts');
+  const zero = { pending: 0, advance: 0 };
+  const draft = (extra) => ({ id: 'x', employerId: 'a', day: '2026-11-27', ...extra });
+  assert.deepEqual(balanceAfter(zero, draft({ kind: 'work', amount: 80_000, paymentAmount: 50_000 })), { pending: 30_000, advance: 0 });
+  assert.deepEqual(balanceAfter({ pending: 10_000, advance: 0 }, draft({ kind: 'payment', amount: 30_000 })), { pending: 0, advance: 20_000 });
+  assert.deepEqual(balanceAfter({ pending: 0, advance: 20_000 }, draft({ kind: 'work', amount: 80_000 })), { pending: 60_000, advance: 0 });
+  assert.deepEqual(balanceAfter({ pending: 5, advance: 0 }, draft({ kind: 'statement', amount: 1_800_000 })), { pending: 5, advance: 0 });
+  assert.deepEqual(balanceAfter({ pending: 80_000, advance: 0 }, draft({ kind: 'deduction', amount: 5_050 })), { pending: 74_950, advance: 0 });
+});
+
+test('DATE-02 a typed day/month becomes a past India date; impossible or future dates are refused', async () => {
+  const { parseDayMonth } = await import('../packages/core/src/dates.ts');
+  assert.equal(parseDayMonth('5/11', '2026-11-27'), '2026-11-05');
+  assert.equal(parseDayMonth(' 05-11 ', '2026-11-27'), '2026-11-05');
+  assert.equal(parseDayMonth('28/11', '2026-11-27'), '2025-11-28');
+  assert.equal(parseDayMonth('31/12', '2027-01-02'), '2026-12-31');
+  assert.equal(parseDayMonth('31/2', '2026-11-27'), null);
+  assert.equal(parseDayMonth('5', '2026-11-27'), null);
+  assert.equal(parseDayMonth('हाँ', '2026-11-27'), null);
+});

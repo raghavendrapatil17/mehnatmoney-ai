@@ -13,7 +13,10 @@
     "test": "vitest run",
     "test:db": "node --test tests/schema.test.mjs",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mobile:typecheck": "npm --prefix apps/mobile run typecheck",
+    "mobile:bundle": "npm --prefix apps/mobile run bundle:android",
+    "mobile:web": "npm --prefix apps/mobile run web"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.4.1",

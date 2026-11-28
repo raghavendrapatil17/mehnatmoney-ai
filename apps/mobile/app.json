@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "MehnatMoney",
+    "slug": "mehnatmoney",
+    "scheme": "mehnatmoney",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F4F6F3",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.mehnatmoney"
+    },
+    "android": {
+      "package": "app.mehnatmoney",
+      "adaptiveIcon": {
+        "backgroundColor": "#0E5A3A",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "MehnatMoney uses the microphone so you can speak your wage entries.",
+          "speechRecognitionPermission": "MehnatMoney turns your speech into text to prepare an entry for you to confirm."
+        }
+      ],
+      "expo-splash-screen"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

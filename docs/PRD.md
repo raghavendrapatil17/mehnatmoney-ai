@@ -35,7 +35,7 @@ These are assumptions. Interview 3 to 5 workers to check them.
 
 Data export is deferred only for the demo. Add it before any real pilot.
 
-Status (27 November 2026): P0 is built. All P1 items were approved and built: "Same as yesterday", a WhatsApp text summary (share sheet, no WhatsApp API), spoken "haan / nahin" confirmation, the monthly summary screen and overdue wage information (information only). UX additions: a skippable first-run guide, per-employer quick actions and friendly dates (आज, कल, 5 नवंबर).
+Status (28 November 2026): an Android app (Expo, React Native) was approved and built on the shared core with the "Khata Green" design; the web PWA remains as the browser version and demo. Status (27 November 2026): P0 is built. All P1 items were approved and built: "Same as yesterday", a WhatsApp text summary (share sheet, no WhatsApp API), spoken "haan / nahin" confirmation, the monthly summary screen and overdue wage information (information only). UX additions: a skippable first-run guide, per-employer quick actions and friendly dates (आज, कल, 5 नवंबर).
 
 ## 4. Requirements and acceptance criteria
 

@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Check, Mic, PencilLine, UserPlus, Volume2 } from 'lucide-react-native';
+import { t } from '@core/i18n.ts';
+import { todayInKolkata, type Attendance } from '@core/demoLedger.ts';
+import { formatDay, parseDayMonth } from '@core/dates.ts';
+import { balanceAfter, buildDraft, draftFacts } from '@core/draft.ts';
+import type { EntryDraft } from '@core/diaryApi.ts';
+import { formatMoney, formatMonth, shiftMonth } from '@core/format.ts';
+import { savedReply } from '@core/reply.ts';
+import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry.ts';
+import { readAnswer } from '@core/yesNo.ts';
+import type { Prefill } from '@/components/flash';
+import { AmountRow, Avatar, Button, Card, Chip, Choice, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
+import { newId } from '@/lib/supabase';
+import { speak, stopSpeaking } from '@/lib/speech';
+import { useListen } from '@/lib/useListen';
+import { useDiary } from '@/state/diary';
+import { useLanguage } from '@/state/language';
+import { colors } from '@/theme';
+
+const kinds: EntryFormKind[] = ['work', 'workAndPayment', 'payment', 'advance', 'deduction', 'statement'];
+const parse = <T,>(value: string | undefined): T | null => {
+  try {
+    return value ? JSON.parse(value) as T : null;
+  } catch {
+    return null;
+  }
+};
+
+/** R6 and R7: every record type by hand or from a voice draft, then a confirm sheet. Nothing saves without Confirm. */
+export default function Entry() {
+  const params = useLocalSearchParams<{ prefill?: string; voice?: string; spoken?: string }>();
+  const voice = useMemo(() => parse<VoiceEntryFields>(params.voice), [params.voice]);
+  const prefill = useMemo(() => parse<Prefill>(params.prefill) ?? {}, [params.prefill]);
+  const { data, busy, mode, saveEntry, setFlash } = useDiary();
+  const { language } = useLanguage();
+  const today = todayInKolkata();
+  const employers = data?.employers.filter((employer) => !employer.archived) ?? [];
+  const match = voice ? matchVoiceEmployer(params.spoken || null, employers) : { candidates: [] };
+
+  const [employerId, setEmployerId] = useState(voice ? voice.employerId : prefill.employerId || employers[0]?.id || '');
+  const [kind, setKind] = useState<EntryFormKind>(voice?.kind ?? prefill.kind ?? 'work');
+  const [day, setDay] = useState(voice?.day ?? today);
+  const [month, setMonth] = useState(voice?.month ?? '');
+  const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? 'full');
+  const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
+  const [overtime, setOvertime] = useState(voice?.overtime ?? prefill.overtime ?? '');
+  const [payment, setPayment] = useState(voice?.payment ?? '');
+  const [error, setError] = useState<'invalid' | 'duplicate' | null>(null);
+
+  // A complete voice draft opens straight on the confirm sheet.
+  const [initial] = useState(() => voice && data ? buildDraft({
+    employerId: voice.employerId, kind: voice.kind, day: voice.day, month: voice.month, attendance: voice.attendance,
+    amount: voice.amount, overtime: voice.overtime, payment: voice.payment, entries: data.entries, employers, today, voice: true, newId,
+  }) : null);
+  const [draft, setDraft] = useState<EntryDraft | null>(initial && typeof initial === 'object' ? initial : null);
+
+  const employer = employers.find((item) => item.id === employerId);
+  const money = (paise: number) => formatMoney(paise, language);
+
+  async function confirm(current: EntryDraft) {
+    stopSpeaking();
+    const saved = await saveEntry(current);
+    if (!saved) return;
+    const stored = saved.employers.find((item) => item.id === current.employerId);
+    const reply = stored ? savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }) : undefined;
+    if (reply) speak(reply, language);
+    setFlash({ notice: mode === 'connected' ? 'stored' : 'saved', reply });
+    router.back();
+  }
+
+  function cancel() {
+    stopSpeaking();
+    setFlash({ notice: 'notSaved' });
+    router.back();
+  }
+
+  // Spoken confirmation (P1): after tapping "Answer by voice", only a clear "haan" saves.
+  const answer = useListen(language, (text) => {
+    const reply = readAnswer(text);
+    if (!draft || !reply) return speak(t('answerUnclear'), language);
+    if (reply === 'yes') void confirm(draft);
+    else if (reply === 'no') cancel();
+    else setDraft(null);
+  });
+
+  // Read a voice draft aloud once; an incomplete one says what is missing.
+  const spokenFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (draft && draft.source === 'voice' && spokenFor.current !== draft.id) {
+      spokenFor.current = draft.id;
+      speak(draftFacts(draft, employer?.name ?? '', language).map(([label, value]) => label + ' ' + value).join('. ')
+        + '. ' + t('confirmQuestion'), language);
+    } else if (voice && !draft && typeof initial === 'string' && spokenFor.current === null) {
+      spokenFor.current = 'hint';
+      const key = initial === 'duplicate' ? 'duplicate'
+        : !voice.employerId ? (match.candidates.length > 1 ? 'voiceChooseEmployer' : 'voiceSelectEmployer') : 'voiceDraftIncomplete';
+      speak(t(key, { name: params.spoken }), language);
+    }
+  }, [draft, voice, initial, employer?.name, language, match.candidates.length, params.spoken]);
+
+  if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
+
+  function review() {
+    const result = buildDraft({ employerId, kind, day, month, attendance, amount, overtime, payment,
+      entries: data!.entries, employers, today, voice: Boolean(voice), newId });
+    if (typeof result === 'string') return setError(result);
+    setError(null);
+    setDraft(result);
+  }
+
+  if (draft && employer) {
+    const balance = data.balances[employer.id] ?? { pending: 0, advance: 0 };
+    const after = balanceAfter(balance, draft);
+    const combined = draft.paymentAmount !== undefined;
+    return <Screen edges={['top', 'bottom']} bottomSpace={32}>
+      <TopBar title={t('checkTitle')} onBack={() => setDraft(null)}
+        right={draft.source === 'voice' ? <Chip tone="marigold" icon={Volume2} label={t('readingAloud')} /> : undefined} />
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Avatar name={employer.name} size={52} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="heading">{employer.name}</Txt>
+            <Txt variant="small">
+              {draft.kind === 'statement' ? formatMonth(draft.day.slice(0, 7), language) : formatDay(draft.day, language, today)}
+              {draft.work ? ' · ' + t(draft.work.attendance) : ''}
+            </Txt>
+          </View>
+          <Chip label={t(combined ? 'workAndPayment' : draft.kind)} />
+        </View>
+        <View style={{ backgroundColor: colors.ground, borderRadius: 18, paddingHorizontal: 16 }}>
+          <AmountRow label={t(combined || draft.kind === 'work' ? 'earnedAmount' : 'entryTotal')} value={money(draft.amount)} />
+          {combined && <AmountRow label={t('paidAmount')} value={'− ' + money(draft.paymentAmount!)} />}
+          {draft.kind !== 'statement' && <AmountRow last strong label={t(after.advance ? 'advanceAfter' : 'balanceAfter')}
+            value={money(after.advance || after.pending)} />}
+        </View>
+      </Card>
+
+      {draft.source === 'voice' && <Button variant="secondary" icon={Mic} disabled={busy || answer.listening}
+        label={t(answer.listening ? 'listeningAnswer' : 'confirmByVoice')} onPress={() => { stopSpeaking(); void answer.start(); }} />}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button label={t('edit')} icon={PencilLine} variant="secondary" style={{ flex: 1 }} onPress={() => setDraft(null)} />
+        <Button label={t('confirm')} icon={Check} style={{ flex: 2 }} disabled={busy} testID="confirm" onPress={() => void confirm(draft)} />
+      </View>
+      <Button label={t('cancel')} variant="ghost" onPress={cancel} />
+      <Txt variant="small" style={{ textAlign: 'center' }}>{t('nothingSavedYet')}</Txt>
+    </Screen>;
+  }
+
+  const includesWork = kind === 'work' || kind === 'workAndPayment';
+  const choices = !employerId && match.candidates.length > 1 ? match.candidates : employers;
+  const uniqueDays = [...new Set([today, shiftDays(today, -1), shiftDays(today, -2), ...(voice?.day ? [voice.day] : []), day])];
+
+  return <Screen edges={['top', 'bottom']} bottomSpace={32}>
+    <TopBar title={t(voice ? 'voiceDraft' : 'entry')} onBack={() => router.back()} />
+    {voice && <Notice tone={employerId ? 'green' : 'marigold'}>
+      <Txt>{employerId ? t(initial === 'invalid' ? 'voiceDraftIncomplete' : 'voiceCheckFields')
+        : match.candidates.length > 1 ? t('voiceChooseEmployer', { name: params.spoken }) : t('voiceSelectEmployer')}</Txt>
+      {!employerId && match.candidates.length === 0 && params.spoken ? <Button variant="quick" icon={UserPlus}
+        label={t('addSpokenEmployer', { name: params.spoken })}
+        onPress={() => router.replace({ pathname: '/employer/new', params: { name: params.spoken } })} /> : null}
+    </Notice>}
+
+    {employers.length === 0 ? <Card>
+      <Txt>{t('emptyEmployers')}</Txt>
+      <Button label={t('addEmployer')} onPress={() => router.replace('/employer/new')} />
+    </Card> : <>
+      <Choice label={t('employer')} value={employerId} onChange={setEmployerId}
+        options={choices.map((item) => ({ value: item.id, label: item.name }))} />
+      <Choice label={t('type')} value={kind} columns={2} onChange={(next) => { setKind(next); setAmount(''); setError(null); }}
+        options={kinds.map((item) => ({ value: item, label: t(item) }))} />
+      {kind === 'statement'
+        ? <Choice label={t('period')} value={month} onChange={setMonth}
+          options={[today.slice(0, 7), shiftMonth(today.slice(0, 7), -1)].map((value) => ({ value, label: formatMonth(value, language) }))} />
+        : <>
+          <Choice label={t('date')} value={day} onChange={setDay}
+            options={uniqueDays.map((value) => ({ value, label: formatDay(value, language, today) }))} />
+          <Field label={t('otherDate')} hint={t('otherDateHint')} keyboardType="numbers-and-punctuation" placeholder="5/11"
+            onChangeText={(text) => { const picked = parseDayMonth(text, today); if (picked) setDay(picked); }} />
+        </>}
+      {includesWork && <Choice label={t('attendance')} value={attendance} columns={3} onChange={setAttendance}
+        options={(['full', 'half', 'absent'] as const).map((value) => ({ value, label: t(value) }))} />}
+      {(!includesWork || attendance !== 'absent') && <Field keyboardType="decimal-pad"
+        label={t(includesWork ? voice ? 'dayWage' : 'rate' : 'amount')} value={amount} onChangeText={setAmount}
+        placeholder={includesWork && employer?.rate ? t('optional') + ' · ' + money(employer.rate) : undefined} />}
+      {includesWork && attendance !== 'absent' && <Field keyboardType="decimal-pad" label={t('overtime')} value={overtime}
+        onChangeText={setOvertime} placeholder={t('optional')} />}
+      {kind === 'workAndPayment' && <Field keyboardType="decimal-pad" label={t('paidAmountInput')} value={payment} onChangeText={setPayment} />}
+      {error && <Notice tone="red">
+        <Txt style={{ color: colors.dangerInk }}>{t(error)}</Txt>
+        {error === 'duplicate' && employer && <Button variant="secondary" label={t('openEmployer')}
+          onPress={() => router.replace(`/employer/${employer.id}`)} />}
+      </Notice>}
+      <Button label={t('review')} onPress={review} testID="review" />
+    </>}
+  </Screen>;
+}
+
+function shiftDays(day: string, delta: number) {
+  const date = new Date(day + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
