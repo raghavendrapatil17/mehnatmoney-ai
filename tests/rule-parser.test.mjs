@@ -100,3 +100,41 @@ test('PARSE-06 transcripts are data: instructions inside them are not followed',
     assert.equal(parseUtterance(text, { today }).intent, 'UNKNOWN', text);
   }
 });
+
+test('KN parser test set: Kannada intents and amounts meet the PRD targets', () => {
+  const { cases: kannada } = JSON.parse(readFileSync(new URL('./utterances.kn.json', import.meta.url), 'utf8'));
+  let intents = 0;
+  let amountChecks = 0;
+  let amountsRight = 0;
+  const misses = [];
+  for (const item of kannada) {
+    const result = parseUtterance(item.text, { today });
+    assert.equal(voiceCommand.safeParse(result).success, true, item.id + ' must match the parser schema');
+    const expected = { ...unknownCommand, ...item.expected };
+    if (result.intent === expected.intent) intents++;
+    for (const field of amountFields) {
+      if (expected[field] === null && result[field] === null) continue;
+      amountChecks++;
+      if (result[field] === expected[field]) amountsRight++;
+    }
+    for (const field of Object.keys(expected)) {
+      if (result[field] !== expected[field]) misses.push(`${item.id} ${field}: got ${result[field]}, expected ${expected[field]}`);
+    }
+  }
+  console.log(`rule parser on ${kannada.length} Kannada phrases: intent ${(intents / kannada.length * 100).toFixed(1)}%, `
+    + `amounts ${amountChecks ? (amountsRight / amountChecks * 100).toFixed(1) : '100.0'}% (${amountsRight}/${amountChecks}), field mismatches ${misses.length}`);
+  if (misses.length) console.log(misses.join('\n'));
+  assert.ok(intents / kannada.length >= 0.9, 'Kannada intent accuracy below 90%');
+  assert.ok(!amountChecks || amountsRight / amountChecks >= 0.98, 'Kannada amount accuracy below 98%');
+  assert.deepEqual(misses, []);
+});
+
+test('KN-NAME a Kannada name matches the same employer saved in Hindi or English, and back', async () => {
+  const { matchVoiceEmployer, nameKey } = await import('../packages/core/src/voiceEntry.ts');
+  for (const [kannada, other] of [['ರಮೇಶ್', 'Ramesh'], ['ರಮೇಶ', 'रमेश'], ['ಸುರೇಶ್', 'Suresh'], ['ಮಹೇಶ್', 'महेश'], ['ರಾಜು', 'Raju']]) {
+    assert.equal(nameKey(kannada), nameKey(other), kannada + ' / ' + other);
+  }
+  const employers = [{ id: 'a', name: 'रमेश', rate: 0, opening: 0 }, { id: 'b', name: 'Suresh', rate: 0, opening: 0 }];
+  assert.equal(matchVoiceEmployer('ರಮೇಶ್', employers).employer?.id, 'a');
+  assert.equal(parseUtterance('ಸುರೇಶ್ 500 ಕೊಟ್ಟರು', { today, employers }).employer_name, 'ಸುರೇಶ್');
+});

@@ -3,8 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react-native';
-import { t } from '@core/i18n.ts';
-import type { Language } from '@core/format.ts';
+import { languageNames, languages, t } from '@core/i18n.ts';
 import { FlashBanner } from '@/components/flash';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
@@ -42,11 +41,11 @@ export default function Consent() {
         <View style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel={t('chooseLanguage')}>
           <Txt variant="label">{t('chooseLanguage')}</Txt>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {(['hi', 'en'] as Language[]).map((item) => {
+            {languages.map((item) => {
               const selected = item === language;
               return <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setLanguage(item)}
                 style={[styles.language, selected && styles.languageSelected]}>
-                <Text style={[styles.languageText, selected && { color: colors.primary }]}>{item === 'hi' ? 'हिन्दी' : 'English'}</Text>
+                <Text style={[styles.languageText, selected && { color: colors.primary }]}>{languageNames[item]}</Text>
               </Pressable>;
             })}
           </View>

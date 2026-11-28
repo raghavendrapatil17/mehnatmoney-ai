@@ -1,7 +1,7 @@
 // Runs the migration in an in-memory Postgres (PGlite) and checks money and security rules.
 // Usage: npm install -D @electric-sql/pglite && node --test tests/schema.test.mjs
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +18,11 @@ await db.exec(`
   grant usage on schema auth, public to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-await db.exec(readFileSync(new URL('../supabase/migrations/0001_init.sql', import.meta.url), 'utf8'));
+// Every migration, in order, as Supabase applies them.
+const migrations = new URL('../supabase/migrations/', import.meta.url);
+for (const file of readdirSync(migrations).filter((name) => name.endsWith('.sql')).sort()) {
+  await db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+}
 
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 
@@ -233,4 +237,11 @@ test('PRIV-01 delete_my_data removes only my records', async () => {
     assert.equal((await q(`select * from ${t} where owner_id = $1`, [me])).length, 0, t);
   }
   assert.equal((await q('select * from employers where owner_id = $1', [other])).length, 1);
+});
+
+test('LANG-01 a profile can be Kannada; an unknown language is still refused', async () => {
+  const id = await newWorker();
+  await q(`update profiles set language = 'kn' where id = $1`, [id]);
+  assert.equal((await q('select language from profiles where id = $1', [id]))[0].language, 'kn');
+  await assert.rejects(q(`update profiles set language = 'xx' where id = $1`, [id]), /check/);
 });

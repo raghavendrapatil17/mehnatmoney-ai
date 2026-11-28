@@ -2,10 +2,10 @@
 import { normalizeWord } from './ruleParser.ts';
 
 const answers = {
-  yes: 'हाँ हां हा जी हाँजी हांजी ठीक सही सहेजो सेव पक्का बिल्कुल haan haa ha han ji yes yeah yep ok okay okk theek thik sahi save confirm correct right',
-  no: 'नहीं नही ना मत रद्द रहने गलत छोड़ो नो nahin nahi nahee na mat no nope cancel wrong galat stop',
+  yes: 'हाँ हां हा जी हाँजी हांजी ठीक सही सहेजो सेव पक्का बिल्कुल haan haa ha han ji yes yeah yep ok okay okk theek thik sahi save confirm correct right ಹೌದು ಹೂಂ ಹಾಂ ಸರಿ ಆಯ್ತು ಓಕೆ ಉಳಿಸಿ',
+  no: 'नहीं नही ना मत रद्द रहने गलत छोड़ो नो nahin nahi nahee na mat no nope cancel wrong galat stop ಇಲ್ಲ ಬೇಡ ರದ್ದು ರದ್ದುಮಾಡಿ ಬಿಡಿ',
   // Single words only; the phrase "ठीक करो" (fix it) is matched separately below.
-  edit: 'बदलो बदलें बदलना बदल सुधारो badlo badal edit change',
+  edit: 'बदलो बदलें बदलना बदल सुधारो badlo badal edit change ಬದಲಿಸಿ ಬದಲಾಯಿಸಿ ತಿದ್ದಿ',
 } as const;
 
 const sets = Object.fromEntries(Object.entries(answers)

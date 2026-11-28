@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Trash2, UserPlus } from 'lucide-react-native';
-import { t } from '@core/i18n.ts';
+import { languageNames, languages, t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
-import type { Language } from '@core/format.ts';
 import { diaryMonth } from '../../../../supabase/functions/_shared/diaryDates.ts';
 import { FlashBanner } from '@/components/flash';
 import { Button, Card, Notice, Screen, TopBar, Txt } from '@/components/ui';
@@ -49,12 +48,12 @@ export default function Settings() {
     <Card>
       <Txt variant="heading">{t('language')}</Txt>
       <View style={{ flexDirection: 'row', gap: 10 }} accessibilityRole="radiogroup">
-        {(['hi', 'en'] as Language[]).map((item) => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected: language === item }}
+        {languages.map((item) => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected: language === item }}
           onPress={() => setLanguage(item)} style={{
             flex: 1, minHeight: 56, borderRadius: radius.control, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
             borderColor: language === item ? colors.primary : colors.lineStrong, backgroundColor: language === item ? colors.primarySoft : colors.card,
           }}>
-          <Txt style={{ fontFamily: fonts.bold, fontSize: 18, color: language === item ? colors.primary : colors.ink }}>{item === 'hi' ? 'हिन्दी' : 'English'}</Txt>
+          <Txt style={{ fontFamily: fonts.bold, fontSize: 18, color: language === item ? colors.primary : colors.ink }}>{languageNames[item]}</Txt>
         </Pressable>)}
       </View>
       <Txt variant="small">{t(connected ? 'connectedNotice' : 'privacy')}</Txt>

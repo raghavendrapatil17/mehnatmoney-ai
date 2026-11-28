@@ -80,6 +80,19 @@ The demo keeps edits in the current tab. Wage comparison opens on the October sa
 
 4. Restart Vite after editing `.env.local`. Click **Start saved diary**, add an employer, then review and confirm an entry. Refresh and verify that it reappears in the same browser. The **Continue to demo** option uses tab-only sample data.
 
+## Languages
+
+Hindi, Kannada and English, for every screen, spoken reply and voice entry. Voice listens in `hi-IN`, `kn-IN` or `en-IN`.
+The rule parser understands Kannada sentences such as “ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಕೂಲಿ 800, 500 ಸಿಕ್ಕಿತು”,
+Kannada number words (ಐನೂರು, ಒಂದೂವರೆ ಸಾವಿರ) and digits (೫೦೦), and matches ರಮೇಶ್ to an employer saved as रमेश or Ramesh.
+Saved diaries need migration `0002_kannada.sql` applied before Kannada is chosen:
+
+```powershell
+npx.cmd supabase db push --remote=YOUR_PROJECT_REF
+```
+
+The Kannada text was written for this project; have a native speaker review it before a pilot.
+
 ## Android app (Expo)
 
 `apps/mobile` is the Android app, built with Expo on the same shared core (`packages/core`) and Supabase backend as the web.

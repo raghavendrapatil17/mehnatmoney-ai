@@ -9,17 +9,22 @@ import { parsePaise } from './demoLedger.ts';
 type Intent = VoiceCommand['intent'];
 type Options = { today?: string; employers?: { name: string; archived?: boolean }[] };
 
-/** Lower case, nukta removed, chandrabindu as anusvara, Devanagari digits as ASCII. */
+/** Lower case, nukta removed, chandrabindu as anusvara, Devanagari and Kannada digits as ASCII. */
 export function normalizeWord(word: string): string {
-  return word.normalize('NFD').replace(/़/g, '').normalize('NFC')
-    .replace(/ँ/g, 'ं')
+  return word.normalize('NFD').replace(/[\u093C\u0CBC]/g, '').normalize('NFC')
+    .replace(/\u0901/g, '\u0902').replace(/\u0C81/g, '\u0C82')
+    .replace(/[\u200C\u200D]/g, '')
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/[೦-೯]/g, (digit) => String(digit.charCodeAt(0) - 0xCE6))
     .toLowerCase();
 }
 
 function tokenize(text: string): string[] {
   return text.normalize('NFC')
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/[೦-೯]/g, (digit) => String(digit.charCodeAt(0) - 0xCE6))
+    // Kannada writes "ರಮೇಶ್‌ನಿಂದ" with a zero-width joiner between a name and its suffix: split them.
+    .replace(/[\u200C\u200D]/g, ' ')
     .replace(/(\d),(?=\d)/g, '$1')
     .replace(/₹/g, ' ')
     .replace(/(\p{L})['’]s\b/gu, '$1')
@@ -44,7 +49,16 @@ const hindiNumbers = `एक दो तीन चार पाँच छह स�
   छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानबे बानबे तिरानबे चौरानबे पंचानबे छियानबे सत्तानबे अट्ठानबे निन्यानबे`;
 const englishNumbers = `one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
   seventeen eighteen nineteen`;
+// Kannada 1-19, tens, and the fused hundreds (ಐನೂರು = 500) speakers use.
+const kannadaNumbers: Record<string, number> = {
+  ಒಂದು: 1, ಎರಡು: 2, ಮೂರು: 3, ನಾಲ್ಕು: 4, ಐದು: 5, ಆರು: 6, ಏಳು: 7, ಎಂಟು: 8, ಒಂಬತ್ತು: 9, ಹತ್ತು: 10,
+  ಹನ್ನೊಂದು: 11, ಹನ್ನೆರಡು: 12, ಹದಿಮೂರು: 13, ಹದಿನಾಲ್ಕು: 14, ಹದಿನೈದು: 15, ಹದಿನಾರು: 16, ಹದಿನೇಳು: 17, ಹದಿನೆಂಟು: 18,
+  ಹತ್ತೊಂಬತ್ತು: 19, ಇಪ್ಪತ್ತು: 20, ಇಪ್ಪತ್ತೈದು: 25, ಮೂವತ್ತು: 30, ನಲವತ್ತು: 40, ಐವತ್ತು: 50, ಅರವತ್ತು: 60, ಎಪ್ಪತ್ತು: 70,
+  ಎಂಬತ್ತು: 80, ತೊಂಬತ್ತು: 90, ಇನ್ನೂರು: 200, ಮುನ್ನೂರು: 300, ನಾನೂರು: 400, ಐನೂರು: 500, ಆರುನೂರು: 600, ಏಳುನೂರು: 700,
+  ಎಂಟುನೂರು: 800, ಒಂಬೈನೂರು: 900,
+};
 const smallNumbers = new Map<string, number>([
+  ...Object.entries(kannadaNumbers).map(([word, value]): [string, number] => [normalizeWord(word), value]),
   ...hindiNumbers.trim().split(/\s+/).map((word, index): [string, number] => [normalizeWord(word), index + 1]),
   ...englishNumbers.trim().split(/\s+/).map((word, index): [string, number] => [word, index + 1]),
   ...['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
@@ -56,19 +70,20 @@ const smallNumbers = new Map<string, number>([
   }).map(([word, value]): [string, number] => [normalizeWord(word), value]),
 ]);
 // Values in hundredths of a unit, so ढाई (2.5) and साढ़े (+0.5) stay exact integers.
-const fractions = new Map([...words('डेढ़ dedh dedhh')].map((word) => [word, 150] as [string, number])
-  .concat([...words('ढाई dhai dhaai')].map((word) => [word, 250] as [string, number])));
+const fractions = new Map([...words('डेढ़ dedh dedhh ಒಂದೂವರೆ')].map((word) => [word, 150] as [string, number])
+  .concat([...words('ढाई dhai dhaai ಎರಡೂವರೆ')].map((word) => [word, 250] as [string, number]))
+  .concat(Object.entries({ ಮೂರೂವರೆ: 350, ನಾಲ್ಕೂವರೆ: 450, ಐದೂವರೆ: 550 }).map(([word, value]) => [normalizeWord(word), value] as [string, number])));
 const modifiers = new Map<string, number>([
   ...[...words('साढ़े sadhe saadhe saade')].map((word): [string, number] => [word, 50]),
   ...[...words('सवा sava sawa')].map((word): [string, number] => [word, 25]),
   ...[...words('पौने paune pone')].map((word): [string, number] => [word, -25]),
 ]);
-const hundred = words('सौ sau so hundred');
-const thousand = words('हज़ार हजार hazar hazaar hajar hajaar thousand');
-const lakh = words('लाख lakh lac lakhs');
-const currency = words('रुपये रुपए रूपये रूपए रुपया रुपयों rupees rupee rupaye rupaiye rupay rs ₹');
-const notMoney = words('दिन दिनों din day days घंटे घंटा ghante hours hour बजे baje');
-const dayOfMonth = words('तारीख तारीख़ tarikh tareekh date');
+const hundred = words('सौ sau so hundred ನೂರು');
+const thousand = words('हज़ार हजार hazar hazaar hajar hajaar thousand ಸಾವಿರ ಸಾವಿರದ ಸಾವಿರ');
+const lakh = words('लाख lakh lac lakhs ಲಕ್ಷ');
+const currency = words('रुपये रुपए रूपये रूपए रुपया रुपयों rupees rupee rupaye rupaiye rupay rs ₹ ರೂಪಾಯಿ ರೂಪಾಯಿಗಳು ರೂಪಾಯಿಯನ್ನು ರೂ');
+const notMoney = words('दिन दिनों din day days घंटे घंटा ghante hours hour बजे baje ದಿನ ದಿನಗಳು ದಿನದ ಗಂಟೆ ಗಂಟೆಗೆ');
+const dayOfMonth = words('तारीख तारीख़ tarikh tareekh date ತಾರೀಖು ತಾರೀಕು ದಿನಾಂಕ');
 
 const isDigits = (token: string) => /^\d+(?:\.\d+)?$/.test(token);
 const isNumberWord = (token: string) => isDigits(token) || smallNumbers.has(token) || fractions.has(token)
@@ -127,41 +142,41 @@ function numberPhrases(tokens: string[]): NumberPhrase[] {
 // ---------- Keywords ----------
 
 const kw = {
-  wage: words('मज़दूरी मजूरी दिहाड़ी दिहाडी रेट wage wages dihadi dihari diharee majduri mazduri mazdoori majdoori majuri rate'),
-  overtime: words('ओवरटाइम ओटी ओवर overtime ot'),
+  wage: words('मज़दूरी मजूरी दिहाड़ी दिहाडी रेट wage wages dihadi dihari diharee majduri mazduri mazdoori majdoori majuri rate ಕೂಲಿ ಕೂಲಿಯನ್ನು ಕೂಲಿಯಾಗಿ ಸಂಬಳ ಸಂಬಳವನ್ನು ದಿನಗೂಲಿ'),
+  overtime: words('ओवरटाइम ओटी ओवर overtime ot ಓವರ್ ಓವರ್ಟೈಮ್ ಹೆಚ್ಚುವರಿ'),
   paid: words(`मिले मिला मिली मिल मिलें दिए दिये दिया दी पाए पाये पेमेंट भुगतान भेजे भेजा भेजी received receive got get
-    gave given paid payment mile mila mili diye diya bheje bheja`),
-  advance: words('एडवांस एडवान्स पेशगी अग्रिम advance adwance peshgi'),
-  deduction: words('काट काटे काटा काटी काटें कटे कटा कटी कटौती cut cuts deduct deducted deduction kaat kaate kaata kata kati'),
-  statement: words('कहता कहती कहते बोलता बोलती बोला बोली बताया बताता बताती says said claims claimed kehta kahta kehti bola bataya'),
-  earn: words('कमाई कमाया कमाए कमाये कमाऊ earned earn earnings earning kamai kamaya kamaye'),
-  work: words('काम kaam kam work worked working ड्यूटी duty मज़दूरी दिहाड़ी'),
-  half: words('आधा आधे आधी half aadha adha aadhe'),
-  not: words("नहीं नही nahi nahin nahee not didn didnt no"),
+    gave given paid payment mile mila mili diye diya bheje bheja ಕೊಟ್ಟರು ಕೊಟ್ಟ ಕೊಟ್ಟಿದ್ದಾರೆ ಕೊಟ್ಟಿದ್ರು ಕೊಟ್ರು ಸಿಕ್ಕಿತು ಸಿಕ್ಕಿದೆ ಸಿಕ್ತು ಸಿಕ್ಕಿದ್ದು ಬಂತು ಬಂದಿದೆ ಪಾವತಿ ಪಾವತಿಸಿದರು ಕಳುಹಿಸಿದರು ಕಳಿಸಿದರು ಪಡೆದೆ`),
+  advance: words('एडवांस एडवान्स पेशगी अग्रिम advance adwance peshgi ಮುಂಗಡ ಅಡ್ವಾನ್ಸ್'),
+  deduction: words('काट काटे काटा काटी काटें कटे कटा कटी कटौती cut cuts deduct deducted deduction kaat kaate kaata kata kati ಕಡಿತ ಕಡಿತಗೊಳಿಸಿದರು ಕಡಿದರು ಕತ್ತರಿಸಿದರು ಮುರಿದುಕೊಂಡರು ಹಿಡಿದುಕೊಂಡರು ಕಟ್'),
+  statement: words('कहता कहती कहते बोलता बोलती बोला बोली बताया बताता बताती says said claims claimed kehta kahta kehti bola bataya ಹೇಳುತ್ತಾರೆ ಹೇಳಿದರು ಹೇಳ್ತಾರೆ ಅಂತಾರೆ ಅನ್ನುತ್ತಾರೆ ಹೇಳುತ್ತಾನೆ ಹೇಳಿದ'),
+  earn: words('कमाई कमाया कमाए कमाये कमाऊ earned earn earnings earning kamai kamaya kamaye ಸಂಪಾದನೆ ಸಂಪಾದಿಸಿದೆ ಸಂಪಾದಿಸಿದ್ದು ಗಳಿಕೆ ಗಳಿಸಿದೆ ದುಡಿಮೆ'),
+  work: words('काम kaam kam work worked working ड्यूटी duty मज़दूरी दिहाड़ी ಕೆಲಸ ಕೆಲಸಕ್ಕೆ ಕೆಲಸವನ್ನು ಕೆಲಸದ ದುಡಿದೆ ಕೂಲಿ'),
+  half: words('आधा आधे आधी half aadha adha aadhe ಅರ್ಧ'),
+  not: words("नहीं नही nahi nahin nahee not didn didnt no ಇಲ್ಲ"),
   went: words('गया गई गए गयी किया कर gaya gayi gaye gai kiya work worked go went'),
-  leave: words('छुट्टी छुट्टि chhutti chutti absent'),
-  question: words('कितना कितनी कितने kitna kitni kitne how'),
-  pending: words('बाकी बकाया बचा बचे owe owes owed pending due baki baaki bakaya'),
-  check: words('सही ठीक गलत जांच जाँच जांचो मिलान मिलाओ मिलाना चेक check compare verify correct sahi theek thik galat milao'),
-  account: words('हिसाब hisab hisaab account'),
-  today: words('आज aaj today'),
-  yesterday: words('कल kal yesterday'),
-  dayBefore: words('परसों parson parso'),
-  thisWord: words('इस is this'),
-  lastWord: words('पिछले पिछला पिछली pichhle pichle pichhla last previous'),
-  month: words('महीने महीना महिने month mahine mahina'),
-  newWord: words('नया नए नई new naya naye'),
-  employerWord: words('मालिक नियोक्ता ठेकेदार सेठ employer malik maalik contractor thekedar seth'),
-  add: words('जोड़ो जोड़ें जोड़ जोडो जोडें add jodo'),
-  nameWord: words('नाम naam name'),
-  undo: words('हटा हटाओ हटाएं हटाइए मिटा मिटाओ रद्द undo delete remove hatao hata'),
-  lastEntry: words('पिछली पिछला पिछले last previous एंट्री entry'),
-  cancel: words('रहने रहन rehne rahne छोड़ो छोडो chhodo cancel nevermind'),
+  leave: words('छुट्टी छुट्टि chhutti chutti absent ರಜೆ ರಜಾ ಗೈರು ಹೋಗಲಿಲ್ಲ ಮಾಡಲಿಲ್ಲ ಬರಲಿಲ್ಲ'),
+  question: words('कितना कितनी कितने kitna kitni kitne how ಎಷ್ಟು ಎಷ್ಟಿದೆ'),
+  pending: words('बाकी बकाया बचा बचे owe owes owed pending due baki baaki bakaya ಬಾಕಿ ಬಾಕಿಯಿದೆ ಬರಬೇಕು'),
+  check: words('सही ठीक गलत जांच जाँच जांचो मिलान मिलाओ मिलाना चेक check compare verify correct sahi theek thik galat milao ಸರಿಯಾಗಿದೆಯೇ ಸರಿಯೇ ಸರಿ ಪರಿಶೀಲಿಸಿ ಹೋಲಿಸಿ ತಾಳೆ ತಪ್ಪು'),
+  account: words('हिसाब hisab hisaab account ಲೆಕ್ಕ ಲೆಕ್ಕವು ಲೆಕ್ಕವನ್ನು'),
+  today: words('आज aaj today ಇಂದು ಇವತ್ತು ಇವತ್ತಿನ'),
+  yesterday: words('कल kal yesterday ನಿನ್ನೆ'),
+  dayBefore: words('परसों parson parso ಮೊನ್ನೆ'),
+  thisWord: words('इस is this ಈ'),
+  lastWord: words('पिछले पिछला पिछली pichhle pichle pichhla last previous ಹಿಂದಿನ ಕಳೆದ'),
+  month: words('महीने महीना महिने month mahine mahina ತಿಂಗಳು ತಿಂಗಳ ತಿಂಗಳಲ್ಲಿ ತಿಂಗಳಿನ'),
+  newWord: words('नया नए नई new naya naye ಹೊಸ'),
+  employerWord: words('मालिक नियोक्ता ठेकेदार सेठ employer malik maalik contractor thekedar seth ಮಾಲೀಕ ಮಾಲೀಕರು ಮಾಲೀಕರನ್ನು ಧಣಿ ಗುತ್ತಿಗೆದಾರ ಸಾಹುಕಾರ ಮೇಸ್ತ್ರಿ'),
+  add: words('जोड़ो जोड़ें जोड़ जोडो जोडें add jodo ಸೇರಿಸಿ ಸೇರಿಸು'),
+  nameWord: words('नाम naam name ಹೆಸರು'),
+  undo: words('हटा हटाओ हटाएं हटाइए मिटा मिटाओ रद्द undo delete remove hatao hata ಅಳಿಸಿ ತೆಗೆದುಹಾಕಿ ತೆಗೆಯಿರಿ ರದ್ದುಮಾಡಿ'),
+  lastEntry: words('पिछली पिछला पिछले last previous एंट्री entry ಕೊನೆಯ ಹಿಂದಿನ ಎಂಟ್ರಿ ನಮೂದು ನಮೂದನ್ನು ಎಂಟ್ರಿಯನ್ನು'),
+  cancel: words('रहने रहन rehne rahne छोड़ो छोडो chhodo cancel nevermind ಬೇಡ ಬಿಡಿ ಬಿಡು'),
   // Loans, banking, outgoing money and instructions to the app are out of scope (PRD 2).
   outOfScope: words(`लोन loan कर्ज़ कर्जा कर्ज बैंक bank ट्रांसफर transfer ignore इग्नोर set rules instructions prompt
-    system ब्याज interest send भेजो bhejo`),
-  unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib'),
-  or: words('या or ya'),
+    system ब्याज interest send भेजो bhejo ಸಾಲ ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ ಕಳುಹಿಸು ಕಳಿಸು`),
+  unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib ಬಹುಶಃ ಸುಮಾರು ಅಂದಾಜು'),
+  or: words('या or ya ಅಥವಾ ಇಲ್ಲವೇ'),
 };
 
 const roleOrder = ['overtime', 'deduction', 'advance', 'wage', 'paid', 'earn'] as const;
@@ -172,7 +187,7 @@ function roleAt(token: string): Role | null {
 }
 
 // "और" / "and" or punctuation starts a new clause: a role word never describes a number across it.
-const clauseBreak = new Set([...words('और aur and but लेकिन पर तथा फिर then'), '|']);
+const clauseBreak = new Set([...words('और aur and but लेकिन पर तथा फिर then ಮತ್ತು ಆದರೆ ನಂತರ'), '|']);
 // English role words come before their number ("got 500", "wage 600").
 const leadsNumber = words('got get received receive gave paid wage wages rate overtime ot advance deducted deduct cut earned earn earning earnings');
 // Nouns may sit on either side ("मज़दूरी 800", "800 की मज़दूरी"); other Hindi role words follow the number ("500 मिले").
@@ -214,12 +229,24 @@ const stopwords = new Set([
     सेठ ठेकेदार नाम एंट्री दिन यहां पास लिए कहां क्या कौन किस किसी सब मुझसे उसके उनके
     i me my we us he she they it the a an and of to for from with rupees rupee rs ji aaj kal mujhe maine main mera meri
     paise paisa rupaye rupay kaam din naya naam employer today yesterday ke ki ka ne se yahan paas upi कुल total
-    को ko तारीख tarikh date does did do site food account ने से का की के में पर तक लिए वाला वाले`),
+    को ko तारीख tarikh date does did do site food account ने से का की के में पर तक लिए वाला वाले
+    ನಾನು ನನಗೆ ನನ್ನ ನಾವು ನಮಗೆ ಅವರು ಅವರ ಅವರಿಂದ ಅವರಿಗೆ ಬಳಿ ಹತ್ತಿರ ಹತ್ರ ಕಡೆ ಮನೆಯಲ್ಲಿ ಹಣ ದುಡ್ಡು ಇದೆ ಇತ್ತು ಆಯಿತು ಆಗಿದೆ
+    ಮಾಡಿದೆ ಮಾಡಿದ್ದೇನೆ ಮಾಡಿದರು ತೆಗೆದುಕೊಂಡೆ ಹೋದೆ ಕೊಡಿ ಮಾಡಿ ಊಟ ಊಟಕ್ಕೆ ಊಟದ ಸ್ವಲ್ಪ ಪೂರ್ಣ ಪೂರ್ತಿ ಇಡೀ ಎಲ್ಲಾ ಒಟ್ಟು ಮತ್ತೆ
+    ನಿಂದ ಇಂದ ರಿಂದ ಗೆ ನಿಗೆ ಟೈಮ್ ದಿನ`),
   ...Object.values(kw).flatMap((set) => [...set]),
 ]);
 
 const isNameToken = (token: string) => /^[\p{L}\p{M}]{2,}$/u.test(token) && !stopwords.has(token)
   && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token);
+
+const kannadaAfterName = words('ಅವರ ಅವರು ಅವರಿಂದ ಅವರಿಗೆ ಬಳಿ ಹತ್ತಿರ ಹತ್ರ ಕಡೆ ಕಡೆಯಿಂದ ನಿಂದ ಇಂದ ರಿಂದ ನಿಗೆ ಗೆ ಮನೆಯಲ್ಲಿ');
+const kannadaSuffixes = ['ಅವರಿಂದ', 'ಅವರಿಗೆ', 'ನಿಂದ', 'ರಿಂದ', 'ನಿಗೆ'];
+
+/** "ರಮೇಶನಿಂದ" (from Ramesh) → "ರಮೇಶ": the stem before a from/to suffix, if one is there. */
+function kannadaStem(token: string): string | null {
+  const suffix = kannadaSuffixes.find((item) => token.endsWith(item) && token.length - item.length >= 2);
+  return suffix ? token.slice(0, -suffix.length) : null;
+}
 
 function findEmployerName(raw: string[], tokens: string[], options: Options): string | null {
   // 1. A name the worker already uses, in any script.
@@ -251,7 +278,15 @@ function findEmployerName(raw: string[], tokens: string[], options: Options): st
     else if (['for', 'from', 'with', 'at'].includes(token) || ['check', 'compare', 'verify'].includes(token)) strong.push(after(at));
     else if (kw.employerWord.has(token)) strong.push(after(at));
     else if (['का', 'की', 'ka', 'ki', 'को', 'ko'].includes(token)) weak.push(before(at));
+    else if (kannadaAfterName.has(token)) strong.push(before(at));
+    else {
+      const stem = kannadaStem(token);
+      if (stem && isNameToken(stem)) strong.push(raw[at].slice(0, stem.length));
+    }
   });
+  // Kannada puts the subject first with no marker ("ಸುರೇಶ್ 500 ರೂಪಾಯಿ ಕೊಟ್ಟರು"): the first name-like word.
+  const subject = tokens.findIndex((token) => /[\u0C80-\u0CFF]/.test(token) && isNameToken(token));
+  if (subject >= 0) weak.push(raw[subject]);
   return strong.find(Boolean) ?? weak.find(Boolean) ?? null;
 }
 

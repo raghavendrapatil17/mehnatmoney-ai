@@ -24,7 +24,7 @@ These are assumptions. Interview 3 to 5 workers to check them.
 
 | P0: must ship | P1: only if P0 is done and tested | Later |
 |---|---|---|
-| Demo sign-in, consent, Hindi and English | "Same as yesterday" button | Kannada, Telugu, Tamil |
+| Demo sign-in, consent, Hindi and English (Kannada added 28 November 2026) | "Same as yesterday" button | Telugu, Tamil |
 | Add employers | WhatsApp text summary | Phone OTP and app PIN |
 | Record work, payment, advance, deduction | Spoken "haan / nahin" confirmation | PDF reports, reminders |
 | Voice entry and manual entry | Monthly summary screen | Offline entry and sync |

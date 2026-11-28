@@ -40,6 +40,11 @@
 | FORMAT-01 | Stored rates go back into inputs exactly; months shift across years |
 | DRAFT-01 | Balance after a draft, for the confirm sheet: work and payment, payment into advance, statement unchanged |
 | DATE-02 | A typed day/month (5/11) becomes a past India date; impossible dates refused |
+| I18N-01 | Every key exists in Hindi, Kannada and English with the same placeholders |
+| KN set | 25 Kannada phrases (`tests/utterances.kn.json`): 25/25 intents, 15/15 amounts |
+| KN-NAME | ರಮೇಶ್ matches रमेश and Ramesh; Kannada subject-first sentences find the employer |
+| VOICE-YES-KN, DATE-KN | ಹೌದು / ಇಲ್ಲ / ಬದಲಿಸಿ on the confirm screen; Kannada money, months and replies |
+| LANG-01 (db) | A profile can be Kannada; an unknown language is refused |
 
 ## Automated: browser (`npm run test:e2e`, Playwright, Pixel 7 viewport)
 

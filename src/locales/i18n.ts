@@ -1,6 +1,7 @@
 // Web-only language handling: page title, html lang and remembering the choice in this browser.
 import i18next from 'i18next';
 import { setupI18n, type Language } from '@core/i18n';
+import { asLanguage } from '@core/format';
 
 export * from '@core/i18n';
 
@@ -33,8 +34,8 @@ function remembered() {
  */
 export async function initializeLocale(): Promise<Language> {
   const fromLink = new URLSearchParams(location.search).get('lang');
-  const language = (fromLink ?? remembered()) === 'en' ? 'en' : 'hi';
-  if (fromLink === 'en' || fromLink === 'hi') remember(language);
+  const language = asLanguage(fromLink ?? remembered());
+  if (fromLink === 'en' || fromLink === 'hi' || fromLink === 'kn') remember(language);
   await setupI18n(language);
   updateDocument(language);
   return language;

@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mic, PencilLine, Square, X } from 'lucide-react-native';
-import { t } from '@core/i18n.ts';
+import { languageNames, t } from '@core/i18n.ts';
 import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger.ts';
 import { balanceReply, earningsReply } from '@core/reply.ts';
 import { understand } from '@core/ruleParser.ts';
@@ -128,7 +128,7 @@ export default function Voice() {
         <X color="#FFFFFF" size={24} />
       </Pressable>
       <View style={styles.pill}>
-        <Text style={styles.pillText}>{language === 'hi' ? 'हिन्दी' : 'English'} · 0:{String(seconds).padStart(2, '0')} / 0:{MAX_SECONDS}</Text>
+        <Text style={styles.pillText}>{languageNames[language]} · 0:{String(seconds).padStart(2, '0')} / 0:{MAX_SECONDS}</Text>
       </View>
     </View>
 

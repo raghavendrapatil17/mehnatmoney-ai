@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Undo2 } from 'lucide-react-native';
-import { t } from '@core/i18n.ts';
+import { languageNames, languages, t } from '@core/i18n.ts';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
 } from '@core/demoLedger.ts';
@@ -55,8 +55,8 @@ export default function Home() {
           <Txt variant="heading" numberOfLines={1}>{t('myDiary')}</Txt>
         </View>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('language')} onPress={() => setLanguage(language === 'hi' ? 'en' : 'hi')} style={styles.langPill}>
-        <Txt variant="bodyStrong">{language === 'hi' ? 'हि · EN' : 'EN · हि'}</Txt>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('language')} onPress={() => setLanguage(languages[(languages.indexOf(language) + 1) % languages.length])} style={styles.langPill}>
+        <Txt variant="bodyStrong">{languageNames[language]}</Txt>
       </Pressable>
     </View>
 

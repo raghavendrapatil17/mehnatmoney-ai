@@ -1,6 +1,7 @@
 // Hindi and English text for every screen and spoken reply, shared by the web and mobile apps (rule 9).
 import i18next from 'i18next';
 import { demoStrings } from './strings.ts';
+import { kannada } from './strings.kn.ts';
 
 export const errors = [
   'https', 'unsupported', 'permission', 'microphone', 'recording', 'configuration',
@@ -13,7 +14,7 @@ export type VoiceError = typeof errors[number];
 export const resources = {
   en: { translation: {
     ...demoStrings.en,
-    brand: 'MehnatMoney AI', language: 'Interface language', hindi: 'हिन्दी', english: 'English', title: 'Hindi voice test',
+    brand: 'MehnatMoney AI', language: 'Interface language', hindi: 'हिन्दी', english: 'English', kannada: 'ಕನ್ನಡ', title: 'Hindi voice test',
     instructions: 'Tap Record and speak in English for up to 30 seconds (choose हिन्दी above to speak Hindi). Your browser turns your speech into text, then you check the draft before anything is saved.',
     instructionsServer: 'Speak in English for up to 30 seconds (switch to हिन्दी above to speak Hindi). The voice service (OpenAI or Microsoft Foundry) transcribes your recording and can prepare a draft for review.',
     record: 'Record', stop: 'Stop',
@@ -52,7 +53,7 @@ export const resources = {
   } },
   hi: { translation: {
     ...demoStrings.hi,
-    brand: 'मेहनतमनी AI', language: 'इंटरफ़ेस की भाषा', hindi: 'हिन्दी', english: 'English', title: 'हिंदी आवाज़ परीक्षण',
+    brand: 'मेहनतमनी AI', language: 'इंटरफ़ेस की भाषा', hindi: 'हिन्दी', english: 'English', kannada: 'ಕನ್ನಡ', title: 'हिंदी आवाज़ परीक्षण',
     instructions: 'रिकॉर्ड दबाएँ और 30 सेकंड तक हिंदी में बोलें (अंग्रेज़ी के लिए ऊपर English चुनें)। आपका ब्राउज़र आपकी बात को लिखित रूप में बदलता है, फिर सहेजने से पहले आप मसौदा जाँचते हैं।',
     instructionsServer: '30 सेकंड तक हिंदी में बोलें (अंग्रेज़ी में बोलने के लिए ऊपर English चुनें)। आवाज़ सेवा (OpenAI या Microsoft Foundry) आपकी रिकॉर्डिंग को लिखित रूप में बदलती है और उससे जाँच के लिए मसौदा बना सकती है।',
     record: 'रिकॉर्ड करें', stop: 'रोकें',
@@ -89,12 +90,16 @@ export const resources = {
     emptyTranscript: 'रिकॉर्डिंग से कोई शब्द नहीं मिला। साफ़ बोलकर फिर कोशिश करें।',
     connection: 'सेवा से संपर्क नहीं हो सका। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।',
   } },
+  kn: { translation: kannada },
 };
 
 export type { Language } from './format.ts';
 import type { Language } from './format.ts';
 
 /** Sets up i18next. React escapes rendered text, so values are not HTML-escaped here. */
+export const languages: Language[] = ['hi', 'kn', 'en'];
+export const languageNames: Record<Language, string> = { hi: 'हिन्दी', kn: 'ಕನ್ನಡ', en: 'English' };
+
 export async function setupI18n(language: Language) {
   await i18next.init({ lng: language, fallbackLng: 'en', resources, interpolation: { escapeValue: false }, showSupportNotice: false });
 }

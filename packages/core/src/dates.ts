@@ -2,9 +2,8 @@
 import { t } from './i18n.ts';
 import { daysBetween, todayInKolkata } from './demoLedger.ts';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates.ts';
-import type { Language } from './format.ts';
+import { locale, type Language } from './format.ts';
 
-const locale = (language: Language) => language === 'hi' ? 'hi-IN' : 'en-IN';
 
 export function formatDay(day: string, language: Language, today = todayInKolkata()) {
   const gap = daysBetween(day, today);

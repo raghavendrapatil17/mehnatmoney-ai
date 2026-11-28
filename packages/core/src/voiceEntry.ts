@@ -26,6 +26,7 @@ const recordKinds: Partial<Record<VoiceCommand['intent'], EntryFormKind>> = {
 
 // Devanagari consonants and initial vowels in rough Latin, so "रमेश" and "Ramesh" can be compared.
 const devanagari: Record<string, string> = {
+  'ऎ': 'e', 'ऒ': 'o',
   'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
   'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
   'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
@@ -36,9 +37,13 @@ const nukta: Record<string, string> = { 'क': 'q', 'ख': 'kh', 'ग': 'g', '�
 
 const normalize = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** A spelling-insensitive sound key: Latin letters, digraphs folded, vowels after the first letter dropped. */
+/** A spelling-insensitive sound key across Latin, Devanagari and Kannada: digraphs folded, later vowels dropped. */
 export function nameKey(name: string): string {
-  const chars = [...name.normalize('NFD')];
+  // Kannada letters sit at the same offsets as Devanagari ones (both follow ISCII): map ಕ to क and reuse the table.
+  const chars = [...name.normalize('NFD')].map((char) => {
+    const code = char.charCodeAt(0);
+    return code >= 0x0C80 && code <= 0x0CFF ? String.fromCharCode(code - 0x380) : char;
+  });
   let latin = '';
   for (let index = 0; index < chars.length; index++) {
     const char = chars[index];

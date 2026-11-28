@@ -1,6 +1,10 @@
-export type Language = 'hi' | 'en';
+export type Language = 'hi' | 'en' | 'kn';
 
-const locale = (language: Language) => language === 'hi' ? 'hi-IN' : 'en-IN';
+/** Any stored or requested value as a supported language; Hindi when unknown. */
+export const asLanguage = (value: unknown): Language => value === 'en' || value === 'kn' ? value : 'hi';
+
+/** India locales: Hindi, Kannada, Indian English. */
+export const locale = (language: Language) => ({ hi: 'hi-IN', kn: 'kn-IN', en: 'en-IN' } as const)[language];
 
 /** Formats integer paise for display. Division happens only here, for output. */
 export function formatMoney(paise: number, language: Language) {

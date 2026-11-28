@@ -21,7 +21,7 @@ No Docker-based services in the app, Redis, queues, vector database, RAG, agent 
 6. Dates use Asia/Kolkata.
 7. Never weaken row-level security. Never put the service role key or OpenAI key in client code.
 8. Do not store or log audio or transcripts.
-9. All user-facing text goes through i18next in `hi` and `en`.
+9. All user-facing text goes through i18next in `hi`, `kn` and `en` (Kannada in `packages/core/src/strings.kn.ts`). `tests/strings.test.mjs` fails if a key or placeholder is missing in any language.
 10. Do not change an applied migration; add a new one.
 
 ## Layout
@@ -39,7 +39,7 @@ docs/
 ## Voice
 
 - Default: browser speech recognition (`src/lib/browserSpeech.ts`) and the rule parser (`src/lib/ruleParser.ts`). No API keys.
-- Every parser change needs tests, including `tests/utterances.json`, which must stay at or above the PRD targets.
+- Every parser change needs tests, including `tests/utterances.json` (Hindi, Hinglish, English) and `tests/utterances.kn.json` (Kannada), which must stay at or above the PRD targets.
 - Spoken confirmation (P1, approved): on a voice draft's confirm screen the worker taps "Answer by voice", then
   says "haan" (save), "nahin" (cancel) or "badlo" (edit). That tap plus a clear "haan" is the Confirm action
   for rule 3; unclear or mixed answers change nothing (`src/lib/yesNo.ts`).

@@ -55,7 +55,8 @@ Deno.serve(async (request) => {
   form.set("file", new Blob([audio], { type: "audio/wav" }), "recording.wav");
   form.set("model", provider.model);
   // The worker's chosen interface language; anything else falls back to Hindi.
-  const language = new URL(request.url).searchParams.get("language") === "en" ? "en" : "hi";
+  const requested = new URL(request.url).searchParams.get("language");
+  const language = requested === "en" || requested === "kn" ? requested : "hi";
   form.set("language", language);
 
   try {

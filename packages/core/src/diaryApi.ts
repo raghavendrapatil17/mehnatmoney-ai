@@ -2,6 +2,7 @@
 // (with its own session storage) and id generator once, at start-up, with configureDiaryApi.
 // Financial writes go only through save_entry and void_command (rules 4 and 5).
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type { Language } from './format.ts';
 import {
   SAMPLE_DAILY_RATE, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer, type Entry,
 } from './demoLedger.ts';
@@ -49,7 +50,7 @@ async function allRows<RowType>(table: string, columns: string, orderBy = 'id'):
   }
 }
 
-export async function signInDiary(language: 'hi' | 'en') {
+export async function signInDiary(language: Language) {
   const auth = client().auth;
   const current = await auth.getSession();
   if (current.error) throw current.error;
@@ -62,7 +63,7 @@ export async function signInDiary(language: 'hi' | 'en') {
   return result.data.session;
 }
 
-export async function ensureProfile(session: Session, language: 'hi' | 'en') {
+export async function ensureProfile(session: Session, language: Language) {
   const { error } = await client().from('profiles').upsert({
     id: session.user.id, language, consent_version: CONSENT_VERSION, consented_at: new Date().toISOString(),
   }, { onConflict: 'id', ignoreDuplicates: true });
@@ -74,7 +75,7 @@ export function hasCurrentConsent(session: Session) {
 }
 
 /** Records the consent the user just gave on the consent screen. */
-export async function recordConsent(session: Session, language: 'hi' | 'en') {
+export async function recordConsent(session: Session, language: Language) {
   await ensureProfile(session, language);
   const { error } = await client().from('profiles').update({
     language, consent_version: CONSENT_VERSION, consented_at: new Date().toISOString(),

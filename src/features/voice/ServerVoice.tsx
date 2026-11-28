@@ -25,7 +25,7 @@ async function normalizeAudio(chunks: Blob[], mimeType: string) {
 }
 
 async function callVoiceFunction(
-  path: 'transcribe?language=hi' | 'transcribe?language=en' | 'parse-command',
+  path: `transcribe?language=${'hi' | 'en' | 'kn'}` | 'parse-command',
   contentType: string,
   body: ArrayBuffer | string,
   signal: AbortSignal,

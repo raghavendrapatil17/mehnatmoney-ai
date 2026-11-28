@@ -7,7 +7,7 @@ import {
   addSampleDiary, checkDiscrepancy, deleteAccount, ensureProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
 } from '@/lib/supabaseDiary';
-import type { Language } from '@core/format';
+import { asLanguage, type Language } from '@core/format';
 
 export type Mode = 'demo' | 'connected';
 export type StorageError = 'connectFailed' | 'anonymousDisabled' | 'storageFailed' | 'loadFailed' | 'deleteFailed';
@@ -72,7 +72,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     void auth.getSession().then(async ({ data, error: sessionError }) => {
       if (sessionError) throw sessionError;
       if (!active || !data.session || !hasCurrentConsent(data.session)) return;
-      const language = data.session.user.user_metadata.diary_language === 'en' ? 'en' : 'hi';
+      const language = asLanguage(data.session.user.user_metadata.diary_language);
       await ensureProfile(data.session, language);
       if (active) setMode((current) => current ?? 'connected');
     }).catch(() => {
