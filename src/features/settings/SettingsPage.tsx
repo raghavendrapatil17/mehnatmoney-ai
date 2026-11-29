@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Trash2, UserPlus } from 'lucide-react';
+import { BookOpen, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { LanguageSwitch } from '@/app/LanguageSwitch';
 import { ConfirmActions, type Flash } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
 import { todayInKolkata } from '@core/demoLedger';
 import { supabase } from '@/lib/supabaseDiary';
 import { t } from '@/locales/i18n';
@@ -39,27 +39,28 @@ export function SettingsPage() {
   }
 
   return <>
+    <h1 className="m-0 text-2xl font-bold">{t('settings')}</h1>
     <Card>
-      <CardHeader><CardTitle as="h1">{t('settings')}</CardTitle></CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-2"><span className="font-semibold">{t('language')}</span><LanguageSwitch /></div>
-        <p className="m-0">{t(mode === 'connected' ? 'connectedNotice' : 'privacy')}</p>
-        {mode === 'demo' && supabase && <Button variant="outline" className="self-start" onClick={leave}>{t('connectDiary')}</Button>}
-        <Button variant="outline" className="self-start" onClick={() => { resetGuide(); navigate('/'); }}>{t('showGuide')}</Button>
-      </CardContent>
+      <div className="flex flex-col gap-2"><span className="text-lg font-bold">{t('language')}</span><LanguageSwitch /></div>
+    </Card>
+    <Card>
+      <p className="m-0 flex gap-2.5"><ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        <span>{t(mode === 'connected' ? 'connectedNotice' : 'privacy')}</span></p>
+      {mode === 'demo' && supabase && <Button onClick={leave}>{t('connectDiary')}</Button>}
+      <Button variant="outline" onClick={() => { resetGuide(); navigate('/'); }}><BookOpen />{t('showGuide')}</Button>
     </Card>
 
     {mode === 'connected' && !hasSample && <Card>
       <CardTitle>{t('addSample')}</CardTitle>
       <p className="m-0">{t('sampleNote')}</p>
-      <Button variant="outline" className="self-start" disabled={busy} onClick={() => void seed()}>
+      <Button variant="outline" disabled={busy} onClick={() => void seed()}>
         <UserPlus />{t(busy ? 'connecting' : 'addSample')}
       </Button>
     </Card>}
 
-    <Card className="border-destructive/40">
+    <Card className="border-destructive/30 bg-destructive-soft">
       <CardTitle>{t(mode === 'connected' ? 'deleteAccount' : 'clear')}</CardTitle>
-      {!confirming ? <Button variant="destructive" size="lg" className="self-start" disabled={busy} onClick={() => setConfirming(true)}>
+      {!confirming ? <Button variant="destructive" disabled={busy} onClick={() => setConfirming(true)}>
         <Trash2 />{t(mode === 'connected' ? 'deleteAccount' : 'clear')}
       </Button> : <>
         <Alert variant="destructive">{t(mode === 'connected' ? 'confirmDeleteAccount' : 'confirmClear')}</Alert>

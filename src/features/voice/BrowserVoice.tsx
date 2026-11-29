@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, PencilLine, Square } from 'lucide-react';
-import { Alert } from '@/components/ui/alert';
+import { Link } from 'react-router';
+import { Mic, PencilLine, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
 import { createRecognition, speechErrorKey, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
 import type { Employer } from '@core/demoLedger';
 import { todayInKolkata } from '@core/demoLedger';
@@ -10,7 +9,7 @@ import type { Language } from '@core/format';
 import { understand } from '@core/ruleParser';
 import { speak } from '@/lib/speech';
 import { cn } from '@/lib/utils';
-import { t, type VoiceError } from '@/locales/i18n';
+import { languageNames, t, type VoiceError } from '@/locales/i18n';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand';
 import type { VoiceFeedback } from './ServerVoice';
 
@@ -36,6 +35,14 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
   const timer = useRef<number | undefined>(undefined);
   const silence = useRef<number | undefined>(undefined);
   const heard = useRef('');
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!listening) return;
+    setSeconds(0);
+    const tick = window.setInterval(() => setSeconds((value) => Math.min(value + 1, MAX_SECONDS)), 1000);
+    return () => window.clearInterval(tick);
+  }, [listening]);
 
   // Stop listening when the screen closes; nothing is kept.
   useEffect(() => () => {
@@ -104,30 +111,48 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
     recognition.current?.stop();
   }
 
+  const ring = 'grid place-items-center rounded-full';
   return (
-    <Card aria-labelledby="voice-heading">
-      <CardTitle as="h1" id="voice-heading">{t('voice')}</CardTitle>
-      <p className="m-0">{t('instructions')}</p>
-      <p className="m-0 text-sm text-muted-foreground">{t('browserSpeechNote')}</p>
-      <button type="button" onClick={listening ? stop : record} aria-pressed={listening}
-        className={cn('mx-auto flex size-40 flex-col items-center justify-center gap-2 rounded-full text-lg font-extrabold shadow-lg',
-          'focus-visible:outline-none focus-visible:ring-[4px] focus-visible:ring-ring/50',
-          listening ? 'animate-pulse bg-destructive text-white' : 'bg-primary text-primary-foreground')}>
-        {listening ? <Square aria-hidden="true" className="size-12" /> : <Mic aria-hidden="true" className="size-14" />}
-        {t(listening ? 'stop' : 'record')}
-      </button>
-      <div aria-live="polite" aria-atomic="true" className="flex flex-col gap-3">
-        {listening && <p className="m-0 text-center font-semibold">{t('listeningHint')}</p>}
-        {transcript && <div className="rounded-lg bg-muted p-4">
-          <h2 className="m-0 text-base font-semibold text-muted-foreground">{t('transcript')}</h2>
-          <p className="m-0 text-lg" lang={language}>{transcript}</p>
-        </div>}
-        {error && <Alert variant="destructive">{t(error)}</Alert>}
-        {feedback && <Alert>{t(feedback)}</Alert>}
+    <section aria-labelledby="voice-heading" className="flex min-h-dvh flex-col justify-between bg-primary-dark p-5 text-white">
+      <header className="mx-auto flex w-full max-w-md items-center justify-between">
+        <Link to="/" aria-label={t('close')} className="grid size-12 place-items-center rounded-full bg-white/12 text-white">
+          <X aria-hidden="true" className="size-6" />
+        </Link>
+        <span className="tabular rounded-full bg-white/12 px-3 py-1.5 text-sm font-semibold">
+          {languageNames[language]} · 0:{String(seconds).padStart(2, '0')} / 0:{MAX_SECONDS}
+        </span>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-6 py-6">
+        <div className={cn(ring, 'size-[220px]', listening ? 'mic-pulse bg-marigold/12' : 'bg-marigold/6')}>
+          <div className={cn(ring, 'size-[168px] bg-marigold/18')}>
+            <button type="button" onClick={listening ? stop : record} aria-pressed={listening}
+              className={cn(ring, 'size-[116px] bg-marigold text-foreground shadow-xl focus-visible:outline-white')}>
+              {listening ? <Square aria-hidden="true" className="size-10" fill="currentColor" /> : <Mic aria-hidden="true" className="size-12" strokeWidth={2.2} />}
+              <span className="sr-only">{t(listening ? 'stop' : 'record')}</span>
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <h1 id="voice-heading" className="m-0 text-[28px] font-bold">{t(listening ? 'listeningTitle' : 'tapToSpeak')}</h1>
+          <p className="m-0 text-on-primary-soft">{t(listening ? 'listeningHint' : 'speakHintShort')}</p>
+        </div>
+        <div aria-live="polite" aria-atomic="true" className="flex w-full flex-col gap-3">
+          {transcript && <div className="rounded-2xl bg-white/8 p-4">
+            <h2 className="sr-only">{t('transcript')}</h2>
+            <p className="m-0 text-[21px] leading-relaxed font-medium" lang={language}>{transcript}</p>
+          </div>}
+          {error && <p role="alert" className="m-0 rounded-2xl bg-destructive-soft p-4 font-semibold text-destructive-ink">{t(error)}</p>}
+          {feedback && <p className="m-0 rounded-2xl bg-marigold-soft p-4 font-semibold text-on-marigold-soft">{t(feedback)}</p>}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-3">
-        <Button size="lg" variant="outline" onClick={onManual}><PencilLine />{t('manualEntry')}</Button>
+
+      <div className="mx-auto flex w-full max-w-md flex-col gap-2">
+        {listening
+          ? <Button variant="outline" className="border-0 text-primary-dark" onClick={stop}><Square fill="currentColor" />{t('doneSpeaking')}</Button>
+          : <Button variant="outline" className="border-0 text-primary-dark" onClick={onManual}><PencilLine />{t('manualEntry')}</Button>}
+        <p className="m-0 text-center text-xs text-on-primary-soft">{t('browserSpeechNote')}</p>
       </div>
-    </Card>
+    </section>
   );
 }

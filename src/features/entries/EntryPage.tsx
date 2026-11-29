@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { Mic, UserPlus, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
-import { ConfirmActions, EmployerPicker, Facts, type Flash } from '@/components/diary';
+import { AmountRow, Avatar, Chip, ConfirmActions, EmployerPicker, type Flash } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -12,8 +12,9 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { todayInKolkata, type Attendance } from '@core/demoLedger';
 import { createRecognition, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
-import type { Language } from '@core/format';
-import { buildDraft, draftFacts } from '@core/draft';
+import { formatMoney, formatMonth, type Language } from '@core/format';
+import { formatDay } from '@core/dates';
+import { balanceAfter, buildDraft, draftFacts } from '@core/draft';
 import { readAnswer } from '@core/yesNo';
 import { savedReply } from '@core/reply';
 import { speak } from '@/lib/speech';
@@ -112,23 +113,50 @@ export function EntryPage() {
     navigate('/', { state: { notice: 'notSaved' } satisfies Flash });
   }
 
+  // The confirm sheet (R6): who, when, the amounts, and the balance once this is saved.
   if (draft && employer) {
     const items = draftFacts(draft, employer.name, language);
-    return <Card>
-      <CardTitle as="h1">{t('reviewEntry')}</CardTitle>
-      <Facts items={items} />
-      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />
+    const money = (paise: number) => formatMoney(paise, language);
+    const after = balanceAfter(data.balances[employer.id] ?? { pending: 0, advance: 0 }, draft);
+    const combined = draft.paymentAmount !== undefined;
+    return <section aria-labelledby="confirm-title" className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 id="confirm-title" className="m-0 text-2xl font-bold">{t('reviewEntry')}</h1>
+        {draft.source === 'voice' && <Chip tone="marigold" icon={Volume2} label={t('readingAloud')} />}
+      </div>
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Avatar name={employer.name} size={52} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-xl font-bold">{employer.name}</span>
+            <span className="text-[15px] text-muted-foreground">
+              <span>{draft.kind === 'statement' ? formatMonth(draft.day.slice(0, 7), language) : formatDay(draft.day, language)}</span>
+              {draft.work && <> · <span>{t(draft.work.attendance)}</span></>}
+            </span>
+          </div>
+          <Chip label={t(combined ? 'workAndPayment' : draft.kind)} />
+        </div>
+        <div className="rounded-xl bg-background px-4">
+          <AmountRow label={t(combined || draft.kind === 'work' ? 'earnedAmount' : 'entryTotal')} value={money(draft.amount)}
+            last={draft.kind === 'statement'} />
+          {combined && <AmountRow label={t('paidAmount')} value={money(draft.paymentAmount!)} minus />}
+          {draft.kind !== 'statement' && <AmountRow last strong label={t(after.advance ? 'advanceAfter' : 'balanceAfter')}
+            value={money(after.advance || after.pending)} />}
+        </div>
+      </div>
       {draft.source === 'voice' && <VoiceAnswer language={language} busy={busy} onAnswer={(answer) => {
         if (answer === 'yes') void confirm();
         else if (answer === 'no') cancel();
         else setDraft(null);
       }} />}
-      <Button variant="outline" className="self-start" onClick={() =>
+      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />
+      <Button variant="ghost" className="text-primary" onClick={() =>
         setVoiceUnavailable(!speak(items.map(([label, value]) => label + ' ' + value).join('. '), language))}>
         <Volume2 />{t('read')}
       </Button>
-      {voiceUnavailable && <p className="m-0">{t('noVoice')}</p>}
-    </Card>;
+      {voiceUnavailable && <p className="m-0 text-center">{t('noVoice')}</p>}
+      <p className="m-0 text-center text-sm text-muted-foreground">{t('nothingSavedYet')}</p>
+    </section>;
   }
 
   return <Card>
@@ -231,11 +259,12 @@ function VoiceAnswer({ language, busy, onAnswer }: {
     window.setTimeout(() => recogniser.stop(), 6000);
   }
 
-  return <div className="flex flex-col gap-2 rounded-lg border-2 border-dashed border-primary/40 p-3">
-    <Button size="lg" variant="secondary" disabled={busy || state === 'listening'} onClick={listen}>
+  return <div className="flex flex-col gap-2">
+    <Button variant="outline" disabled={busy || state === 'listening'} onClick={listen}
+      className="border-dashed border-primary/45 text-primary">
       <Mic />{t(state === 'listening' ? 'listeningAnswer' : 'confirmByVoice')}
     </Button>
-    <p className="m-0 text-sm text-muted-foreground">{t('confirmQuestion')}</p>
+    <p className="m-0 text-center text-sm text-muted-foreground">{t('confirmQuestion')}</p>
     {state === 'unclear' && <p role="status" className="m-0 font-semibold">{t('answerUnclear')}</p>}
     {state === 'unsupported' && <p role="status" className="m-0 font-semibold">{t('unsupported')}</p>}
   </div>;

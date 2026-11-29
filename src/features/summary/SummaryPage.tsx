@@ -3,10 +3,10 @@ import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, MessageCircle, Scale, Share2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
-import { Facts } from '@/components/diary';
+import { Avatar, Facts, Stat } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { monthSummary, todayInKolkata } from '@core/demoLedger';
 import { formatMoney, formatMonth, shiftMonth } from '@core/format';
 import { shareSummary, summaryText, whatsappLink } from '@/lib/share';
@@ -35,47 +35,67 @@ export function SummaryPage() {
     setMonth(shiftMonth(month, delta));
   }
 
+  const share = summary.total.earned ? Math.min(100, Math.round(summary.total.received * 100 / summary.total.earned)) : 0;
   return <>
-    <Card>
-      <CardTitle as="h1">{t('summary')}</CardTitle>
+    <h1 className="m-0 text-2xl font-bold">{t('summary')}</h1>
+    <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 text-white">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="outline" size="icon" aria-label={t('previousMonth')} onClick={() => go(-1)}><ChevronLeft /></Button>
+        <button type="button" aria-label={t('previousMonth')} onClick={() => go(-1)}
+          className="grid size-12 place-items-center rounded-full bg-white/12"><ChevronLeft aria-hidden="true" /></button>
         <p className="m-0 text-xl font-bold" aria-live="polite">{formatMonth(month, language)}</p>
-        <Button variant="outline" size="icon" aria-label={t('nextMonth')} disabled={month >= current} onClick={() => go(1)}><ChevronRight /></Button>
+        <button type="button" aria-label={t('nextMonth')} disabled={month >= current} onClick={() => go(1)}
+          className="grid size-12 place-items-center rounded-full bg-white/12 disabled:opacity-40"><ChevronRight aria-hidden="true" /></button>
       </div>
-      <Facts items={[
-        [t('daysWorked'), summary.total.days], [t('earnedAmount'), money(summary.total.earned)],
-        [t('received'), money(summary.total.received)], [t('advances'), money(summary.total.advances)],
-        [t('deductions'), money(summary.total.deducted)], [t('pendingNow'), money(pending)],
-      ]} />
-      {summary.rows.length === 0 && <p className="m-0">{t('noActivity')}</p>}
-      <div className="flex flex-wrap gap-3">
-        <Button size="lg" onClick={() => void shareSummary(text).then(setShared)}><Share2 />{t('share')}</Button>
-        <Button asChild size="lg" variant="outline">
-          <a href={whatsappLink(text)} target="_blank" rel="noreferrer"><MessageCircle />{t('openWhatsApp')}</a>
-        </Button>
+      <div>
+        <p className="m-0 text-[15px] font-medium text-on-primary-soft">{t('earnedAmount')}</p>
+        <p className="tabular m-0 text-[42px] leading-tight font-bold">{money(summary.total.earned)}</p>
       </div>
-      {shared === 'copied' && <Alert>{t('shareCopied')}</Alert>}
-      {shared === 'failed' && <Alert variant="destructive">{t('shareFailed')}</Alert>}
-    </Card>
+      <div className="flex flex-col gap-1.5">
+        <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full rounded-full bg-marigold" style={{ width: share + '%' }} />
+        </div>
+        <p className="tabular m-0 text-sm text-on-primary-soft">{t('received')} {share}%</p>
+      </div>
+      <div className="flex gap-2.5">
+        <Stat inverse label={t('daysWorked')} value={summary.total.days} />
+        <Stat inverse label={t('received')} value={money(summary.total.received)} />
+      </div>
+    </section>
+    <Facts items={[
+      [t('advances'), money(summary.total.advances)], [t('deductions'), money(summary.total.deducted)],
+      [t('pendingNow'), money(pending)],
+    ]} />
+    {summary.rows.length === 0 && <Card><p className="m-0">{t('noActivity')}</p></Card>}
+    <div className="flex flex-col gap-2.5">
+      <Button asChild variant="whatsapp">
+        <a href={whatsappLink(text)} target="_blank" rel="noreferrer"><MessageCircle />{t('openWhatsApp')}</a>
+      </Button>
+      <Button variant="outline" onClick={() => void shareSummary(text).then(setShared)}><Share2 />{t('share')}</Button>
+    </div>
+    {shared === 'copied' && <Alert>{t('shareCopied')}</Alert>}
+    {shared === 'failed' && <Alert variant="destructive">{t('shareFailed')}</Alert>}
 
     {summary.rows.map((row) => {
       const employer = data.employers.find((item) => item.id === row.employerId);
       if (!employer) return null;
       const balance = data.balances[row.employerId] ?? { pending: 0, advance: 0 };
       return <Card key={row.employerId}>
-        <CardHeader><CardTitle>{employer.name}</CardTitle></CardHeader>
-        <CardContent>
-          <Facts items={[
-            [t('daysWorked'), row.days], [t('earnedAmount'), money(row.earned)],
-            [t('received'), money(row.received)], [t('advances'), money(row.advances)],
-            [t('deductions'), money(row.deducted)],
-            [t(balance.advance ? 'advanceHeld' : 'pendingNow'), money(balance.advance || balance.pending)],
-          ]} />
-          <Button asChild variant="outline" className="self-start">
-            <Link to="/compare" state={{ employerId: row.employerId, month } satisfies CompareState}><Scale />{t('compareLink')}</Link>
-          </Button>
-        </CardContent>
+        <div className="flex items-center gap-3">
+          <Avatar name={employer.name} />
+          <h2 className="m-0 flex-1 text-lg font-bold">{employer.name}</h2>
+          <span className="flex flex-col items-end">
+            <span className="text-xs font-semibold text-muted-foreground">{t(balance.advance ? 'advanceHeld' : 'pendingNow')}</span>
+            <span className="tabular text-xl font-bold">{money(balance.advance || balance.pending)}</span>
+          </span>
+        </div>
+        <Facts items={[
+          [t('daysWorked'), row.days], [t('earnedAmount'), money(row.earned)],
+          [t('received'), money(row.received)], [t('advances'), money(row.advances)],
+          [t('deductions'), money(row.deducted)],
+        ]} />
+        <Button asChild variant="quick">
+          <Link to="/compare" state={{ employerId: row.employerId, month } satisfies CompareState}><Scale />{t('compareLink')}</Link>
+        </Button>
       </Card>;
     })}
   </>;

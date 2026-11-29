@@ -3,15 +3,15 @@ import { expect, test, type Page } from '@playwright/test';
 async function openDemo(page: Page) {
   await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Continue to demo' }).click();
-  await expect(page.getByRole('heading', { name: 'Wage overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My wage diary' })).toBeVisible();
 }
 
 test('R1 consent comes first, in the chosen language, and gates the saved diary', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'आपकी मज़दूरी डायरी' })).toBeVisible();
-  await expect(page.getByText(/ब्राउज़र की आवाज़ सेवा/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'मेहनतमनी AI' })).toBeVisible();
+  await expect(page.getByText(/फ़ोन की आवाज़ सेवा/)).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByText(/browser’s speech service/)).toBeVisible();
+  await expect(page.getByText(/phone’s speech service/)).toBeVisible();
   const start = page.getByRole('button', { name: 'Start saved diary' });
   await expect(start).toBeDisabled();
   await page.getByRole('checkbox').click();
@@ -85,7 +85,7 @@ test('R3 and screen 5: add an employer and see unpaid days', async ({ page }) =>
 test('UI-08 the same work day twice is refused with a way to correct it', async ({ page }) => {
   await openDemo(page);
   for (let attempt = 0; attempt < 2; attempt++) {
-    await page.getByRole('navigation').getByRole('link', { name: 'Record entry' }).click();
+    await page.getByRole('link', { name: 'Enter manually' }).click();
     await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
     await page.getByRole('button', { name: 'Review' }).click();
     if (attempt === 0) await page.getByRole('button', { name: 'Confirm' }).click();
@@ -101,7 +101,7 @@ test('R12 (demo) delete demo data asks first, then clears everything', async ({ 
   await expect(page.getByText('Delete the data in this demo tab?')).toBeVisible();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await expect(page.getByText('Demo data deleted.')).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Dashboard' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
   await expect(page.getByText('Add an employer to start your diary.').first()).toBeVisible();
 });
 
@@ -230,7 +230,7 @@ test('GUIDE first-run guide: three steps, can be skipped, stays hidden afterward
   await expect(page.getByText(/How MehnatMoney works/)).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Continue to demo' }).click();
-  await expect(page.getByRole('heading', { name: 'Wage overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My wage diary' })).toBeVisible();
   await expect(page.getByText(/How MehnatMoney works/)).toHaveCount(0);
 });
 

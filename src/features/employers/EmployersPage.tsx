@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
-import { ConfirmActions, Facts, type Flash } from '@/components/diary';
+import { ChevronRight, UserPlus } from 'lucide-react';
+import { Avatar, ConfirmActions, Facts, type Flash } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { parsePaise, type Employer } from '@core/demoLedger';
@@ -44,20 +45,28 @@ export function EmployersPage() {
   }
 
   return <>
-    <Card>
-      <CardHeader><CardTitle as="h1">{t('employers')}</CardTitle></CardHeader>
-      <CardContent>
-        {employers.length === 0 && <p className="m-0">{t('emptyEmployers')}</p>}
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {employers.map((employer) => <li key={employer.id}>
-            <Link to={`/employers/${employer.id}`}
-              className="flex min-h-14 items-center justify-between gap-3 rounded-lg border px-4 font-semibold text-foreground no-underline hover:bg-accent">
-              <span>{employer.name}</span><span>{formatMoney(employer.rate, language)}</span>
-            </Link>
-          </li>)}
-        </ul>
-      </CardContent>
-    </Card>
+    <h1 className="m-0 text-2xl font-bold">{t('employers')}</h1>
+    {employers.length === 0 && <Card><p className="m-0">{t('emptyEmployers')}</p></Card>}
+    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {employers.map((employer) => {
+        const balance = data.balances[employer.id] ?? { pending: 0, advance: 0 };
+        return <li key={employer.id}>
+          <Link to={`/employers/${employer.id}`}
+            className="flex min-h-18 items-center gap-3 rounded-xl border bg-card p-4 text-foreground no-underline hover:bg-accent">
+            <Avatar name={employer.name} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-lg font-bold">{employer.name}</span>
+              <span className="tabular text-sm text-muted-foreground">{t('rate')} {formatMoney(employer.rate, language)}</span>
+            </span>
+            <span className="flex flex-col items-end">
+              <span className="text-xs font-semibold text-muted-foreground">{t(balance.advance ? 'advanceHeld' : 'pending')}</span>
+              <span className="tabular text-xl font-bold">{formatMoney(balance.advance || balance.pending, language)}</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+          </Link>
+        </li>;
+      })}
+    </ul>
 
     {draft ? <Card>
       <CardTitle>{t('reviewEmployer')}</CardTitle>
@@ -71,7 +80,7 @@ export function EmployersPage() {
         <Label>{t('rate')}<Input inputMode="decimal" placeholder={t('optional')} value={rate} onChange={(event) => setRate(event.target.value)} /></Label>
         <Label>{t('opening')}<Input inputMode="decimal" placeholder={t('optional')} value={opening} onChange={(event) => setOpening(event.target.value)} /></Label>
         {error && <Alert variant="destructive">{t(error)}</Alert>}
-        <Button size="lg" type="submit" className="self-start">{t('review')}</Button>
+        <Button type="submit"><UserPlus />{t('review')}</Button>
       </form>
     </Card>}
   </>;

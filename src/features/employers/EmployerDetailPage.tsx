@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Clock, PencilLine, Scale } from 'lucide-react';
+import { ChevronLeft, Clock, PencilLine, Scale } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
-import { ConfirmActions, Facts, type Flash } from '@/components/diary';
+import { Avatar, Chip, ConfirmActions, Facts, type Flash } from '@/components/diary';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { daysBetween, oldestUnpaid, todayInKolkata, type Entry } from '@core/demoLedger';
 import { formatDay, waitingFor } from '@core/dates';
-import { cn } from '@/lib/utils';
 import type { CompareState } from '@/features/compare/ComparePage';
 import type { EntryState } from '@/features/entries/EntryPage';
 import { formatMoney, formatMonth } from '@core/format';
@@ -43,24 +42,35 @@ export function EmployerDetailPage() {
     }
   }
 
+  const late = oldest ? daysBetween(oldest.day, today) > 7 : false;
   return <>
-    <Card>
-      <CardTitle as="h1">{employer.name}</CardTitle>
-      <Facts items={[[t('rate'), formatMoney(employer.rate, language)], [t('pending'), formatMoney(balance.pending, language)],
-        [t('advanceHeld'), formatMoney(balance.advance, language)]]} />
-      <div className="flex flex-wrap gap-3">
-        <Button asChild size="lg"><Link to="/entries/new" state={{ prefill: { employerId } } satisfies EntryState}><PencilLine />{t('move')}</Link></Button>
-        <Button asChild size="lg" variant="outline">
-          <Link to="/compare" state={{ employerId, month: latestStatement?.day.slice(0, 7) } satisfies CompareState}><Scale />{t('compareLink')}</Link>
-        </Button>
-        <Button asChild size="lg" variant="ghost"><Link to="/employers">{t('back')}</Link></Button>
+    <Link to="/employers" className="flex w-fit items-center gap-1 font-semibold text-primary no-underline">
+      <ChevronLeft aria-hidden="true" className="size-5" />{t('back')}
+    </Link>
+    <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 text-white">
+      <div className="flex items-center gap-3">
+        <Avatar name={employer.name} size={52} />
+        <div className="min-w-0">
+          <h1 className="m-0 truncate text-2xl font-bold">{employer.name}</h1>
+          <p className="tabular m-0 text-sm text-on-primary-soft">{t('rate')} {formatMoney(employer.rate, language)}</p>
+        </div>
       </div>
-      {oldest && <div className={cn('flex flex-col gap-1 rounded-lg p-3', daysBetween(oldest.day, today) > 7 ? 'bg-destructive/10' : 'bg-muted')}>
-        <p className="m-0 flex items-center gap-2 font-semibold"><Clock aria-hidden="true" className="size-5" />
-          {t('oldestUnpaid', { day: formatDay(oldest.day, language, today), ago: waitingFor(oldest.day, today) })}</p>
-        <p className="m-0 text-sm text-muted-foreground">{t('overdueNote')}</p>
-      </div>}
-    </Card>
+      <div>
+        <p className="m-0 text-[15px] font-medium text-on-primary-soft">{t(balance.advance ? 'advanceHeld' : 'pending')}</p>
+        <p className="tabular m-0 text-[42px] leading-tight font-bold">{formatMoney(balance.advance || balance.pending, language)}</p>
+      </div>
+      {oldest && <Chip tone={late ? 'red' : 'marigold'} icon={Clock}
+        label={t('unpaidSince', { ago: waitingFor(oldest.day, today) })} />}
+    </section>
+    {oldest && <p className="m-0 text-sm text-muted-foreground">
+      {t('oldestUnpaid', { day: formatDay(oldest.day, language, today), ago: waitingFor(oldest.day, today) })} {t('overdueNote')}
+    </p>}
+    <div className="grid grid-cols-2 gap-2.5">
+      <Button asChild><Link to="/entries/new" state={{ prefill: { employerId } } satisfies EntryState}><PencilLine />{t('move')}</Link></Button>
+      <Button asChild variant="outline">
+        <Link to="/compare" state={{ employerId, month: latestStatement?.day.slice(0, 7) } satisfies CompareState}><Scale />{t('compareLink')}</Link>
+      </Button>
+    </div>
 
     {cancelling && <Card>
       <CardTitle>{t('confirmVoid')}</CardTitle>

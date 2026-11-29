@@ -1,5 +1,5 @@
-import { CalendarDays, House, Mic, PencilLine, Settings, Users } from 'lucide-react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { CalendarDays, House, Mic, SlidersHorizontal, Users } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { ReplyBox, type Flash } from '@/components/diary';
 import { cn } from '@/lib/utils';
@@ -7,51 +7,52 @@ import { t } from '@/locales/i18n';
 import { ConsentPage } from '@/features/consent/ConsentPage';
 import { useDiary } from './diary';
 import { useLanguage } from './language';
-import { LanguageSwitch } from './LanguageSwitch';
 
-const links = [
-  { to: '/', key: 'home', icon: House },
-  { to: '/voice', key: 'voice', icon: Mic },
-  { to: '/entries/new', key: 'move', icon: PencilLine },
+const tabs = [
+  { to: '/', key: 'tabHome', icon: House },
   { to: '/employers', key: 'employers', icon: Users },
+  null, // the raised microphone
   { to: '/summary', key: 'summaryNav', icon: CalendarDays },
-  { to: '/settings', key: 'settings', icon: Settings },
+  { to: '/settings', key: 'settings', icon: SlidersHorizontal },
 ] as const;
 
+/**
+ * Khata Green shell: one phone-width column (centred on a laptop), and a bottom bar with the
+ * microphone raised in the middle. The listening screen takes the whole screen.
+ */
 export function Layout() {
   const { mode, data, error } = useDiary();
   const { language } = useLanguage();
   const location = useLocation();
   const flash = (location.state ?? {}) as Flash;
+  const listening = location.pathname === '/voice';
 
-  return <>
-    <header className="sticky top-0 z-10 border-b bg-card/95 backdrop-blur">
-      <div className="mx-auto flex min-h-16 max-w-3xl items-center justify-between gap-3 px-4">
-        <span className="flex items-center gap-2 text-lg font-extrabold text-primary">
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">₹</span>
-          {t('brand')}
-        </span>
-        <LanguageSwitch />
-      </div>
-    </header>
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-4 pb-28">
-      {error && <Alert variant="destructive">{t(error)}</Alert>}
-      {flash.notice && <Alert>{t(flash.notice)}</Alert>}
+  if (mode && data && listening) return <Outlet />;
+
+  return <div className="min-h-dvh bg-background">
+    <main className={cn('mx-auto flex max-w-md flex-col gap-4 px-5 pb-32', mode ? 'pt-5' : 'px-0 pt-0')}>
+      {error && <Alert variant="destructive" className={cn(!mode && 'mx-5 mt-5')}>{t(error)}</Alert>}
+      {flash.notice && <Alert className={cn('border-settled/30 bg-settled-soft text-[#05603A]', !mode && 'mx-5 mt-5')}>{t(flash.notice)}</Alert>}
       {flash.reply && <ReplyBox key={location.key} text={flash.reply} language={language} />}
       {!mode ? <ConsentPage /> : data ? <Outlet /> : <p>{t('loading')}</p>}
     </main>
     {mode && <nav aria-label={t('navigation')}
       className="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-3xl grid-cols-6 p-0 m-0 list-none">
-        {links.map(({ to, key, icon: Icon }) => <li key={to}>
-          <NavLink to={to} end={to === '/'} className={({ isActive }) => cn(
-            'flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-semibold leading-tight no-underline',
-            isActive ? 'text-primary bg-accent' : 'text-muted-foreground')}>
-            <Icon aria-hidden="true" className="size-6" />
-            <span>{t(key)}</span>
+      <ul className="mx-auto m-0 grid max-w-md list-none grid-cols-5 items-center p-0">
+        {tabs.map((tab) => tab ? <li key={tab.to}>
+          <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => cn(
+            'flex min-h-[72px] flex-col items-center justify-center gap-0.5 px-1 text-center text-xs leading-tight no-underline',
+            isActive ? 'font-bold text-primary' : 'font-semibold text-muted-foreground')}>
+            <tab.icon aria-hidden="true" className="size-6" strokeWidth={2} />
+            <span className="whitespace-nowrap">{t(tab.key)}</span>
           </NavLink>
+        </li> : <li key="mic" className="flex justify-center">
+          <Link to="/voice" aria-label={t('voice')}
+            className="-mt-8 grid size-[68px] place-items-center rounded-full border-4 border-background bg-marigold text-foreground shadow-lg transition active:scale-95">
+            <Mic aria-hidden="true" className="size-[30px]" strokeWidth={2.2} />
+          </Link>
         </li>)}
       </ul>
     </nav>}
-  </>;
+  </div>;
 }

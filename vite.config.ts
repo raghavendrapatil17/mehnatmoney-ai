@@ -31,7 +31,7 @@ export default defineConfig({
       },
       workbox: {
         // Only the app shell is cached. Supabase data, voice functions and audio always go to the network.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,ttf}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/functions\//, /^\/rest\//, /^\/auth\//],
         runtimeCaching: [],

@@ -1,36 +1,41 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Check, Clock, HandCoins, Hammer, Mic, PencilLine, Repeat, Undo2, Wallet } from 'lucide-react';
+import { Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Undo2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
-import { ConfirmActions, Facts, type Flash } from '@/components/diary';
+import { Avatar, Chip, ConfirmActions, Facts, Stat, type Flash } from '@/components/diary';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
 } from '@core/demoLedger';
 import { formatDay, waitingFor } from '@core/dates';
 import { formatMoney, paiseToInput, type Language } from '@core/format';
 import { cn } from '@/lib/utils';
-import { t } from '@/locales/i18n';
+import { languageNames, languages, t } from '@/locales/i18n';
 import type { EntryState } from '@/features/entries/EntryPage';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';
 import { Guide } from './Guide';
 
-/** PRD screen 2: total pending, this month's earnings, a large microphone button, and one-tap shortcuts. */
+/** PRD screen 2: total pending as the hero, the microphone, and one-tap shortcuts per employer. */
 export function HomePage() {
   const { mode, data, busy, undo } = useDiary();
-  const { language } = useLanguage();
+  const { language, setLanguage } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [confirmUndo, setConfirmUndo] = useState(Boolean((location.state as { undo?: boolean } | null)?.undo));
   if (!data) return <p>{t('loading')}</p>;
 
+  const money = (paise: number) => formatMoney(paise, language);
   const today = todayInKolkata();
+  const month = today.slice(0, 7);
   const yesterday = diaryDate('yesterday', today)!;
   const employers = data.employers.filter((employer) => !employer.archived);
   const pending = Object.values(data.balances).reduce((sum, balance) => sum + balance.pending, 0);
-  const monthly = periodSummary(data.entries, today.slice(0, 7)).earned;
+  const owing = Object.values(data.balances).filter((balance) => balance.pending > 0).length;
+  const earned = periodSummary(data.entries, month).earned;
+  const received = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month)
+    && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
   const repeat = repeatableYesterday(data.entries, today, yesterday)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
@@ -43,104 +48,117 @@ export function HomePage() {
   }
 
   const open = (prefill: EntryState['prefill']) => ({ to: '/entries/new', state: { prefill } satisfies EntryState });
+  const next = languages[(languages.indexOf(language) + 1) % languages.length];
 
   return <>
+    <header className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-xl font-bold text-white">₹</span>
+        <div className="min-w-0">
+          <p className="m-0 text-sm font-semibold text-muted-foreground">
+            {t(mode === 'connected' ? 'greeting' : 'demo')}{data.entries.some((entry) => entry.sample) && ' · ' + t('sample')}
+          </p>
+          <h1 className="m-0 truncate text-xl leading-tight font-bold">{t('myDiary')}</h1>
+        </div>
+      </div>
+      <button type="button" onClick={() => setLanguage(next)} aria-label={t('language') + ': ' + languageNames[next]}
+        className="h-11 shrink-0 rounded-full border bg-card px-3 text-base font-semibold">{languageNames[language]}</button>
+    </header>
+
     <Guide />
-    <section className="flex flex-col gap-4 rounded-xl bg-primary p-5 text-primary-foreground">
-      <p className="m-0 text-sm font-bold">
-        {t(mode === 'connected' ? 'connected' : 'demo')}{data.entries.some((entry) => entry.sample) && ' · ' + t('sample')}
-      </p>
-      <h1 className="m-0 text-2xl font-extrabold">{t('dashboard')}</h1>
-      <dl className="m-0 grid grid-cols-2 gap-3">
-        {[[t('totalPending'), pending], [t('monthly'), monthly]].map(([label, value]) =>
-          <div key={label} className="rounded-lg bg-white/10 px-4 py-3">
-            <dt className="text-sm font-semibold">{label}</dt>
-            <dd className="m-0 text-3xl font-extrabold">{formatMoney(Number(value), language)}</dd>
-          </div>)}
-      </dl>
-      <Link to="/voice" className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl bg-white text-xl font-extrabold text-primary no-underline shadow-md">
-        <Mic aria-hidden="true" className="size-12" />{t('speakEntry')}
-      </Link>
-      <Button asChild variant="secondary" size="lg"><Link to="/entries/new"><PencilLine />{t('manualEntry')}</Link></Button>
+
+    <section className="flex flex-col gap-3.5 rounded-2xl bg-primary p-5 text-white">
+      <div>
+        <p className="m-0 text-[15px] font-medium text-on-primary-soft">{t('totalPending')}</p>
+        <p className="tabular m-0 text-[46px] leading-tight font-bold">{money(pending)}</p>
+        <p className="m-0 text-sm text-on-primary-soft">{t('fromEmployers', { count: owing })}</p>
+      </div>
+      <div className="h-px bg-white/20" />
+      <div className="flex gap-2.5">
+        <Stat inverse label={t('monthly')} value={money(earned)} />
+        <Stat inverse label={t('receivedThisMonth')} value={money(received)} />
+      </div>
     </section>
 
-    {repeat.length > 0 && <Card>
-      <CardTitle className="flex items-center gap-2"><Repeat aria-hidden="true" className="size-6 text-primary" />{t('sameAsYesterday')}</CardTitle>
-      <div className="flex flex-col gap-2">
-        {repeat.map((entry) => {
-          const employer = employers.find((item) => item.id === entry.employerId)!;
-          const work = entry.work!;
-          return <Button key={entry.id} asChild variant="outline" size="lg" className="h-auto justify-start py-3 text-left whitespace-normal">
-            <Link {...open({ kind: 'work', employerId: employer.id, attendance: work.attendance,
-              amount: paiseToInput(work.rate), overtime: work.overtime ? paiseToInput(work.overtime) : '' })}>
-              <span className="flex flex-col">
-                <span>{t('sameAsYesterdayFor', { employer: employer.name })}</span>
-                <small className="font-normal text-muted-foreground">
-                  {t('sameAsYesterdayHint', { attendance: t(work.attendance), rate: formatMoney(work.rate, language) })}
-                </small>
-              </span>
-            </Link>
-          </Button>;
-        })}
-      </div>
-    </Card>}
+    <Button asChild variant="mic" size="lg" className="min-h-16 text-xl"><Link to="/voice"><Mic className="size-6!" />{t('speakEntry')}</Link></Button>
+    <Button asChild variant="outline"><Link to="/entries/new"><PencilLine />{t('manualEntry')}</Link></Button>
+
+    {repeat.map((entry) => {
+      const employer = employers.find((item) => item.id === entry.employerId)!;
+      const work = entry.work!;
+      return <Link key={entry.id} {...open({ kind: 'work', employerId: employer.id, attendance: work.attendance,
+        amount: paiseToInput(work.rate), overtime: work.overtime ? paiseToInput(work.overtime) : '' })}
+        className="flex items-center gap-3 rounded-xl border bg-card p-4 text-foreground no-underline">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-marigold-soft text-on-marigold-soft"><Repeat className="size-5" /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <strong>{t('sameAsYesterdayFor', { employer: employer.name })}</strong>
+          <span className="text-sm text-muted-foreground">{t('sameAsYesterdayHint', { attendance: t(work.attendance), rate: money(work.rate) })}</span>
+        </span>
+        <span className="rounded-lg bg-secondary px-3 py-2 text-sm font-bold text-primary">{t('recordIt')}</span>
+      </Link>;
+    })}
 
     {confirmUndo && last && <Card>
       <CardTitle>{t('confirmVoid')}</CardTitle>
-      <Facts items={[[t(last.kind), formatMoney(last.amount, language)], [t('date'), formatDay(last.day, language, today)]]} />
+      <Facts items={[[t(last.kind), money(last.amount)], [t('date'), formatDay(last.day, language, today)]]} />
       <ConfirmActions busy={busy} onConfirm={() => void confirm()} onCancel={() => setConfirmUndo(false)} />
     </Card>}
 
-    <Card>
-      <CardHeader><CardTitle>{t('balances')}</CardTitle></CardHeader>
-      <CardContent>
-        {employers.length === 0 && <>
-          <p className="m-0">{t('emptyEmployers')}</p>
-          <Button asChild size="lg" className="self-start"><Link to="/employers">{t('addEmployer')}</Link></Button>
-        </>}
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {employers.map((employer) => <EmployerRow key={employer.id} employer={employer} today={today}
-            worked={workedToday.has(employer.id)} open={open} data={data} language={language} />)}
-        </ul>
-        {last && !confirmUndo && <Button variant="outline" className="self-start" onClick={() => setConfirmUndo(true)}>
-          <Undo2 />{t('undo')}
-        </Button>}
-      </CardContent>
-    </Card>
+    <div className="mt-1 flex items-baseline justify-between">
+      <h2 className="m-0 text-xl font-bold">{t('employers')}</h2>
+      <Link to="/employers" className="font-semibold text-primary no-underline">{t('seeAll')}</Link>
+    </div>
+
+    {employers.length === 0 && <Card>
+      <p className="m-0">{t('emptyEmployers')}</p>
+      <Button asChild><Link to="/employers">{t('addEmployer')}</Link></Button>
+    </Card>}
+    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      {employers.map((employer) => <EmployerRow key={employer.id} employer={employer} today={today}
+        worked={workedToday.has(employer.id)} open={open} data={data} language={language} />)}
+    </ul>
+
+    {last && !confirmUndo && <Button variant="outline" onClick={() => setConfirmUndo(true)}><Undo2 />{t('undo')}</Button>}
   </>;
 }
 
-/** One employer on Home: balance, how long the oldest day has waited, and one-tap shortcuts. */
+const quick = 'h-auto min-h-16 flex-col gap-0.5 px-1 text-center whitespace-normal text-sm leading-tight';
+
+/** One employer: balance, how long the oldest day has waited, and three one-tap shortcuts. */
 function EmployerRow({ employer, today, worked, open, data, language }: {
   employer: Employer; today: string; worked: boolean; data: DiaryData; language: Language;
   open: (prefill: EntryState['prefill']) => { to: string; state: EntryState };
 }) {
-    const balance = data.balances[employer.id] ?? { pending: 0, advance: 0 };
-    const oldest = oldestUnpaid(data.dues, employer.id);
-    const late = oldest ? daysBetween(oldest.day, today) > 7 : false;
-    return <li className="flex flex-col gap-2 rounded-lg border p-3">
-      <Link to={`/employers/${employer.id}`}
-        className="flex min-h-12 items-center justify-between gap-3 font-semibold text-foreground no-underline hover:underline">
-        <span className="text-lg">{employer.name}</span>
-        <span>{t(balance.advance ? 'advanceHeld' : 'pending')} <strong className="text-lg">{formatMoney(balance.advance || balance.pending, language)}</strong></span>
-      </Link>
-      {oldest && <p className={cn('m-0 flex items-center gap-1 text-sm', late ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
-        <Clock aria-hidden="true" className="size-4" />{t('unpaidSince', { ago: waitingFor(oldest.day, today) })}
-      </p>}
-      <div className="grid grid-cols-3 gap-2">
-        {worked
-          ? <span className="flex min-h-12 items-center justify-center gap-1 rounded-lg bg-accent px-2 text-center text-sm font-semibold text-accent-foreground">
-            <Check aria-hidden="true" className="size-4" />{t('todayRecorded')}
-          </span>
-          : <Button asChild variant="secondary" size="sm" className="h-auto min-h-12 flex-col gap-0.5 px-1 text-center whitespace-normal text-sm leading-tight">
-            <Link {...open({ kind: 'work', employerId: employer.id })}><Hammer />{t('workedToday')}</Link>
-          </Button>}
-        <Button asChild variant="secondary" size="sm" className="h-auto min-h-12 flex-col gap-0.5 px-1 text-center whitespace-normal text-sm leading-tight">
-          <Link {...open({ kind: 'payment', employerId: employer.id })}><Wallet />{t('gotPaid')}</Link>
-        </Button>
-        <Button asChild variant="secondary" size="sm" className="h-auto min-h-12 flex-col gap-0.5 px-1 text-center whitespace-normal text-sm leading-tight">
-          <Link {...open({ kind: 'advance', employerId: employer.id })}><HandCoins />{t('advance')}</Link>
-        </Button>
-      </div>
-    </li>;
+  const balance = data.balances[employer.id] ?? { pending: 0, advance: 0 };
+  const oldest = oldestUnpaid(data.dues, employer.id);
+  const late = oldest ? daysBetween(oldest.day, today) > 7 : false;
+  return <li className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+    <Link to={`/employers/${employer.id}`} className="flex items-center gap-3 text-foreground no-underline">
+      <Avatar name={employer.name} />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-lg font-bold">{employer.name}</span>
+        {worked ? <Chip tone="settled" icon={Check} label={t('todayRecorded')} />
+          : oldest && <Chip tone={late ? 'red' : 'grey'} icon={Clock} label={t('unpaidSince', { ago: waitingFor(oldest.day, today) })} />}
+      </span>
+      <span className="flex flex-col items-end">
+        <span className="text-xs font-semibold text-muted-foreground">{t(balance.advance ? 'advanceHeld' : 'pending')}</span>
+        <span className="tabular text-[21px] font-bold">{formatMoney(balance.advance || balance.pending, language)}</span>
+      </span>
+    </Link>
+    <div className="grid grid-cols-3 gap-2">
+      {worked
+        ? <span className={cn('flex flex-col items-center justify-center rounded-xl bg-muted font-semibold text-muted-foreground', quick)}>
+          <BriefcaseBusiness aria-hidden="true" className="size-5" />{t('workedToday')}
+        </span>
+        : <Button asChild variant="quick" className={quick}>
+          <Link {...open({ kind: 'work', employerId: employer.id })}><BriefcaseBusiness />{t('workedToday')}</Link>
+        </Button>}
+      <Button asChild variant="quick" className={quick}>
+        <Link {...open({ kind: 'payment', employerId: employer.id })}><Banknote />{t('gotPaid')}</Link>
+      </Button>
+      <Button asChild variant="quick" className={quick}>
+        <Link {...open({ kind: 'advance', employerId: employer.id })}><HandCoins />{t('advance')}</Link>
+      </Button>
+    </div>
+  </li>;
 }

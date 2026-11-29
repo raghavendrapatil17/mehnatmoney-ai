@@ -4,7 +4,7 @@ import { useDiary, useDiscrepancy } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { EmployerPicker, Facts, ReplyBox } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { sampleMonth, todayInKolkata } from '@core/demoLedger';
@@ -42,8 +42,9 @@ export function ComparePage() {
   const difference = summary?.stated == null ? 0 : summary.expected - summary.stated;
   const pending = employer ? data?.balances[employer.id]?.pending ?? 0 : 0;
 
-  return <Card>
-    <CardTitle as="h1">{t('compare')}</CardTitle>
+  return <>
+    <h1 className="m-0 text-2xl font-bold">{t('compare')}</h1>
+    <Card>
     <div className="grid gap-4 sm:grid-cols-2">
       <EmployerPicker employers={employers} value={employerId} onChange={setEmployerId} />
       <Label>{t('period')}<Input type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></Label>
@@ -59,7 +60,8 @@ export function ComparePage() {
           : difference === 0 ? t('noDifference')
           : t(difference > 0 ? 'shortfall' : 'higher') + ' ' + formatMoney(Math.abs(difference), language)}</strong>
       </Alert>}
-      {reply && <ReplyBox text={reply} language={language} />}
     </>}
-  </Card>;
+    </Card>
+    {reply && <ReplyBox text={reply} language={language} />}
+  </>;
 }
