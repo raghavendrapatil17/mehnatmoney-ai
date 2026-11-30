@@ -507,3 +507,28 @@ test('SCHEMES the guide lists e-Shram, BOCW, pension and Ayushman Bharat', async
   }
   await expect(page.getByText(/Helpline 14434/)).toBeVisible();
 });
+
+test('PRIVACY the privacy page explains the data and downloads it; ID numbers are kept out of names', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Privacy and your data' }).click();
+  await expect(page.getByText(/not shared with employers, contractors, companies or the government/)).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download my data' }).click();
+  expect((await download).suggestedFilename()).toBe('mehnatmoney-diary.csv');
+  await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
+  await page.getByLabel('Name').fill('Suresh 9876543210');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('Do not type Aadhaar, bank or card numbers here.')).toBeVisible();
+});
+
+test('TOAST a saved entry shows a pop-up that closes by itself', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  const toast = page.getByRole('status').filter({ hasText: 'Saved. रमेश owes you ₹800.' });
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveCount(0, { timeout: 12_000 });
+});

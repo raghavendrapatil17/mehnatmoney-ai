@@ -1,7 +1,8 @@
 import { CalendarDays, House, Mic, SlidersHorizontal, Users } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { ReplyBox, type Flash } from '@/components/diary';
+import type { Flash } from '@/components/diary';
+import { Toast } from '@/components/Toast';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import { ConsentPage } from '@/features/consent/ConsentPage';
@@ -39,8 +40,7 @@ export function Layout() {
   return <div className="min-h-dvh bg-background">
     <main className={cn('mx-auto flex max-w-md flex-col gap-4 px-5 pb-32', mode ? 'pt-5' : 'px-0 pt-0')}>
       {error && <Alert variant="destructive" className={cn(!mode && 'mx-5 mt-5')}>{t(error)}</Alert>}
-      {flash.notice && <Alert className={cn('border-settled/30 bg-settled-soft text-[#05603A]', !mode && 'mx-5 mt-5')}>{t(flash.notice)}</Alert>}
-      {flash.reply && <ReplyBox key={location.key} text={flash.reply} language={language} />}
+      <Toast flash={flash} id={location.key} language={language} />
       {!mode ? <ConsentPage /> : !data ? <p>{t('loading')}</p> : setup ? <ProfilePage setup /> : <Outlet />}
     </main>
     {mode && !setup && <nav aria-label={t('navigation')}

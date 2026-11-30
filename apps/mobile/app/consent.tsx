@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { languageNames, languages, t } from '@core/i18n.ts';
-import { FlashBanner } from '@/components/flash';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
@@ -32,13 +31,12 @@ export default function Consent() {
   return <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.ground }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
       <SafeAreaView edges={['top']} style={styles.hero}>
-        <View style={{ marginTop: 16 }}><Logo size={60} /></View>
+        <View style={{ marginTop: 16 }}><Logo size={60} framed /></View>
         <Txt variant="title" style={{ color: '#FFFFFF', fontSize: 32, lineHeight: 38 }} accessibilityRole="header">{t('brand')}</Txt>
         <Txt style={{ color: colors.onPrimarySoft }}>{t('tagline')}</Txt>
       </SafeAreaView>
 
       <View style={{ padding: 20, gap: 18 }}>
-        <FlashBanner />
         <View style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel={t('chooseLanguage')}>
           <Txt variant="label">{t('chooseLanguage')}</Txt>
           <View style={{ flexDirection: 'row', gap: 10 }}>

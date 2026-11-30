@@ -92,6 +92,7 @@ export function SettingsPage() {
       </form>
     </Card>}
     <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>
+    <Button asChild variant="outline"><Link to="/privacy"><ShieldCheck />{t('privacyTitle')}</Link></Button>
     <Card>
       <p className="m-0 flex gap-2.5"><Bell aria-hidden="true" className="size-6 shrink-0 text-primary" />
         <span><strong>{t('reminder')}</strong><br />{t('reminderWeb')}</span></p>

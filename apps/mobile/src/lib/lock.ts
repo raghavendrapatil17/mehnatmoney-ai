@@ -59,3 +59,29 @@ export async function unlockWithPhone(prompt: string) {
   const result = await LocalAuthentication.authenticateAsync({ promptMessage: prompt }).catch(() => ({ success: false }));
   return result.success;
 }
+
+// Wrong PINs: after every 5 in a row the app waits, twice as long each time (30 s, 1 min, 2 min … up to 30 min).
+// The count and the wait are kept in secure storage, so closing the app does not reset them.
+const STRIKES = 'lock-strikes';
+const UNTIL = 'lock-until';
+
+/** Seconds left before another PIN may be tried; 0 when trying is allowed. */
+export async function lockoutSeconds() {
+  const until = Number(await SecureStore.getItemAsync(UNTIL).catch(() => null) ?? 0);
+  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+}
+
+/** Records a wrong PIN; returns the wait in seconds (0 if the worker can try again now). */
+export async function recordWrongPin() {
+  const strikes = Number(await SecureStore.getItemAsync(STRIKES).catch(() => null) ?? 0) + 1;
+  await SecureStore.setItemAsync(STRIKES, String(strikes));
+  if (strikes % 5 !== 0) return 0;
+  const wait = Math.min(30 * 2 ** (strikes / 5 - 1), 1800);
+  await SecureStore.setItemAsync(UNTIL, String(Date.now() + wait * 1000));
+  return wait;
+}
+
+export async function clearWrongPins() {
+  await SecureStore.deleteItemAsync(STRIKES).catch(() => undefined);
+  await SecureStore.deleteItemAsync(UNTIL).catch(() => undefined);
+}

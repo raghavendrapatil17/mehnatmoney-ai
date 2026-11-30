@@ -2,6 +2,7 @@
 // Keys match across Hindi, Kannada and English (checked by tests/strings.test.mjs).
 export const moreStrings = {
   en: {
+    phonePlaceholder: '10-digit mobile number', phoneDigits: '{{count}} of 10 digits', phoneStart: 'An Indian mobile number starts with 6, 7, 8 or 9.', nameInvalid: 'Write your name in letters.',
     expense: 'Spending',
     cat_food: 'Food & tea', cat_groceries: 'Groceries', cat_travel: 'Travel', cat_rent: 'Rent', cat_family: 'Family & home',
     cat_phone: 'Phone recharge', cat_health: 'Medicine', cat_other: 'Other',
@@ -38,6 +39,7 @@ export const moreStrings = {
     quickLinks: 'More',
   },
   hi: {
+    phonePlaceholder: '10 अंकों का मोबाइल नंबर', phoneDigits: '10 में से {{count}} अंक', phoneStart: 'भारतीय मोबाइल नंबर 6, 7, 8 या 9 से शुरू होता है।', nameInvalid: 'अपना नाम अक्षरों में लिखें।',
     expense: 'खर्च',
     cat_food: 'खाना-चाय', cat_groceries: 'राशन-सब्ज़ी', cat_travel: 'आना-जाना', cat_rent: 'किराया', cat_family: 'घर-परिवार',
     cat_phone: 'फ़ोन रिचार्ज', cat_health: 'दवा', cat_other: 'अन्य',
@@ -74,6 +76,7 @@ export const moreStrings = {
     quickLinks: 'और',
   },
   kn: {
+    phonePlaceholder: '10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', phoneDigits: '10 ರಲ್ಲಿ {{count}} ಅಂಕಿ', phoneStart: 'ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ 6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಆರಂಭವಾಗುತ್ತದೆ.', nameInvalid: 'ನಿಮ್ಮ ಹೆಸರನ್ನು ಅಕ್ಷರಗಳಲ್ಲಿ ಬರೆಯಿರಿ.',
     expense: 'ಖರ್ಚು',
     cat_food: 'ಊಟ-ತಿಂಡಿ', cat_groceries: 'ದಿನಸಿ-ತರಕಾರಿ', cat_travel: 'ಪ್ರಯಾಣ', cat_rent: 'ಬಾಡಿಗೆ', cat_family: 'ಮನೆ-ಕುಟುಂಬ',
     cat_phone: 'ಫೋನ್ ರೀಚಾರ್ಜ್', cat_health: 'ಔಷಧಿ', cat_other: 'ಇತರೆ',

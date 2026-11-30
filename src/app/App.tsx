@@ -15,6 +15,7 @@ import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { BatchPage } from '@/features/entries/BatchPage';
 import { SchemesPage } from '@/features/schemes/SchemesPage';
+import { PrivacyPage } from '@/features/privacy/PrivacyPage';
 import { DiaryProvider } from './diary';
 import { LanguageContext } from './language';
 import { Layout } from './Layout';
@@ -50,6 +51,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="profile" element={<ProfilePage />} />
               <Route path="entries/batch" element={<BatchPage />} />
               <Route path="schemes" element={<SchemesPage />} />
+              <Route path="privacy" element={<PrivacyPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

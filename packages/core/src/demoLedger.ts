@@ -20,6 +20,16 @@ export type Profile = {
   goal: number;
 };
 export const emptyProfile: Profile = { name: '', phone: '', occupation: '', voice: 'female', goal: 0 };
+/** What a mobile field should show while typing or pasting: digits only, a +91 or 0 in front removed, at most 10. */
+export function typedPhone(text: string) {
+  let digits = text.replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.length > 10 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits.slice(0, 10);
+}
+
+/** A name needs at least two letters (any script). */
+export const validName = (name: string) => /\p{L}.*\p{L}/u.test(name.trim()) && !/\d{6,}/.test(name.replace(/[\s-]/g, ''));
 export const occupations = ['construction', 'painter', 'domestic', 'driver', 'loader', 'farm', 'factory', 'otherWork'] as const;
 
 /** A 10-digit Indian mobile number, with spaces, dashes or a +91/0 prefix removed; null if it is not one. */

@@ -7,6 +7,7 @@ import { parsePaise, type Employer } from '@core/demoLedger.ts';
 import { formatMoney } from '@core/format.ts';
 import { AmountRow, Avatar, Button, Card, Choice, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { wagePeriods, type WagePeriod } from '@core/wages.ts';
+import { looksLikeId } from '@core/privacy.ts';
 import { newId } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
@@ -22,7 +23,7 @@ export default function NewEmployer() {
   const [opening, setOpening] = useState('');
   const [period, setPeriod] = useState<WagePeriod>('day');
   const [draft, setDraft] = useState<Employer | null>(null);
-  const [error, setError] = useState<'invalid' | 'employerExists' | null>(null);
+  const [error, setError] = useState<'invalid' | 'employerExists' | 'idNotAllowed' | null>(null);
   const money = (paise: number) => formatMoney(paise, language);
 
   function review() {
@@ -30,6 +31,7 @@ export default function NewEmployer() {
     const daily = parsePaise(rate || '0');
     const old = parsePaise(opening || '0');
     if (!clean || daily === null || old === null) return setError('invalid');
+    if (looksLikeId(clean)) return setError('idNotAllowed');
     if (data?.employers.some((employer) => !employer.archived && employer.name.toLowerCase() === clean.toLowerCase())) {
       return setError('employerExists');
     }

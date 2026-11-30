@@ -11,6 +11,7 @@ import { DiaryProvider } from '@/state/diary';
 import { LanguageProvider, useLanguage } from '@/state/language';
 import { colors } from '@/theme';
 import { LockGate } from '@/state/lock';
+import { FlashToast } from '@/components/flash';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -37,6 +38,7 @@ function Routes() {
       <Stack.Screen name="voice" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
       <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
     </Stack>
+    <FlashToast />
   </LockGate>;
 }
 

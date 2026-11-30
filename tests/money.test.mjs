@@ -104,3 +104,26 @@ test('VOICE-PICK a female or male voice for the language; pitch moves when the d
   assert.deepEqual(pickVoice([{ id: 'k', name: 'Kannada', language: 'kn-IN' }], 'kn', 'male'), { id: 'k', pitch: 0.7, matched: false });
   assert.equal(pickVoice(voices, 'kn', 'female'), null);
 });
+
+test('PRIVACY-01 phone typing, ID numbers in names, CSV export safe from formulas', async () => {
+  const { typedPhone, validName } = await import('../packages/core/src/demoLedger.ts');
+  const { exportCsv, looksLikeId, rupeesText } = await import('../packages/core/src/privacy.ts');
+  assert.equal(typedPhone('+91 98765 43210'), '9876543210');
+  assert.equal(typedPhone('098765-43210'), '9876543210');
+  assert.equal(typedPhone('98765abc4321099'), '9876543210');
+  assert.equal(validName('Ravi'), true);
+  assert.equal(validName('रवि'), true);
+  assert.equal(validName('R'), false);
+  assert.equal(validName('Ravi 1234 5678 9012'), false);
+  assert.equal(looksLikeId('Suresh 9876543210'), true);
+  assert.equal(looksLikeId('Suresh site 2'), false);
+  assert.equal(rupeesText(150050), '1500.50');
+  assert.equal(rupeesText(5), '0.05');
+  await setupI18n('en');
+  const csv = exportCsv({ employers: [{ id: 'e', name: '=HYPERLINK("x")', rate: 80000, opening: 0 }],
+    entries: [{ id: 'a', employerId: 'e', kind: 'work', day: '2026-11-01', amount: 80000, work: { attendance: 'full', rate: 80000, overtime: 0 } }],
+    balances: {}, dues: [], profile: { name: 'Ravi', phone: '9876543210', occupation: '', voice: 'female', goal: 0 } }, 'en');
+  assert.match(csv, /"2026-11-01","Work","'=HYPERLINK\(""x""\)","800.00","Full day",""/);
+  assert.match(csv, /"Ravi","9876543210"/);
+  assert.equal(cashReply('en', { received: 0, spent: 50000, inHand: -50000 }), 'You have recorded ₹500 spent and no money received yet.');
+});

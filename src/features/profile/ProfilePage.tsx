@@ -9,7 +9,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cleanPhone, emptyProfile, occupations, type VoicePreference } from '@core/demoLedger';
+import { cleanPhone, emptyProfile, occupations, typedPhone, validName, type VoicePreference } from '@core/demoLedger';
 import { setVoicePreference, speak } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
@@ -22,6 +22,8 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
   const current = data?.profile ?? emptyProfile;
   const [name, setName] = useState(current.name);
   const [phone, setPhone] = useState(current.phone);
+  const digits = typedPhone(phone);
+  const badStart = digits.length > 0 && !/^[6-9]/.test(digits);
   const [occupation, setOccupation] = useState(current.occupation);
   const [voice, setVoice] = useState<VoicePreference>(current.voice);
   const [invalid, setInvalid] = useState(false);
@@ -34,8 +36,8 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const mobile = cleanPhone(phone);
-    if (!name.trim() || !mobile) return setInvalid(true);
+    const mobile = cleanPhone(digits);
+    if (!validName(name) || !mobile) return setInvalid(true);
     setInvalid(false);
     const saved = await saveProfile({ ...current, name: name.trim().slice(0, 80), phone: mobile, occupation, voice });
     if (!saved) return;
@@ -44,10 +46,12 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
   }
 
   return <section aria-labelledby="profile-title" className="flex flex-col gap-5">
-    {setup && <div className="flex flex-col items-start gap-3 rounded-2xl bg-primary p-5 text-white">
-      <Logo size={52} className="rounded-xl" />
-      <h1 id="profile-title" className="m-0 text-[28px] leading-tight font-bold">{t('profileTitle')}</h1>
-      <p className="m-0 text-on-primary-soft">{t('profileIntro')}</p>
+    {setup && <div className="flex items-center gap-4 rounded-2xl border border-t-4 border-t-brand bg-card p-5 shadow-sm">
+      <Logo size={56} />
+      <div className="min-w-0">
+        <h1 id="profile-title" className="m-0 text-[26px] leading-tight font-bold">{t('profileTitle')}</h1>
+        <p className="m-0 text-muted-foreground">{t('profileIntro')}</p>
+      </div>
     </div>}
     {!setup && <h1 id="profile-title" className="m-0 text-2xl font-bold">{t('editProfile')}</h1>}
 
@@ -56,9 +60,15 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
         <Input required maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
       </Label>
       <Label><span className="flex items-center gap-2"><Phone aria-hidden="true" className="size-5 text-primary" />{t('phoneNumber')}</span>
-        <Input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} placeholder="98765 43210"
-          value={phone} onChange={(event) => setPhone(event.target.value)} />
-        <span className="text-sm font-normal text-muted-foreground">{t('phoneHint')}</span>
+        <span className="flex items-stretch gap-2">
+          <span aria-hidden="true" className="grid min-w-16 place-items-center rounded-lg border-2 border-input bg-muted px-3 text-lg font-bold">+91</span>
+          <Input required type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}"
+            placeholder={t('phonePlaceholder')} aria-invalid={badStart || undefined} className="tabular tracking-wide"
+            value={digits} onChange={(event) => setPhone(typedPhone(event.target.value))} />
+        </span>
+        <span className={cn('text-sm font-normal', badStart ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
+          {badStart ? t('phoneStart') : digits.length && digits.length < 10 ? t('phoneDigits', { count: digits.length }) : t('phoneHint')}
+        </span>
       </Label>
 
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -78,8 +88,10 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
         <div className="grid grid-cols-2 gap-2">
           {(['female', 'male'] as const).map((choice) => <button key={choice} type="button" aria-pressed={voice === choice}
             onClick={() => hear(choice)}
-            className={cn('flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 font-bold transition',
+            className={cn('flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 py-3 font-bold transition',
               voice === choice ? 'border-primary bg-secondary text-primary' : 'border-input bg-card')}>
+            <span aria-hidden="true" className={cn('mb-1 grid size-12 place-items-center rounded-full text-[26px]',
+              choice === 'female' ? 'bg-[#F9E0EC]' : 'bg-[#DDF0F8]')}>{choice === 'female' ? '👩' : '👨'}</span>
             <span className="flex items-center gap-1.5">{voice === choice && <Check aria-hidden="true" className="size-4" />}
               {t(choice === 'female' ? 'voiceFemale' : 'voiceMale')}</span>
             <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
@@ -88,7 +100,7 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
         </div>
       </fieldset>
 
-      {invalid && <Alert variant="destructive">{t('profileInvalid')}</Alert>}
+      {invalid && <Alert variant="destructive">{!validName(name) ? t('nameInvalid') : t('profileInvalid')}</Alert>}
       <Button type="submit" size="lg" disabled={busy}><Check strokeWidth={2.6} />{t(setup ? 'saveProfile' : 'saveChanges')}</Button>
       {setup && <Button type="button" variant="ghost" className="text-primary" onClick={skipProfile}>{t('skipForNow')}</Button>}
     </form>

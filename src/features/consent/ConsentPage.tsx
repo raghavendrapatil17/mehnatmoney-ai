@@ -30,7 +30,7 @@ export function ConsentPage() {
 
   return <>
     <section className="flex flex-col gap-2.5 rounded-b-[28px] bg-primary px-6 pt-10 pb-7 text-white">
-      <Logo size={60} className="rounded-2xl shadow-lg ring-4 ring-white/15" />
+      <Logo size={60} className="rounded-2xl bg-white shadow-lg ring-4 ring-white" />
       <h1 className="m-0 text-[32px] leading-tight font-bold">{t('brand')}</h1>
       <p className="m-0 text-lg text-on-primary-soft">{t('tagline')}</p>
     </section>

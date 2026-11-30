@@ -6,12 +6,12 @@ import { t } from '@core/i18n.ts';
 import { Logo } from '@/components/logo';
 import { PinPad } from '@/components/pinpad';
 import { Txt } from '@/components/ui';
-import { checkPin, fingerprintOn, lockEnabled, removeLock, unlockWithFingerprint, unlockWithPhone } from '@/lib/lock';
+import {
+  checkPin, clearWrongPins, fingerprintOn, lockEnabled, lockoutSeconds, recordWrongPin, removeLock, unlockWithFingerprint, unlockWithPhone,
+} from '@/lib/lock';
 import { colors } from '@/theme';
 
 const AWAY_MS = 60_000;
-const MAX_TRIES = 5;
-const WAIT_SECONDS = 30;
 
 type LockValue = { enabled: boolean; refresh: () => Promise<void> };
 const LockContext = createContext<LockValue>({ enabled: false, refresh: async () => undefined });
@@ -57,13 +57,19 @@ export function LockGate({ children }: { children: ReactNode }) {
 function LockScreen({ onUnlock, onReset }: { onUnlock: () => void; onReset: () => Promise<void> }) {
   const [pin, setPin] = useState('');
   const [wrong, setWrong] = useState(false);
-  const [tries, setTries] = useState(0);
   const [wait, setWait] = useState(0);
   const [fingerprint, setFingerprint] = useState(false);
 
-  const scan = useCallback(async () => {
-    if (await unlockWithFingerprint(t('unlockTitle'))) onUnlock();
+  const unlock = useCallback(() => {
+    void clearWrongPins();
+    onUnlock();
   }, [onUnlock]);
+  const scan = useCallback(async () => {
+    if (await unlockWithFingerprint(t('unlockTitle'))) unlock();
+  }, [unlock]);
+  useEffect(() => {
+    void lockoutSeconds().then(setWait);
+  }, []);
 
   useEffect(() => {
     void fingerprintOn().then((on) => {
@@ -79,20 +85,16 @@ function LockScreen({ onUnlock, onReset }: { onUnlock: () => void; onReset: () =
   }, [wait]);
 
   async function done(value: string) {
-    if (await checkPin(value)) return onUnlock();
-    const count = tries + 1;
-    setTries(count);
+    if (await lockoutSeconds() > 0) return setPin('');
+    if (await checkPin(value)) return unlock();
     setWrong(true);
     setPin('');
-    if (count >= MAX_TRIES) {
-      setTries(0);
-      setWait(WAIT_SECONDS);
-    }
+    setWait(await recordWrongPin());
   }
 
   return <SafeAreaView style={styles.screen}>
     <View style={{ alignItems: 'center', gap: 12 }}>
-      <Logo size={64} />
+      <Logo size={64} framed />
       <Txt variant="title" style={{ color: '#FFFFFF' }} accessibilityRole="header">{t('unlockTitle')}</Txt>
       <Txt style={{ color: colors.onPrimarySoft }}>
         {wait > 0 ? t('lockedOut', { seconds: wait }) : wrong ? t('wrongPin') + ' ' + t('enterPin') : t('enterPin')}
@@ -100,7 +102,7 @@ function LockScreen({ onUnlock, onReset }: { onUnlock: () => void; onReset: () =
     </View>
     <PinPad dark value={pin} onChange={(value) => { setWrong(false); setPin(value); }} onDone={(value) => void done(value)}
       disabled={wait > 0} onFingerprint={fingerprint ? () => void scan() : undefined} />
-    <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void unlockWithPhone(t('forgotPinNote')).then((ok) => { if (ok) void onReset(); })}>
+    <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void unlockWithPhone(t('forgotPinNote')).then((ok) => { if (ok) void clearWrongPins().then(onReset); })}>
       <Txt variant="bodyStrong" style={{ color: colors.marigold, textAlign: 'center' }}>{t('forgotPin')}</Txt>
       <Txt variant="small" style={{ color: colors.onPrimarySoft, textAlign: 'center' }}>{t('forgotPinNote')}</Txt>
     </Pressable>

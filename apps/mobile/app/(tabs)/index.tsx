@@ -23,7 +23,7 @@ import {
 import { formatDay, waitingFor } from '@core/dates.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
 import { diaryDate } from '../../../../supabase/functions/_shared/diaryDates.ts';
-import { FlashBanner, openEntry } from '@/components/flash';
+import { openEntry } from '@/components/flash';
 import { Avatar, Button, Card, Chip, Screen, Stat, Txt } from '@/components/ui';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
@@ -97,23 +97,23 @@ export default function Home() {
       </Pressable>
     </View>
 
-    <FlashBanner />
-    {(offline || waiting > 0) && <Card style={{ backgroundColor: colors.marigoldSoft, borderColor: '#F5D48C' }}>
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        <CloudOff color={colors.onMarigoldSoft} size={24} />
-        <View style={{ flex: 1 }}>
-          {offline && <Txt style={{ color: colors.onMarigoldSoft }}>{t('offlineNow')}</Txt>}
-          {waiting > 0 && <Txt variant="bodyStrong" style={{ color: colors.onMarigoldSoft }}>{t('waitingUpload', { count: waiting })}</Txt>}
-        </View>
+    {(offline || waiting > 0) && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 10, alignItems: 'center',
+      backgroundColor: colors.marigoldSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 }}>
+      <CloudOff color={colors.onMarigoldSoft} size={20} />
+      <View style={{ flex: 1 }}>
+        <Txt variant="label" style={{ color: colors.onMarigoldSoft }}>{offline ? t('offlineShort') : t('waitingUpload', { count: waiting })}</Txt>
+        {offline && waiting > 0 && <Txt variant="label" style={{ color: colors.onMarigoldSoft, fontWeight: '700' }}>{t('waitingUpload', { count: waiting })}</Txt>}
       </View>
-      {waiting > 0 && !offline && <Button label={t('uploadNow')} variant="secondary" onPress={uploadNow} />}
-    </Card>}
+      {waiting > 0 && !offline && <Pressable accessibilityRole="button" onPress={uploadNow} hitSlop={8}>
+        <Txt variant="bodyStrong" style={{ color: colors.primary }}>{t('uploadNow')}</Txt>
+      </Pressable>}
+    </View>}
 
     <View style={styles.hero}>
       <View>
         <Txt variant="label" style={{ color: colors.onPrimarySoft, fontSize: 15 }}>{t('totalPending')}</Txt>
         <Txt variant="amount" style={{ color: '#FFFFFF' }} accessibilityRole="header">{money(pending)}</Txt>
-        <Txt variant="small" style={{ color: colors.onPrimarySoft }}>{t('fromEmployers', { count: owing })}</Txt>
+        <Txt variant="small" style={{ color: colors.onPrimarySoft }}>{owing ? t('fromEmployers', { count: owing }) : t('nothingPending')}</Txt>
       </View>
       <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.18)' }} />
       <View style={{ flexDirection: 'row', gap: 10 }}>

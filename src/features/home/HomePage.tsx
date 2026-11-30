@@ -87,7 +87,7 @@ export function HomePage() {
       <div>
         <p className="m-0 text-[15px] font-medium text-on-primary-soft">{t('totalPending')}</p>
         <p className="tabular m-0 text-[46px] leading-tight font-bold">{money(pending)}</p>
-        <p className="m-0 text-sm text-on-primary-soft">{t('fromEmployers', { count: owing })}</p>
+        <p className="m-0 text-sm text-on-primary-soft">{owing ? t('fromEmployers', { count: owing }) : t('nothingPending')}</p>
       </div>
       <div className="h-px bg-white/20" />
       <div className="flex gap-2.5">

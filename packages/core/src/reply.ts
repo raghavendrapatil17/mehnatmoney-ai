@@ -35,7 +35,8 @@ export function discrepancyReply(language: Language, employer: string, month: st
 export function cashReply(language: Language, cash: { received: number; spent: number; inHand: number },
   goal?: { goal: number; saved: number }) {
   const values = { received: formatMoney(cash.received, language), spent: formatMoney(cash.spent, language) };
-  const head = cash.inHand >= 0
+  const head = cash.received === 0 && cash.spent > 0 ? t('replyCashNoIncome', values)
+    : cash.inHand >= 0
     ? t('replyCash', { ...values, amount: formatMoney(cash.inHand, language) })
     : t('replyCashOver', { ...values, amount: formatMoney(-cash.inHand, language) });
   if (!goal || goal.goal <= 0) return head;

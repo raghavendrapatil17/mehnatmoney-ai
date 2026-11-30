@@ -13,7 +13,7 @@ import { t } from '@core/i18n.ts';
 import { daysBetween, oldestUnpaid, todayInKolkata, type Entry } from '@core/demoLedger.ts';
 import { formatDay, waitingFor } from '@core/dates.ts';
 import { formatMoney, formatMonth } from '@core/format.ts';
-import { FlashBanner, openEntry } from '@/components/flash';
+import { openEntry } from '@/components/flash';
 import { Avatar, Button, Card, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
@@ -55,7 +55,6 @@ export default function EmployerDetail() {
 
   return <Screen edges={['top', 'bottom']} bottomSpace={32}>
     <TopBar onBack={() => router.back()} />
-    <FlashBanner />
     {statementFailed && <Notice tone="red"><Txt>{t('statementFailed')}</Txt></Notice>}
     {lawLate.amount > 0 && <Notice tone="red" icon={Gavel}>
       <Txt variant="bodyStrong" style={{ color: colors.dangerInk }}>{t('lawLate', { amount: money(lawLate.amount), days: lawLate.days })}</Txt>

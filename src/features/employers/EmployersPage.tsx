@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { parsePaise, type Employer } from '@core/demoLedger';
 import { formatMoney } from '@core/format';
 import { wagePeriods, type WagePeriod } from '@core/wages';
+import { looksLikeId } from '@core/privacy';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 
@@ -26,7 +27,7 @@ export function EmployersPage() {
   const [opening, setOpening] = useState('');
   const [period, setPeriod] = useState<WagePeriod>('day');
   const [draft, setDraft] = useState<Employer | null>(null);
-  const [error, setError] = useState<'invalid' | 'employerExists' | null>(null);
+  const [error, setError] = useState<'invalid' | 'employerExists' | 'idNotAllowed' | null>(null);
   if (!data) return <p>{t('loading')}</p>;
   const employers = data.employers.filter((employer) => !employer.archived);
 
@@ -36,6 +37,7 @@ export function EmployersPage() {
     const daily = parsePaise(rate || '0');
     const old = parsePaise(opening || '0');
     if (!clean || daily === null || old === null) return setError('invalid');
+    if (looksLikeId(clean)) return setError('idNotAllowed');
     if (employers.some((employer) => employer.name.toLowerCase() === clean.toLowerCase())) return setError('employerExists');
     setError(null);
     setDraft({ id: crypto.randomUUID(), name: clean, rate: daily, opening: old, period });
