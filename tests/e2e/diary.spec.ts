@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// The about-the-app slides show once per browser; each test starts after them unless it is about them.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('intro-seen', '1'));
+});
+
 async function openDemo(page: Page) {
   await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Continue to demo' }).click();
@@ -531,4 +536,29 @@ test('TOAST a saved entry shows a pop-up that closes by itself', async ({ page }
   const toast = page.getByRole('status').filter({ hasText: 'Saved. रमेश owes you ₹800.' });
   await expect(toast).toBeVisible();
   await expect(toast).toHaveCount(0, { timeout: 12_000 });
+});
+
+test('INTRO first launch explains the app in four slides, then shows language and consent', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('intro-seen'));
+  await page.goto('/?lang=en');
+  await expect(page.getByRole('heading', { name: 'Your wage diary, by voice' })).toBeVisible();
+  for (const title of ['Know who owes you', 'Your money, your plan', 'Private and safe']) {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page.getByRole('heading', { name: 'MehnatMoney AI' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'MehnatMoney AI' })).toBeVisible();
+});
+
+test('LANG the start screen offers seven languages and switches the whole app', async ({ page }) => {
+  await page.goto('/?lang=en');
+  for (const name of ['हिन्दी', 'ಕನ್ನಡ', 'தமிழ்', 'తెలుగు', 'मराठी', 'বাংলা', 'English']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'தமிழ்', exact: true }).click();
+  await expect(page.getByText('உங்கள் உழைப்பு. உங்கள் பணம். உங்கள் குரல்.')).toBeVisible();
+  await page.getByRole('button', { name: 'বাংলা', exact: true }).click();
+  await expect(page.getByText('আপনার পরিশ্রম। আপনার টাকা। আপনার কণ্ঠ।')).toBeVisible();
 });

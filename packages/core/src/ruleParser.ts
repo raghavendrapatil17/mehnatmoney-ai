@@ -16,6 +16,9 @@ export function normalizeWord(word: string): string {
     .replace(/[\u200C\u200D]/g, '')
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
     .replace(/[೦-೯]/g, (digit) => String(digit.charCodeAt(0) - 0xCE6))
+    .replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x9E6))
+    .replace(/[௦-௯]/g, (digit) => String(digit.charCodeAt(0) - 0xBE6))
+    .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0xC66))
     .toLowerCase();
 }
 
@@ -23,6 +26,9 @@ function tokenize(text: string): string[] {
   return text.normalize('NFC')
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
     .replace(/[೦-೯]/g, (digit) => String(digit.charCodeAt(0) - 0xCE6))
+    .replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x9E6))
+    .replace(/[௦-௯]/g, (digit) => String(digit.charCodeAt(0) - 0xBE6))
+    .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0xC66))
     // Kannada writes "ರಮೇಶ್‌ನಿಂದ" with a zero-width joiner between a name and its suffix: split them.
     .replace(/[\u200C\u200D]/g, ' ')
     .replace(/(\d),(?=\d)/g, '$1')
@@ -195,6 +201,52 @@ const kw = {
   family: words('घर ghar परिवार parivar family बच्चों बच्चे bachche स्कूल school फीस fees ಮನೆಗೆ ಕುಟುಂಬ ಮಕ್ಕಳ ಮಕ್ಕಳಿಗೆ ಶಾಲೆ'),
 };
 
+
+// ---------- Tamil, Telugu, Marathi and Bengali ----------
+// The common words for a wage diary in each language. A first set, to be grown from real phrases and reviewed by
+// native speakers; numbers said as digits (what phone speech recognition usually writes) work in every language.
+const moreWords: Partial<Record<keyof typeof kw, string>> = {
+  wage: 'கூலி சம்பளம் కూలి కూలీ జీతం मजुरी पगार রোজ মজুরি বেতন',
+  paid: `கொடுத்தார் கொடுத்தாங்க கொடுத்தான் கிடைத்தது கிடைச்சது வாங்கினேன் ఇచ్చారు ఇచ్చాడు ఇచ్చింది వచ్చింది అందింది
+    दिले दिला दिली मिळाले मिळाला मिळाली দিয়েছে দিয়েছেন দিল দিলেন পেয়েছি পেলাম`,
+  advance: 'முன்பணம் அட்வான்ஸ் అడ్వాన్స్ అడ్వాన్సు ముందస్తు उचल ॲडव्हान्स অগ্রিম অ্যাডভান্স',
+  deduction: 'பிடித்தம் பிடித்தார் கழித்தார் కోత కోశారు కట్ कापले कपात কেটেছে কাটল',
+  earn: 'சம்பாதித்தேன் சம்பாத்தியம் సంపాదించాను సంపాదన कमावले कमाई আয় রোজগার',
+  work: 'வேலை வேலைசெய்தேன் பணி పని పనిచేశాను काम কাজ',
+  half: 'அரை பாதி సగం అర अर्धा अर्धी অর্ধেক আধা',
+  leave: 'விடுப்பு லீவு సెలవు सुट्टी রজা ছুটি',
+  question: 'எவ்வளவு எத்தனை ఎంత ఎన్ని किती কত',
+  pending: 'பாக்கி நிலுவை బాకీ బకాయి थकबाकी বাকি পাওনা',
+  today: 'இன்று இன்னைக்கு ఈరోజు ఇవాళ আজ',
+  yesterday: 'நேற்று నిన్న काल গতকাল',
+  thisWord: 'இந்த ఈ हा ह्या এই',
+  lastWord: 'போன கடந்த గత పోయిన मागच्या गेल्या গত',
+  month: 'மாதம் மாசம் நெల నెల నెలలో महिना महिन्यात মাস মাসে',
+  week: 'வாரம் வாரத்தில் వారం వారంలో आठवडा आठवड्यात সপ্তাহ সপ্তাহে',
+  spent: 'செலவு செலவழித்தேன் செலவானது ఖర్చు ఖర్చయింది ఖర్చుపెట్టాను खर्च खर्चले खर्चिले খরচ খরচা',
+  cash: 'கையில் என்னிடம் என்கிட்ட చేతిలో నాదగ్గర हातात माझ्याकडे माझ्या হাতে আমার',
+  money: 'பணம் காசு డబ్బు డబ్బులు పైసలు पैसे টাকা পয়সা',
+  account: 'கணக்கு లెక్క हिशोब হিসাব',
+};
+// Everyday words (I, my, is, have, near…) that are never an employer's name.
+const fillers = words(`நான் என் எனக்கு என்னுடைய இருக்கிறது இருக்கு உள்ளது இருந்தது செய்தேன் நேன் నేను నా నాకు ఉంది ఉన్నాయి ఉన్నది దగ్గర చేశాను
+  मी मला माझे माझी आहे आहेत होते केले আমি আমার আমাকে আছে ছিল কাছে করেছি`);
+for (const [key, list] of Object.entries(moreWords)) {
+  for (const word of words(list!)) kw[key as keyof typeof kw].add(word);
+}
+for (const word of words('ரூபாய் ரூபா రూపాయలు రూపాయి రూపాయిలు रुपये टाका টাকা')) currency.add(word);
+for (const word of words('நூறு వంద వందలు शंभर শো শত')) hundred.add(word);
+for (const word of words('ஆயிரம் వెయ్యి వేలు हजार হাজার')) thousand.add(word);
+for (const [word, value] of Object.entries({
+  ஒன்று: 1, இரண்டு: 2, மூன்று: 3, நான்கு: 4, ஐந்து: 5, ஆறு: 6, ஏழு: 7, எட்டு: 8, ஒன்பது: 9, பத்து: 10, இருபது: 20, ஐம்பது: 50,
+  இருநூறு: 200, முந்நூறு: 300, நானூறு: 400, ஐநூறு: 500, அறுநூறு: 600, எழுநூறு: 700, எண்ணூறு: 800, தொள்ளாயிரம்: 900,
+  ఒకటి: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9, పది: 10, ఇరవై: 20, యాభై: 50,
+  రెండువందలు: 200, మూడువందలు: 300, నాలుగువందలు: 400, ఐదువందలు: 500, ఆరువందలు: 600, ఏడువందలు: 700, ఎనిమిదివందలు: 800, తొమ్మిదివందలు: 900,
+  दोन: 2, तीन: 3, चार: 4, पाच: 5, सहा: 6, सात: 7, आठ: 8, नऊ: 9, दहा: 10, वीस: 20, पन्नास: 50,
+  এক: 1, দুই: 2, তিন: 3, চার: 4, পাঁচ: 5, ছয়: 6, সাত: 7, আট: 8, নয়: 9, দশ: 10, কুড়ি: 20, পঞ্চাশ: 50,
+  দুশো: 200, তিনশো: 300, চারশো: 400, পাঁচশো: 500, ছশো: 600, সাতশো: 700, আটশো: 800, নশো: 900,
+})) smallNumbers.set(normalizeWord(word), value);
+
 /** The first spending category named in the sentence; "other" when none is. House rent wins over "house". */
 const categoryOrder = ['rent', 'groceries', 'food', 'travel', 'phone', 'health', 'family'] as const;
 function spendCategory(tokens: string[]): NonNullable<VoiceCommand['category']> {
@@ -246,6 +298,7 @@ function roleOf(phrase: NumberPhrase, phrases: NumberPhrase[], tokens: string[])
 // ---------- Employer name ----------
 
 const stopwords = new Set([
+  ...fillers,
   ...words(`मैंने मैं मुझे मुझको मेरी मेरा मेरे हमने हम हमें आज कल परसों यह वह उस उसने उन्होंने इस पिछले पिछला पिछली
     महीने महीना काम पैसे पैसा रुपये रुपए रुपया खाने कुछ और भी तो है हैं था थी थे हुआ हुई जी नया नई नए मालिक नियोक्ता
     सेठ ठेकेदार नाम एंट्री दिन यहां पास लिए कहां क्या कौन किस किसी सब मुझसे उसके उनके
@@ -262,7 +315,8 @@ const isNameToken = (token: string) => /^[\p{L}\p{M}]{2,}$/u.test(token) && !sto
   && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token);
 
 const kannadaAfterName = words('ಅವರ ಅವರು ಅವರಿಂದ ಅವರಿಗೆ ಬಳಿ ಹತ್ತಿರ ಹತ್ರ ಕಡೆ ಕಡೆಯಿಂದ ನಿಂದ ಇಂದ ರಿಂದ ನಿಗೆ ಗೆ ಮನೆಯಲ್ಲಿ');
-const kannadaSuffixes = ['ಅವರಿಂದ', 'ಅವರಿಗೆ', 'ನಿಂದ', 'ರಿಂದ', 'ನಿಗೆ'];
+const kannadaSuffixes = ['ಅವರಿಂದ', 'ಅವರಿಗೆ', 'ನಿಂದ', 'ರಿಂದ', 'ನಿಗೆ',
+  'ிடம்', 'ிடமிருந்து', 'கிட்ட', 'దగ్గర', 'నుండి', 'కడే', 'कडे', 'कडून', 'ের'];
 
 /** "ರಮೇಶನಿಂದ" (from Ramesh) → "ರಮೇಶ": the stem before a from/to suffix, if one is there. */
 function kannadaStem(token: string): string | null {
@@ -301,13 +355,13 @@ function findEmployerName(raw: string[], tokens: string[], options: Options): st
     else if (kw.employerWord.has(token)) strong.push(after(at));
     else if (['का', 'की', 'ka', 'ki', 'को', 'ko'].includes(token)) weak.push(before(at));
     else if (kannadaAfterName.has(token)) strong.push(before(at));
-    else {
+    else if (!stopwords.has(token)) {
       const stem = kannadaStem(token);
       if (stem && isNameToken(stem)) strong.push(raw[at].slice(0, stem.length));
     }
   });
-  // Kannada puts the subject first with no marker ("ಸುರೇಶ್ 500 ರೂಪಾಯಿ ಕೊಟ್ಟರು"): the first name-like word.
-  const subject = tokens.findIndex((token) => /[\u0C80-\u0CFF]/.test(token) && isNameToken(token));
+  // Kannada, Tamil, Telugu and Bengali put the subject first with no marker ("ಸುರೇಶ್ 500 ರೂಪಾಯಿ ಕೊಟ್ಟರು"): the first name-like word.
+  const subject = tokens.findIndex((token) => /[ঀ-෿]/.test(token) && isNameToken(token));
   if (subject >= 0) weak.push(raw[subject]);
   return strong.find(Boolean) ?? weak.find(Boolean) ?? null;
 }

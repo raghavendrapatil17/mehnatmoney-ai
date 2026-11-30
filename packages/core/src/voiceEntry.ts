@@ -39,10 +39,12 @@ const normalize = (value: string) => value.normalize('NFKC').trim().replace(/\s+
 
 /** A spelling-insensitive sound key across Latin, Devanagari and Kannada: digraphs folded, later vowels dropped. */
 export function nameKey(name: string): string {
-  // Kannada letters sit at the same offsets as Devanagari ones (both follow ISCII): map ಕ to क and reuse the table.
   const chars = [...name.normalize('NFD')].map((char) => {
     const code = char.charCodeAt(0);
-    return code >= 0x0C80 && code <= 0x0CFF ? String.fromCharCode(code - 0x380) : char;
+    // Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu and Kannada blocks follow Devanagari's layout, 0x80 apart.
+    // Tamil ச is usually an "s" at the start of a name (Suresh, Selvam).
+    if (code === 0x0B9A) return 'स';
+    return code >= 0x0980 && code <= 0x0CFF ? String.fromCharCode(0x0900 + (code & 0x7F)) : char;
   });
   let latin = '';
   for (let index = 0; index < chars.length; index++) {
@@ -56,7 +58,9 @@ export function nameKey(name: string): string {
   }
   const letters = latin.toLowerCase().replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '')
     .replace(/chh|ch/g, 'c').replace(/kh|ck|q/g, 'k').replace(/gh/g, 'g').replace(/jh|z/g, 'j')
-    .replace(/th/g, 't').replace(/dh/g, 'd').replace(/ph|f/g, 'f').replace(/bh/g, 'b').replace(/sh/g, 's').replace(/w/g, 'v');
+    .replace(/th/g, 't').replace(/dh/g, 'd').replace(/ph|f/g, 'f').replace(/bh/g, 'b').replace(/sh/g, 's').replace(/w/g, 'v')
+    // Tamil writes k/g, t/d and p/b with one letter each: fold voiced sounds so names match across scripts.
+    .replace(/g/g, 'k').replace(/d/g, 't').replace(/b/g, 'p');
   if (!letters) return '';
   return (letters[0] + letters.slice(1).replace(/[aeiou]/g, '')).replace(/(.)\1+/g, '$1');
 }

@@ -56,7 +56,7 @@ Deno.serve(async (request) => {
   form.set("model", provider.model);
   // The worker's chosen interface language; anything else falls back to Hindi.
   const requested = new URL(request.url).searchParams.get("language");
-  const language = requested === "en" || requested === "kn" ? requested : "hi";
+  const language = ["en", "kn", "ta", "te", "mr", "bn"].includes(requested ?? "") ? requested! : "hi";
   form.set("language", language);
 
   try {

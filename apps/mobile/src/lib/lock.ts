@@ -10,16 +10,26 @@ const BIOMETRIC = 'lock-biometric';
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 const hash = (salt: string, pin: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, salt + ':' + pin);
 
-export const isPin = (pin: string) => /^\d{4}$/.test(pin);
+/** New PINs have 6 digits; PINs set before (4 digits) keep working until changed. */
+export const PIN_LENGTH = 6;
+export const isPin = (pin: string) => /^\d{4}$|^\d{6}$/.test(pin);
+const LENGTH = 'lock-length';
+
+/** How many digits the saved PIN has (4 for PINs set before 6-digit PINs). */
+export async function pinLength() {
+  const stored = await SecureStore.getItemAsync(LENGTH).catch(() => null);
+  return stored ? Number(stored) : 4;
+}
 
 export async function lockEnabled() {
   return Boolean(await SecureStore.getItemAsync(PIN).catch(() => null));
 }
 
 export async function setPin(pin: string) {
-  if (!isPin(pin)) throw new Error('PIN must be 4 digits');
+  if (!/^\d{6}$/.test(pin)) throw new Error('PIN must be 6 digits');
   const salt = hex(Crypto.getRandomBytes(16));
   await SecureStore.setItemAsync(PIN, salt + '$' + await hash(salt, pin));
+  await SecureStore.setItemAsync(LENGTH, String(pin.length));
 }
 
 export async function checkPin(pin: string) {
@@ -32,6 +42,7 @@ export async function checkPin(pin: string) {
 export async function removeLock() {
   await SecureStore.deleteItemAsync(PIN);
   await SecureStore.deleteItemAsync(BIOMETRIC);
+  await SecureStore.deleteItemAsync(LENGTH).catch(() => undefined);
 }
 
 export async function fingerprintAvailable() {

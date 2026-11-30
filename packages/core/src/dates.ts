@@ -2,7 +2,7 @@
 import { t } from './i18n.ts';
 import { daysBetween, todayInKolkata } from './demoLedger.ts';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates.ts';
-import { locale, type Language } from './format.ts';
+import { displayLocale, type Language } from './format.ts';
 
 
 export function formatDay(day: string, language: Language, today = todayInKolkata()) {
@@ -11,7 +11,7 @@ export function formatDay(day: string, language: Language, today = todayInKolkat
   if (gap === 1) return t('yesterday');
   const date = new Date(day + 'T00:00:00Z');
   const sameYear = day.slice(0, 4) === today.slice(0, 4);
-  return new Intl.DateTimeFormat(locale(language), {
+  return new Intl.DateTimeFormat(displayLocale(language), {
     day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric', timeZone: 'UTC',
   }).format(date);
 }

@@ -11,7 +11,10 @@ export const wagePeriods: WagePeriod[] = ['day', 'week', 'month'];
 /** "12", "7.5" → tenths (120, 75), without floating point. Pieces must be whole. Null if not a valid count. */
 export function parseUnits(raw: string, basis: PayBasis): number | null {
   const normalized = raw.trim().replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
-    .replace(/[೦-೯]/g, (digit) => String(digit.charCodeAt(0) - 0xCE6));
+    .replace(/[೦-೯]/g, (digit) => String(digit.charCodeAt(0) - 0xCE6))
+    .replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x9E6))
+    .replace(/[௦-௯]/g, (digit) => String(digit.charCodeAt(0) - 0xBE6))
+    .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0xC66));
   const match = /^(\d{1,5})(?:\.(\d))?$/.exec(normalized);
   if (!match) return null;
   const tenths = Number(match[1]) * 10 + Number(match[2] ?? 0);

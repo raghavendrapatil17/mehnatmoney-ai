@@ -7,8 +7,9 @@ import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import { ConsentPage } from '@/features/consent/ConsentPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
+import { INTRO_KEY, IntroSlides } from '@/features/consent/IntroSlides';
 import { setVoicePreference } from '@/lib/speech';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDiary } from './diary';
 import { useLanguage } from './language';
 
@@ -31,9 +32,12 @@ export function Layout() {
   const flash = (location.state ?? {}) as Flash;
   const listening = location.pathname === '/voice';
 
+  const [introSeen, setIntroSeen] = useState(() => localStorage.getItem(INTRO_KEY) === '1');
   const voice = data?.profile.voice ?? 'female';
   useEffect(() => setVoicePreference(voice), [voice]);
   if (mode && data && listening) return <Outlet />;
+  // First launch: what the app is, before language and consent.
+  if (!mode && !introSeen) return <IntroSlides onDone={() => setIntroSeen(true)} />;
   // A new diary first asks for the worker's name and mobile number (or "Skip for now").
   const setup = Boolean(mode && data && !data.profile.name && !profileSkipped);
 

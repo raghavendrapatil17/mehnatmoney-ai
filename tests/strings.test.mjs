@@ -3,9 +3,9 @@ import { test } from 'vitest';
 import { resources } from '../packages/core/src/i18n.ts';
 import { readAnswer } from '../packages/core/src/yesNo.ts';
 
-test('I18N-01 every screen and reply has Hindi, Kannada and English text, with the same placeholders (rule 9)', () => {
+test('I18N-01 every screen and reply has text in all seven languages, with the same placeholders (rule 9)', () => {
   const en = resources.en.translation;
-  for (const language of ['hi', 'kn']) {
+  for (const language of ['hi', 'kn', 'ta', 'te', 'mr', 'bn']) {
     const other = resources[language].translation;
     assert.deepEqual(Object.keys(other).sort(), Object.keys(en).sort(), language + ' keys');
     for (const [key, value] of Object.entries(en)) {

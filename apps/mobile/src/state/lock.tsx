@@ -101,7 +101,8 @@ function LockScreen({ onUnlock, onReset }: { onUnlock: () => void; onReset: () =
       </Txt>
     </View>
     <PinPad dark value={pin} onChange={(value) => { setWrong(false); setPin(value); }} onDone={(value) => void done(value)}
-      disabled={wait > 0} onFingerprint={fingerprint ? () => void scan() : undefined} />
+      disabled={wait > 0} onFingerprint={fingerprint ? () => void scan() : undefined}
+      shuffle attempt={wrong ? Date.now() : 0} wrong={wrong} />
     <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void unlockWithPhone(t('forgotPinNote')).then((ok) => { if (ok) void clearWrongPins().then(onReset); })}>
       <Txt variant="bodyStrong" style={{ color: colors.marigold, textAlign: 'center' }}>{t('forgotPin')}</Txt>
       <Txt variant="small" style={{ color: colors.onPrimarySoft, textAlign: 'center' }}>{t('forgotPinNote')}</Txt>

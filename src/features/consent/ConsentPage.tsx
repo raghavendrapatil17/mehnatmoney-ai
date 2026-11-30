@@ -29,10 +29,12 @@ export function ConsentPage() {
   }
 
   return <>
-    <section className="flex flex-col gap-2.5 rounded-b-[28px] bg-primary px-6 pt-10 pb-7 text-white">
-      <Logo size={60} className="rounded-2xl bg-white shadow-lg ring-4 ring-white" />
-      <h1 className="m-0 text-[32px] leading-tight font-bold">{t('brand')}</h1>
-      <p className="m-0 text-lg text-on-primary-soft">{t('tagline')}</p>
+    <section className="flex items-center gap-4 px-6 pt-10 pb-2">
+      <Logo size={64} className="rounded-2xl shadow-md" />
+      <div className="min-w-0">
+        <h1 className="m-0 text-[30px] leading-tight font-bold text-primary">{t('brand')}</h1>
+        <p className="m-0 text-base text-muted-foreground">{t('tagline')}</p>
+      </div>
     </section>
 
     <div className="flex flex-col gap-5 px-5 pt-1">
@@ -41,7 +43,7 @@ export function ConsentPage() {
         <div className="grid grid-cols-3 gap-2">
           {languages.map((item) => <button key={item} type="button" lang={item} aria-pressed={item === language}
             onClick={() => setLanguage(item)}
-            className={cn('h-16 rounded-2xl border-2 text-lg font-bold transition',
+            className={cn('h-14 rounded-xl border-2 text-base font-bold transition',
               item === language ? 'border-primary bg-secondary text-primary' : 'border-input bg-card text-foreground')}>
             {languageNames[item]}
           </button>)}
