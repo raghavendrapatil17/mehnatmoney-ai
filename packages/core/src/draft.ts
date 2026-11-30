@@ -7,6 +7,7 @@ import { parsePaise, workAmount, type Attendance, type Employer, type Entry, typ
 import { formatMoney, formatMonth, type Language } from './format.ts';
 import { t } from './i18n.ts';
 import { dailyRateForEntry, type EntryFormKind } from './voiceEntry.ts';
+import { parseUnits, unitWage, type PayBasis } from './wages.ts';
 /** The facts shown, and read aloud, before Confirm (R6). */
 export function draftFacts(draft: EntryDraft, employerName: string, language: Language): [string, string][] {
   const combined = draft.paymentAmount !== undefined;
@@ -15,7 +16,10 @@ export function draftFacts(draft: EntryDraft, employerName: string, language: La
     draft.kind === 'statement' ? [t('period'), formatMonth(draft.day.slice(0, 7), language)] : [t('date'), formatDay(draft.day, language)],
     [t(combined ? 'earnedAmount' : 'entryTotal'), formatMoney(draft.amount, language)],
   ];
-  if (draft.work) items.push([t('attendance'), t(draft.work.attendance)]);
+  if (draft.work?.basis && draft.work.basis !== 'day' && draft.work.units && draft.work.unitRate) {
+    items.push([t('payBasis'), t(draft.work.basis === 'piece' ? 'pieceSummary' : 'hourSummary', {
+      units: formatUnits(draft.work.units), rate: formatMoney(draft.work.unitRate, language) })]);
+  } else if (draft.work) items.push([t('attendance'), t(draft.work.attendance)]);
   if (combined) items.push([t('paidAmount'), formatMoney(draft.paymentAmount!, language)]);
   return items;
 }
@@ -23,6 +27,8 @@ export function draftFacts(draft: EntryDraft, employerName: string, language: La
 export type DraftFields = {
   employerId: string; kind: EntryFormKind; day: string; month: string; attendance: Attendance | '';
   amount: string; overtime: string; payment: string;
+  /** Piece or hourly pay: `amount` is then the rate per unit and `units` how many. */
+  basis?: PayBasis; units?: string;
 };
 
 /**
@@ -32,6 +38,7 @@ export type DraftFields = {
 export function buildDraft(input: DraftFields & { entries: Entry[]; employers: Employer[]; today: string; voice: boolean; newId: () => string }):
   EntryDraft | 'invalid' | 'duplicate' {
   const { employerId, kind, day, month, attendance, amount, overtime, payment, entries, employers, today, voice } = input;
+  const basis = input.basis ?? 'day';
   const employer = employers.find((item) => item.id === employerId);
   const includesWork = kind === 'work' || kind === 'workAndPayment';
   const includesPayment = kind === 'workAndPayment';
@@ -43,7 +50,17 @@ export function buildDraft(input: DraftFields & { entries: Entry[]; employers: E
   let value: number | null;
   if (includesWork) {
     if (!attendance) return 'invalid';
-    if (attendance === 'absent') {
+    if (basis !== 'day') {
+      // Piece or hourly pay is recorded as a full day whose wage is units x rate (as the database checks).
+      const unitRate = parsePaise(amount);
+      const units = parseUnits(input.units ?? '', basis);
+      const extra = parsePaise(overtime || '0');
+      if (attendance !== 'full' || !unitRate || !units || extra === null) return 'invalid';
+      const wage = unitWage(unitRate, units);
+      if (!wage || wage > 1_000_000_000) return 'invalid';
+      work = { attendance, rate: wage, overtime: extra, basis, units, unitRate };
+      value = wage + extra;
+    } else if (attendance === 'absent') {
       work = { attendance, rate: 0, overtime: 0 };
       value = 0;
     } else {
@@ -78,4 +95,9 @@ export function balanceAfter(balance: { pending: number; advance: number }, draf
     : draft.kind === 'payment' || draft.kind === 'advance' || draft.kind === 'deduction' ? -draft.amount : 0;
   const after = net + change;
   return { pending: Math.max(after, 0), advance: Math.max(-after, 0) };
+}
+
+/** Tenths as a plain number for display: 75 → "7.5", 120 → "12". */
+export function formatUnits(unitsX10: number) {
+  return unitsX10 % 10 ? (unitsX10 / 10).toFixed(1) : String(unitsX10 / 10);
 }

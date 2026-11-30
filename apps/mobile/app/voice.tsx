@@ -8,7 +8,10 @@ import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger.ts
 import { balanceReply, cashReply, earningsReply } from '@core/reply.ts';
 import { cashInHand, savingsProgress } from '@core/money.ts';
 import { weekReply, weekSummary } from '@core/insights.ts';
-import { understand } from '@core/ruleParser.ts';
+import { understandAll } from '@core/ruleParser.ts';
+import { buildDraft } from '@core/draft.ts';
+import type { EntryDraft } from '@core/diaryApi.ts';
+import { newId } from '@/lib/supabase';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry.ts';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -28,7 +31,8 @@ export default function Voice() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [seconds, setSeconds] = useState(0);
   const listen = useListen(language, (text) => {
-    const result = handle(understand(text, { today: todayInKolkata(), employers: active() }));
+    const commands = understandAll(text, { today: todayInKolkata(), employers: active() });
+    const result = commands.length > 1 ? handleMany(commands) : handle(commands[0]);
     if (result) {
       setFeedback(result);
       speak(t(result), language);
@@ -61,6 +65,22 @@ export default function Voice() {
   }, [listen.listening, pulse]);
 
   /** The app, not the parser, finds the employer and builds every reply from recorded values. */
+  /** Several entries in one sentence: one draft each, all shown together before a single Confirm. */
+  function handleMany(commands: VoiceCommand[]): Feedback | null {
+    if (!data) return 'voiceClarify';
+    const today = todayInKolkata();
+    const employers = active();
+    const drafts: EntryDraft[] = [];
+    for (const command of commands) {
+      const fields = voiceEntryFields(command, employers, today);
+      const built = fields ? buildDraft({ ...fields, entries: [...data.entries, ...drafts], employers, today, voice: true, newId }) : 'invalid';
+      if (typeof built === 'string') return 'voiceClarify';
+      drafts.push(built);
+    }
+    router.replace({ pathname: '/batch', params: { drafts: JSON.stringify(drafts) } });
+    return null;
+  }
+
   function handle(command: VoiceCommand): Feedback | null {
     if (!data) return 'voiceClarify';
     const today = todayInKolkata();

@@ -439,3 +439,71 @@ test('STATEMENT the employer page opens a printable wage statement', async ({ pa
   expect(printed).toContain('Pending now: ₹4,000');
   expect(printed).toContain('Not legal proof');
 });
+
+test('PIECE 120 pieces at ₹5 is recorded as ₹600 for the day, shown before Confirm', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('button', { name: 'Piece' }).click();
+  await page.getByLabel('How many pieces').fill('120');
+  await page.getByLabel('Rate per piece (₹)').fill('5');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('120 pieces × ₹5')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. रमेश owes you ₹600.')).toBeVisible();
+});
+
+test('OVERTIME 2 hours on an ₹800 day suggests ₹400 at double rate', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByLabel('Overtime hours (paid at double rate)').fill('2');
+  await page.getByRole('button', { name: 'At double rate this is ₹400. Use it' }).click();
+  await expect(page.getByLabel(/^Overtime/).first()).toHaveValue('400');
+});
+
+test('MULTI two employers in one sentence: both shown, one Confirm saves both', async ({ page }) => {
+  await fakeSpeech(page, 'रमेश ने 500 रुपये दिए और सुरेश ने 300 रुपये दिए');
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Speak an entry' }).click();
+  await page.getByRole('button', { name: 'Record' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirm 2 entries' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm all' }).click();
+  await expect(page.getByText(/Saved 2 entries\./)).toBeVisible();
+  await expect(page.getByRole('link', { name: /रमेश.*Advance held.*₹500/ })).toBeVisible();
+});
+
+test('LAW and COMPLAINT legal delay is shown and the complaint pack lists due dates', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: /^सुरेश/ }).first().click();
+  await expect(page.getByText(/₹4,000 is past the legal payment date/)).toBeVisible();
+  await page.evaluate(() => {
+    const scope = window as unknown as { printed: string[] };
+    scope.printed = [];
+    const add = document.body.appendChild.bind(document.body);
+    document.body.appendChild = <T extends Node>(node: T): T => {
+      const result = add(node);
+      if (node instanceof HTMLIFrameElement && node.contentWindow) {
+        node.contentWindow.print = () => { scope.printed.push(node.contentDocument?.body.innerText ?? ''); };
+      }
+      return result;
+    };
+  });
+  await page.getByRole('button', { name: 'Complaint pack PDF' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: string[] }).printed.join(''))).toContain('Unpaid wages record');
+  const printed = await page.evaluate(() => (window as unknown as { printed: string[] }).printed.join(''));
+  expect(printed).toContain('Unpaid work days and legal due dates');
+  expect(printed).toContain('Code on Wages, 2019');
+  await page.getByRole('button', { name: 'Month' }).click();
+  await page.getByRole('button', { name: 'Save pay terms' }).click();
+  await expect(page.getByText(/is past the legal payment date/)).toBeVisible();
+});
+
+test('SCHEMES the guide lists e-Shram, BOCW, pension and Ayushman Bharat', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Government schemes' }).click();
+  for (const name of ['e-Shram card', 'Construction workers welfare board (BOCW)', 'PM Shram Yogi Maan-dhan (pension)', 'Ayushman Bharat (PM-JAY)']) {
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  await expect(page.getByText(/Helpline 14434/)).toBeVisible();
+});

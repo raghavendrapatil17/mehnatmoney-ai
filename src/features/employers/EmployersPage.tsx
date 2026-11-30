@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { parsePaise, type Employer } from '@core/demoLedger';
 import { formatMoney } from '@core/format';
+import { wagePeriods, type WagePeriod } from '@core/wages';
+import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 
 /** PRD screen 5 (list) and R3: add an employer with an optional daily rate and old balance. */
@@ -22,6 +24,7 @@ export function EmployersPage() {
   const [name, setName] = useState(spokenName);
   const [rate, setRate] = useState('');
   const [opening, setOpening] = useState('');
+  const [period, setPeriod] = useState<WagePeriod>('day');
   const [draft, setDraft] = useState<Employer | null>(null);
   const [error, setError] = useState<'invalid' | 'employerExists' | null>(null);
   if (!data) return <p>{t('loading')}</p>;
@@ -35,7 +38,7 @@ export function EmployersPage() {
     if (!clean || daily === null || old === null) return setError('invalid');
     if (employers.some((employer) => employer.name.toLowerCase() === clean.toLowerCase())) return setError('employerExists');
     setError(null);
-    setDraft({ id: crypto.randomUUID(), name: clean, rate: daily, opening: old });
+    setDraft({ id: crypto.randomUUID(), name: clean, rate: daily, opening: old, period });
   }
 
   async function confirm() {
@@ -79,6 +82,14 @@ export function EmployersPage() {
         <Label>{t('name')}<Input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></Label>
         <Label>{t('rate')}<Input inputMode="decimal" placeholder={t('optional')} value={rate} onChange={(event) => setRate(event.target.value)} /></Label>
         <Label>{t('opening')}<Input inputMode="decimal" placeholder={t('optional')} value={opening} onChange={(event) => setOpening(event.target.value)} /></Label>
+        <fieldset className="m-0 border-0 p-0">
+          <legend className="mb-2 text-lg font-semibold">{t('wagePeriod')}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {wagePeriods.map((item) => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}
+              className={cn('min-h-12 rounded-lg border-2 font-semibold', period === item ? 'border-primary bg-accent text-primary' : 'border-input')}>
+              {t('period_' + item)}</button>)}
+          </div>
+        </fieldset>
         {error && <Alert variant="destructive">{t(error)}</Alert>}
         <Button type="submit"><UserPlus />{t('review')}</Button>
       </form>

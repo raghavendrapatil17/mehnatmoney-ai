@@ -15,6 +15,9 @@ import { weekReply, weekSummary } from '@core/insights';
 import type { SpendState } from '@/features/spend/SpendPage';
 import { speak } from '@/lib/speech';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry';
+import { buildDraft } from '@core/draft';
+import type { EntryDraft } from '@/lib/supabaseDiary';
+import type { BatchState } from '@/features/entries/BatchPage';
 import type { CompareState } from '@/features/compare/ComparePage';
 import type { EntryState } from '@/features/entries/EntryPage';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';
@@ -35,10 +38,23 @@ export function VoicePage() {
   const navigate = useNavigate();
 
   /** The app, not the AI, finds the employer and builds the reply from recorded values. */
-  function handleCommand(command: VoiceCommand): VoiceFeedback | null {
+  function handleCommand(command: VoiceCommand, all?: VoiceCommand[]): VoiceFeedback | null {
     if (!data) return 'voiceClarify';
     const today = todayInKolkata();
     const employers = data.employers.filter((employer) => !employer.archived);
+    // Several entries in one sentence: one draft each, all shown together before a single Confirm.
+    if (all && all.length > 1) {
+      const drafts: EntryDraft[] = [];
+      for (const item of all) {
+        const fields = voiceEntryFields(item, employers, today);
+        const built: ReturnType<typeof buildDraft> | null = fields && buildDraft({ ...fields, entries: [...data.entries, ...drafts], employers, today, voice: true,
+          newId: () => crypto.randomUUID() });
+        if (!built || typeof built === 'string') return 'voiceClarify';
+        drafts.push(built);
+      }
+      navigate('/entries/batch', { state: { drafts } satisfies BatchState });
+      return null;
+    }
     const draft = voiceEntryFields(command, employers, today);
     if (draft) {
       navigate('/entries/new', { state: { voice: draft, spokenName: command.employer_name ?? undefined } satisfies EntryState });

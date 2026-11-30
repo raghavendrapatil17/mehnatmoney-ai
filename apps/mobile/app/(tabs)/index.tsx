@@ -9,7 +9,7 @@ import { cashInHand, savingsProgress } from '@core/money.ts';
 import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights.ts';
 import { whatsappLink } from '@core/share.ts';
 import { Linking } from 'react-native';
-import { AlarmClock, CloudOff, MessageCircle, Volume2 } from 'lucide-react-native';
+import { AlarmClock, CloudOff, Landmark, MessageCircle, Volume2 } from 'lucide-react-native';
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { scheduleUnpaid } from '@/lib/reminder';
@@ -185,8 +185,8 @@ export default function Home() {
       </Card>
     </Pressable>
 
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      {([['/calendar', CalendarDays, 'calendar'], ['/summary', PiggyBank, 'spendingThisMonth'], ['/compare', Scale, 'compare']] as const)
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {([['/calendar', CalendarDays, 'calendar'], ['/summary', PiggyBank, 'spendingThisMonth'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
         .map(([to, Icon, key]) => <Pressable key={to} accessibilityRole="button" onPress={() => router.push(to)} style={styles.quickLink}>
           <View style={styles.quickIcon}><Icon color={colors.primary} size={20} /></View>
           <Txt variant="label" style={{ color: colors.ink, textAlign: 'center' }}>{t(key)}</Txt>
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   track: { height: 12, borderRadius: 6, backgroundColor: colors.ground, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6 },
   quickLink: {
-    flex: 1, minHeight: 92, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card,
+    flexBasis: '47%', flexGrow: 1, minHeight: 92, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card,
     alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6,
   },
   quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

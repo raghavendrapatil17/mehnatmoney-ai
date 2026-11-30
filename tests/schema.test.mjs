@@ -292,3 +292,31 @@ test('PROFILE-01 name, phone, voice and savings goal; a bad phone or voice is re
   await assert.rejects(q(`update profiles set phone = '12345' where id = $1`, [id]), /check/);
   await assert.rejects(q(`update profiles set voice = 'robot' where id = $1`, [id]), /check/);
 });
+
+test('PIECE-01 piece and hourly pay: wage is units x rate in whole paise, and balances follow', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await save('RECORD_WORK', { work: work(e, day(1), { daily_rate_paise: 6000, pay_basis: 'piece', units_x10: 1200, unit_rate_paise: 50 }) });
+  await save('RECORD_WORK', { work: work(e, day(2), { daily_rate_paise: 75060, pay_basis: 'hour', units_x10: 75, unit_rate_paise: 10_008 }) });
+  const rows = await q('select pay_basis, earned_paise from work_logs order by work_date');
+  assert.deepEqual(rows.map((r) => [r.pay_basis, Number(r.earned_paise)]), [['piece', 6000], ['hour', 75060]]);
+  assert.equal(Number((await balance(e)).pending_paise), 81060);
+});
+
+test('PIECE-02 a wage that does not match units x rate, half pieces, or units on a daily wage are refused', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await assert.rejects(save('RECORD_WORK', { work: work(e, day(1), { daily_rate_paise: 9999, pay_basis: 'piece', units_x10: 100, unit_rate_paise: 50 }) }), /check/);
+  await assert.rejects(save('RECORD_WORK', { work: work(e, day(2), { daily_rate_paise: 75, pay_basis: 'piece', units_x10: 15, unit_rate_paise: 50 }) }), /check/);
+  await assert.rejects(save('RECORD_WORK', { work: work(e, day(3), { units_x10: 10, unit_rate_paise: 80000 }) }), /check/);
+  await assert.rejects(save('RECORD_WORK', { work: work(e, day(4), { attendance: 'half', daily_rate_paise: 500, pay_basis: 'hour', units_x10: 10, unit_rate_paise: 500 }) }), /check/);
+});
+
+test('EMPLOYER-01 wage period and advance cut can be set; unknown periods are refused', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await q(`update employers set wage_period = 'week', advance_cut_paise = 20000 where id = $1`, [e]);
+  const [row] = await q('select wage_period, advance_cut_paise from employers where id = $1', [e]);
+  assert.deepEqual([row.wage_period, Number(row.advance_cut_paise)], ['week', 20000]);
+  await assert.rejects(q(`update employers set wage_period = 'year' where id = $1`, [e]), /check/);
+});

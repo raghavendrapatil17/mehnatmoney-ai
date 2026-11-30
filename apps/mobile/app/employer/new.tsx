@@ -5,7 +5,8 @@ import { Check, PencilLine } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
 import { parsePaise, type Employer } from '@core/demoLedger.ts';
 import { formatMoney } from '@core/format.ts';
-import { AmountRow, Avatar, Button, Card, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
+import { AmountRow, Avatar, Button, Card, Choice, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
+import { wagePeriods, type WagePeriod } from '@core/wages.ts';
 import { newId } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
@@ -19,6 +20,7 @@ export default function NewEmployer() {
   const [name, setName] = useState(spoken ?? '');
   const [rate, setRate] = useState('');
   const [opening, setOpening] = useState('');
+  const [period, setPeriod] = useState<WagePeriod>('day');
   const [draft, setDraft] = useState<Employer | null>(null);
   const [error, setError] = useState<'invalid' | 'employerExists' | null>(null);
   const money = (paise: number) => formatMoney(paise, language);
@@ -32,7 +34,7 @@ export default function NewEmployer() {
       return setError('employerExists');
     }
     setError(null);
-    setDraft({ id: newId(), name: clean, rate: daily, opening: old });
+    setDraft({ id: newId(), name: clean, rate: daily, opening: old, period });
   }
 
   async function confirm() {
@@ -64,6 +66,8 @@ export default function NewEmployer() {
     <Field label={t('name')} value={name} onChangeText={setName} maxLength={80} autoFocus={!spoken} />
     <Field label={t('rate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" placeholder={t('optional')} />
     <Field label={t('opening')} value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder={t('optional')} />
+    <Choice label={t('wagePeriod')} value={period} columns={3} onChange={setPeriod}
+      options={wagePeriods.map((value) => ({ value, label: t('period_' + value) }))} />
     {error && <Notice tone="red"><Txt style={{ color: colors.dangerInk }}>{t(error)}</Txt></Notice>}
     <Button label={t('review')} onPress={review} />
   </Screen>;

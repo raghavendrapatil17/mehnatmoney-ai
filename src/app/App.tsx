@@ -13,6 +13,8 @@ import { VoicePage } from '@/features/voice/VoicePage';
 import { SpendPage } from '@/features/spend/SpendPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
+import { BatchPage } from '@/features/entries/BatchPage';
+import { SchemesPage } from '@/features/schemes/SchemesPage';
 import { DiaryProvider } from './diary';
 import { LanguageContext } from './language';
 import { Layout } from './Layout';
@@ -46,6 +48,8 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="spend" element={<SpendPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="entries/batch" element={<BatchPage />} />
+              <Route path="schemes" element={<SchemesPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

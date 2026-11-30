@@ -482,3 +482,67 @@ export function understand(text: string, options: Options & { today: string }): 
   if (!date) return command('CLARIFY');
   return { ...parsed.data, date_ref: date, employer_name: parsed.data.employer_name?.trim().slice(0, 80) || null };
 }
+
+// ---------- Several entries in one sentence ----------
+
+const recordIntents = new Set<Intent>(['RECORD_WORK', 'RECORD_WORK_AND_PAYMENT', 'RECORD_PAYMENT', 'RECORD_ADVANCE', 'RECORD_DEDUCTION']);
+// A clause that only gives a number takes its meaning from the clause before ("…800, सुरेश के यहाँ 600").
+const carryWord: Partial<Record<Intent, string>> = {
+  RECORD_WORK: 'काम', RECORD_WORK_AND_PAYMENT: 'काम', RECORD_PAYMENT: 'मिले', RECORD_ADVANCE: 'एडवांस', RECORD_DEDUCTION: 'काटे',
+};
+
+/** Which of the worker's employers a piece of text names (by spelling or sound), if exactly one. */
+function namedEmployer(text: string, employers: { name: string; archived?: boolean }[]) {
+  const tokens = tokenize(text).map(normalizeWord);
+  const found = employers.filter((employer) => {
+    if (employer.archived) return false;
+    const parts = tokenize(employer.name.replace(/\(.*?\)/g, '')).map(normalizeWord);
+    if (!parts.length) return false;
+    if (parts.every((part) => tokens.includes(part))) return true;
+    const key = parts.length === 1 ? nameKey(parts[0]) : '';
+    return Boolean(key) && tokens.some((token) => isNameToken(token) && nameKey(token) === key);
+  });
+  return found.length === 1 ? found[0] : null;
+}
+
+/**
+ * One sentence about two or more employers ("आज रमेश के यहाँ काम किया 800, सुरेश ने 500 दिए") becomes one
+ * command per employer, each confirmed by the worker. Anything less clear stays a single command.
+ * A date said once applies to every part.
+ */
+export function understandAll(text: string, options: Options & { today: string }): VoiceCommand[] {
+  const single = understand(text, options);
+  const employers = options.employers ?? [];
+  const limited = text.slice(0, 4096);
+  const pieces = limited.split(/\s*(?:(?<!\d),|,(?!\d)|[;।]|\s(?:और|aur|and|ಮತ್ತು|फिर|then)\s)\s*/i).filter((piece) => piece.trim());
+  // Join pieces that name no employer onto the one before, so each part is about one employer.
+  const parts: string[] = [];
+  for (const piece of pieces) {
+    if (namedEmployer(piece, employers) || !parts.length) parts.push(piece);
+    else parts[parts.length - 1] += ' और ' + piece;
+  }
+  const named = parts.map((part) => namedEmployer(part, employers));
+  if (parts.length < 2 || named.some((employer) => !employer) || new Set(named.map((employer) => employer!.name)).size < 2) return [single];
+
+  const commands: VoiceCommand[] = [];
+  let date: string | null = null;
+  for (const part of parts) {
+    let parsed = parseUtterance(part, options);
+    const before = commands[commands.length - 1];
+    if (!recordIntents.has(parsed.intent) && before && carryWord[before.intent]) {
+      parsed = parseUtterance(part + ' ' + carryWord[before.intent], options);
+    }
+    if (!recordIntents.has(parsed.intent)) return [single];
+    date = parsed.date_ref ?? date;
+    const checked = voiceCommand.safeParse({ ...parsed, date_ref: parsed.date_ref ?? date });
+    if (!checked.success) return [single];
+    commands.push(checked.data);
+  }
+  // Resolve each date as `understand` does; a part said "कल" lends it to the parts that said none.
+  const first = commands.find((command) => command.date_ref)?.date_ref ?? null;
+  const resolved = commands.map((command) => {
+    const day = diaryDate(command.date_ref ?? first, options.today);
+    return day ? { ...command, date_ref: day, employer_name: command.employer_name?.trim().slice(0, 80) || null } : null;
+  });
+  return resolved.every(Boolean) ? resolved as VoiceCommand[] : [single];
+}

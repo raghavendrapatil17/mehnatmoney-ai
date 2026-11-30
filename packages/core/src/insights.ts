@@ -5,6 +5,7 @@ import { daysBetween, demoDiaryData, type DiaryData, type Employer, type Entry, 
 import { formatDay } from './dates.ts';
 import { formatMoney, formatMonth, type Language } from './format.ts';
 import { t } from './i18n.ts';
+import { lawDueDate } from './wages.ts';
 
 const live = (entry: Entry) => !entry.voided;
 
@@ -76,7 +77,8 @@ export function statementData(data: DiaryData, employerId: string, month?: strin
 }
 
 /** A one-page statement as HTML, printed to PDF by the phone or browser. Every value is escaped. */
-export function statementHtml(data: DiaryData, employerId: string, language: Language, profile: Profile, today: string, month?: string) {
+export function statementHtml(data: DiaryData, employerId: string, language: Language, profile: Profile, today: string, month?: string,
+  complaint = false) {
   const employer = data.employers.find((item) => item.id === employerId);
   if (!employer) return '';
   const money = (paise: number) => escape(formatMoney(paise, language));
@@ -86,20 +88,33 @@ export function statementHtml(data: DiaryData, employerId: string, language: Lan
     <td>${escape(t(entry.kind))}${entry.work ? ' · ' + escape(t(entry.work.attendance)) : ''}</td>
     <td class="n">${sign[entry.kind] ?? ''}${money(entry.amount)}</td></tr>`).join('');
   const owed = s.balance.advance ? `${escape(t('advanceHeld'))}: ${money(s.balance.advance)}` : `${escape(t('pendingNow'))}: ${money(s.balance.pending)}`;
+  // The complaint pack adds every unpaid work day with its legal due date (Code on Wages, section 17).
+  const unpaid = complaint ? data.dues.filter((due) => due.employerId === employerId && due.due > 0)
+    .sort((a, b) => a.day.localeCompare(b.day)).map((due) => {
+      const dueBy = lawDueDate(due.day, employer.period ?? 'day');
+      const late = daysBetween(dueBy, today);
+      return `<tr><td>${escape(formatDay(due.day, language, today))}</td><td class="n">${money(due.due)}</td>
+        <td>${escape(formatDay(dueBy, language, today))}</td><td class="n">${late > 0 ? late : '—'}</td></tr>`;
+    }).join('') : '';
+  const lawSection = complaint ? `<h2>${escape(t('unpaidSection'))}</h2>
+<table><thead><tr><th>${escape(t('date'))}</th><th class="n">${escape(t('unpaidAmount'))}</th><th>${escape(t('lawDueBy'))}</th>
+<th class="n">${escape(t('daysLate'))}</th></tr></thead><tbody>${unpaid || `<tr><td colspan="4">${escape(t('noUnpaidDays'))}</td></tr>`}</tbody></table>
+<p class="muted">${escape(t('lawNote'))}</p>` : '';
+  const title = escape(t(complaint ? 'complaintTitle' : 'statementTitle'));
   const worker = [profile.name, profile.phone && '+91 ' + profile.phone].filter(Boolean).map((part) => escape(part)).join(' · ');
-  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${escape(t('statementTitle'))}</title>
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${title}</title>
 <style>
 body{font-family:'Hind','Noto Sans Devanagari','Noto Sans Kannada',sans-serif;color:#14231B;margin:32px;font-size:14px}
 header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #C62828;padding-bottom:12px}
 .logo{width:44px;height:44px;border-radius:10px;background:#C62828;color:#fff;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center}
-h1{font-size:22px;margin:0}.muted{color:#56665D}table{width:100%;border-collapse:collapse;margin-top:16px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:22px 0 0}.muted{color:#56665D}table{width:100%;border-collapse:collapse;margin-top:16px}
 th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #E1E8E3}.n{text-align:right;white-space:nowrap}
 .totals{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.totals div{background:#F4F6F3;border-radius:8px;padding:8px 10px}
 .owed{margin-top:14px;font-size:20px;font-weight:700;color:#0E5A3A}footer{margin-top:24px;font-size:12px;color:#56665D}
 </style></head><body>
-<header><div class="logo">₹</div><div><h1>${escape(t('statementTitle'))}</h1>
+<header><div class="logo">₹</div><div><h1>${title}</h1>
 <div class="muted">${escape(t('brand'))}${worker ? ' · ' + worker : ''}</div></div></header>
-<p><strong>${escape(t('employer'))}:</strong> ${escape(employer.name)}<br>
+<p>${complaint ? `<em>${escape(t('complaintIntro'))}</em><br>` : ''}<strong>${escape(t('employer'))}:</strong> ${escape(employer.name)}<br>
 <strong>${escape(t('period'))}:</strong> ${escape(month ? formatMonth(month, language) : t('allTime'))}<br>
 <span class="muted">${escape(t('statementMade', { date: formatDay(today, language, today) }))}</span></p>
 <table><thead><tr><th>${escape(t('date'))}</th><th>${escape(t('type'))}</th><th class="n">${escape(t('entryTotal'))}</th></tr></thead>
@@ -110,6 +125,7 @@ th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #E1E8E3}.n{text-al
 <div>${escape(t('advances'))}: <strong>${money(s.advances)}</strong></div>
 <div>${escape(t('deductions'))}: <strong>${money(s.deducted)}</strong></div></div>
 <div class="owed">${owed}</div>
+${lawSection}
 <footer>${escape(t('statementFooter'))}</footer></body></html>`;
 }
 

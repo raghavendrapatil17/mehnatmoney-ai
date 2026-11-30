@@ -6,7 +6,7 @@ import {
 } from '@core/demoLedger';
 import { sampleSpending } from '@core/money';
 import {
-  addSampleDiary, checkDiscrepancy, currentUserId, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
+  addSampleDiary, checkDiscrepancy, currentUserId, saveEmployerTerms, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
 } from '@/lib/supabaseDiary';
 import { asLanguage, type Language } from '@core/format';
@@ -29,6 +29,7 @@ type DiaryContextValue = {
   addSample: (name: string, month: string) => Promise<DiaryData | null>;
   clearDemo: () => Promise<DiaryData | null>;
   saveProfile: (profile: Profile) => Promise<DiaryData | null>;
+  saveTerms: (employerId: string, period: 'day' | 'week' | 'month', advanceCut?: number) => Promise<DiaryData | null>;
   /** The worker chose "Skip for now" on the account screen. */
   profileSkipped: boolean;
   skipProfile: () => void;
@@ -186,6 +187,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     addSample: (name, month) => run(() => addSampleDiary(name, month)),
     clearDemo: () => run(async () => {
       demo.current = { employers: [], entries: [], profile: demo.current.profile };
+    }),
+    saveTerms: (employerId, period, advanceCut) => run(async () => {
+      if (mode === 'connected') return saveEmployerTerms(employerId, period, advanceCut);
+      demo.current = { ...demo.current, employers: demo.current.employers.map((employer) =>
+        employer.id === employerId ? { ...employer, period, advanceCut: advanceCut || undefined } : employer) };
     }),
     saveProfile: (profile) => run(async () => {
       if (mode === 'connected') return storeProfile(await currentUserId(), profile);

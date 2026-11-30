@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { parsePaise } from '@core/demoLedger.ts';
+import { overtimePay, parseUnits, payBases, type PayBasis } from '@core/wages.ts';
+import { formatUnits } from '@core/draft.ts';
+import { paiseToInput } from '@core/format.ts';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Mic, PencilLine, UserPlus, Volume2 } from 'lucide-react-native';
@@ -48,6 +52,9 @@ export default function Entry() {
   const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
   const [overtime, setOvertime] = useState(voice?.overtime ?? prefill.overtime ?? '');
   const [payment, setPayment] = useState(voice?.payment ?? '');
+  const [basis, setBasis] = useState<PayBasis>('day');
+  const [units, setUnits] = useState('');
+  const [overtimeHours, setOvertimeHours] = useState('');
   const [error, setError] = useState<'invalid' | 'duplicate' | null>(null);
 
   // A complete voice draft opens straight on the confirm sheet.
@@ -104,7 +111,7 @@ export default function Entry() {
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
 
   function review() {
-    const result = buildDraft({ employerId, kind, day, month, attendance, amount, overtime, payment,
+    const result = buildDraft({ employerId, kind, day, month, attendance, amount, overtime, payment, basis, units,
       entries: data!.entries, employers, today, voice: Boolean(voice), newId });
     if (typeof result === 'string') return setError(result);
     setError(null);
@@ -125,7 +132,9 @@ export default function Entry() {
             <Txt variant="heading">{employer.name}</Txt>
             <Txt variant="small">
               {draft.kind === 'statement' ? formatMonth(draft.day.slice(0, 7), language) : formatDay(draft.day, language, today)}
-              {draft.work ? ' · ' + t(draft.work.attendance) : ''}
+              {draft.work ? ' · ' + (draft.work.basis && draft.work.basis !== 'day' && draft.work.units && draft.work.unitRate
+                ? t(draft.work.basis === 'piece' ? 'pieceSummary' : 'hourSummary', { units: formatUnits(draft.work.units), rate: money(draft.work.unitRate) })
+                : t(draft.work.attendance)) : ''}
             </Txt>
           </View>
           <Chip label={t(combined ? 'workAndPayment' : draft.kind)} />
@@ -182,11 +191,26 @@ export default function Entry() {
         </>}
       {includesWork && <Choice label={t('attendance')} value={attendance} columns={3} onChange={setAttendance}
         options={(['full', 'half', 'absent'] as const).map((value) => ({ value, label: t(value) }))} />}
+      {includesWork && attendance === 'full' && <Choice label={t('payBasis')} value={basis} columns={3}
+        onChange={(next) => { setBasis(next); setAmount(''); setUnits(''); }}
+        options={payBases.map((value) => ({ value, label: t('basis_' + value) }))} />}
+      {includesWork && attendance === 'full' && basis !== 'day' && <Field keyboardType="decimal-pad"
+        label={t(basis === 'piece' ? 'unitsPiece' : 'unitsHour')} value={units} onChangeText={setUnits} />}
       {(!includesWork || attendance !== 'absent') && <Field keyboardType="decimal-pad"
-        label={t(includesWork ? voice ? 'dayWage' : 'rate' : 'amount')} value={amount} onChangeText={setAmount}
+        label={t(includesWork && attendance === 'full' && basis !== 'day' ? basis === 'piece' ? 'ratePiece' : 'rateHour'
+          : includesWork ? voice ? 'dayWage' : 'rate' : 'amount')} value={amount} onChangeText={setAmount}
         placeholder={includesWork && employer?.rate ? t('optional') + ' · ' + money(employer.rate) : undefined} />}
       {includesWork && attendance !== 'absent' && <Field keyboardType="decimal-pad" label={t('overtime')} value={overtime}
         onChangeText={setOvertime} placeholder={t('optional')} />}
+      {includesWork && attendance === 'full' && basis === 'day' && (() => {
+        const rate = parsePaise(amount) ?? employer?.rate ?? 0;
+        const hours = parseUnits(overtimeHours, 'hour');
+        return <View style={{ gap: 8 }}>
+          <Field keyboardType="decimal-pad" label={t('overtimeHours')} value={overtimeHours} onChangeText={setOvertimeHours} placeholder={t('optional')} />
+          {rate > 0 && hours ? <Button variant="quick" label={t('overtimeAtDouble', { amount: money(overtimePay(rate, hours)) })}
+            onPress={() => setOvertime(paiseToInput(overtimePay(rate, hours)))} /> : null}
+        </View>;
+      })()}
       {kind === 'workAndPayment' && <Field keyboardType="decimal-pad" label={t('paidAmountInput')} value={payment} onChangeText={setPayment} />}
       {error && <Notice tone="red">
         <Txt style={{ color: colors.dangerInk }}>{t(error)}</Txt>

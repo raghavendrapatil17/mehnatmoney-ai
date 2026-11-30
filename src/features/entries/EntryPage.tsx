@@ -10,11 +10,13 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
-import { todayInKolkata, type Attendance } from '@core/demoLedger';
+import { parsePaise, todayInKolkata, type Attendance } from '@core/demoLedger';
 import { createRecognition, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
 import { formatMoney, formatMonth, type Language } from '@core/format';
 import { formatDay } from '@core/dates';
-import { balanceAfter, buildDraft, draftFacts } from '@core/draft';
+import { balanceAfter, buildDraft, draftFacts, formatUnits } from '@core/draft';
+import { overtimePay, parseUnits, payBases, type PayBasis } from '@core/wages';
+import { paiseToInput } from '@core/format';
 import { readAnswer } from '@core/yesNo';
 import { savedReply } from '@core/reply';
 import { speak } from '@/lib/speech';
@@ -55,7 +57,10 @@ export function EntryPage() {
   const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
   const [overtime, setOvertime] = useState(voice?.overtime ?? prefill.overtime ?? '');
   const [payment, setPayment] = useState(voice?.payment ?? '');
-  const fields = () => ({ employerId, kind, day, month, attendance, amount, overtime, payment });
+  const [basis, setBasis] = useState<PayBasis>('day');
+  const [units, setUnits] = useState('');
+  const [overtimeHours, setOvertimeHours] = useState('');
+  const fields = () => ({ employerId, kind, day, month, attendance, amount, overtime, payment, basis, units });
   // A complete voice draft skips the form and goes straight to the read-aloud confirm screen.
   const [initial] = useState(() => voice && data ? buildDraft({
     employerId: voice.employerId, kind: voice.kind, day: voice.day, month: voice.month, // no spoken month: ask
@@ -131,7 +136,10 @@ export function EntryPage() {
             <span className="text-xl font-bold">{employer.name}</span>
             <span className="text-[15px] text-muted-foreground">
               <span>{draft.kind === 'statement' ? formatMonth(draft.day.slice(0, 7), language) : formatDay(draft.day, language)}</span>
-              {draft.work && <> · <span>{t(draft.work.attendance)}</span></>}
+              {draft.work && <> · <span>{draft.work.basis && draft.work.basis !== 'day' && draft.work.units && draft.work.unitRate
+                ? t(draft.work.basis === 'piece' ? 'pieceSummary' : 'hourSummary',
+                  { units: formatUnits(draft.work.units), rate: formatMoney(draft.work.unitRate, language) })
+                : t(draft.work.attendance)}</span></>}
             </span>
           </div>
           <Chip label={t(combined ? 'workAndPayment' : draft.kind)} />
@@ -196,13 +204,36 @@ export function EntryPage() {
           <option value="full">{t('full')}</option><option value="half">{t('half')}</option><option value="absent">{t('absent')}</option>
         </NativeSelect>
       </Label>}
-      {(!includesWork || attendance !== 'absent') && <Label>{t(includesWork ? voice ? 'dayWage' : 'rate' : 'amount')}
+      {includesWork && attendance === 'full' && <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-2 font-semibold">{t('payBasis')}</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {payBases.map((item) => <button key={item} type="button" aria-pressed={basis === item}
+            onClick={() => { setBasis(item); setAmount(''); setUnits(''); }}
+            className={cn('min-h-12 rounded-lg border-2 font-semibold', basis === item ? 'border-primary bg-accent text-primary' : 'border-input')}>
+            {t('basis_' + item)}</button>)}
+        </div>
+      </fieldset>}
+      {includesWork && attendance === 'full' && basis !== 'day' && <Label>{t(basis === 'piece' ? 'unitsPiece' : 'unitsHour')}
+        <Input required inputMode="decimal" value={units} onChange={(event) => setUnits(event.target.value)} />
+      </Label>}
+      {(!includesWork || attendance !== 'absent') && <Label>{t(includesWork && basis !== 'day' && attendance === 'full'
+        ? basis === 'piece' ? 'ratePiece' : 'rateHour' : includesWork ? voice ? 'dayWage' : 'rate' : 'amount')}
         <Input inputMode="decimal" required={!includesWork || !employer?.rate} value={amount}
           onChange={(event) => setAmount(event.target.value)} placeholder={includesWork && employer?.rate ? t('optional') : undefined} />
       </Label>}
       {includesWork && attendance !== 'absent' && <Label>{t('overtime')}
         <Input inputMode="decimal" placeholder={t('optional')} value={overtime} onChange={(event) => setOvertime(event.target.value)} />
       </Label>}
+      {includesWork && attendance === 'full' && basis === 'day' && (() => {
+        const rate = parsePaise(amount) ?? employer?.rate ?? 0;
+        const hours = parseUnits(overtimeHours, 'hour');
+        return <Label>{t('overtimeHours')}
+          <Input inputMode="decimal" placeholder={t('optional')} value={overtimeHours} onChange={(event) => setOvertimeHours(event.target.value)} />
+          {rate > 0 && hours && <Button type="button" variant="quick" size="sm" className="self-start"
+            onClick={() => setOvertime(paiseToInput(overtimePay(rate, hours)))}>
+            {t('overtimeAtDouble', { amount: formatMoney(overtimePay(rate, hours), language) })}</Button>}
+        </Label>;
+      })()}
       {includesPayment && <Label>{t('paidAmountInput')}
         <Input required inputMode="decimal" value={payment} onChange={(event) => setPayment(event.target.value)} />
       </Label>}

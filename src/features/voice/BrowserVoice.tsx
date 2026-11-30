@@ -6,7 +6,7 @@ import { createRecognition, speechErrorKey, speechRecognitionAvailable, transcri
 import type { Employer } from '@core/demoLedger';
 import { todayInKolkata } from '@core/demoLedger';
 import type { Language } from '@core/format';
-import { understand } from '@core/ruleParser';
+import { understandAll } from '@core/ruleParser';
 import { speak } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import { languageNames, t, type VoiceError } from '@/locales/i18n';
@@ -24,7 +24,7 @@ export const SILENCE_MS = 2500;
 export function BrowserVoice({ language, employers, onCommand, onManual }: {
   language: Language;
   employers: Employer[];
-  onCommand: (command: VoiceCommand) => VoiceFeedback | null;
+  onCommand: (command: VoiceCommand, all?: VoiceCommand[]) => VoiceFeedback | null;
   onManual: () => void;
 }) {
   const [listening, setListening] = useState(false);
@@ -64,7 +64,8 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
 
   function prepare(text: string) {
     setError(null);
-    answer(onCommand(understand(text, { today: todayInKolkata(), employers })));
+    const commands = understandAll(text, { today: todayInKolkata(), employers });
+    answer(onCommand(commands[0], commands.length > 1 ? commands : undefined));
   }
 
   function record() {

@@ -8,7 +8,7 @@ import { Logo } from '@/components/Logo';
 import { cashInHand, savingsProgress } from '@core/money';
 import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights';
 import { whatsappLink } from '@core/share';
-import { AlarmClock, MessageCircle, Volume2 } from 'lucide-react';
+import { AlarmClock, Landmark, MessageCircle, Volume2 } from 'lucide-react';
 import { cashReply } from '@core/reply';
 import { speak } from '@/lib/speech';
 import { useDiary } from '@/app/diary';
@@ -164,8 +164,8 @@ export function HomePage() {
       </>}
     </Link>
 
-    <nav aria-label={t('quickLinks')} className="grid grid-cols-3 gap-2">
-      {([['/calendar', CalendarDays, 'calendar'], ['/summary', PiggyBank, 'spendingThisMonth'], ['/compare', Scale, 'compare']] as const)
+    <nav aria-label={t('quickLinks')} className="grid grid-cols-2 gap-2">
+      {([['/calendar', CalendarDays, 'calendar'], ['/summary', PiggyBank, 'spendingThisMonth'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
         .map(([to, Icon, key]) => <Link key={to} to={to}
           className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 text-center text-sm leading-tight font-semibold text-foreground no-underline shadow-sm">
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-secondary text-primary"><Icon className="size-5" /></span>

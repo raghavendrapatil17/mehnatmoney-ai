@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { FileText } from 'lucide-react-native';
+import { FileText, Gavel } from 'lucide-react-native';
+import { advancePlan, lateSummary, wagePeriods, type WagePeriod } from '@core/wages.ts';
+import { parsePaise } from '@core/demoLedger.ts';
+import { paiseToInput } from '@core/format.ts';
+import { Choice, Field } from '@/components/ui';
 import { statementHtml } from '@core/insights.ts';
 import { shareStatement } from '@/lib/statement';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -18,10 +22,14 @@ import { colors, fonts, radius } from '@/theme';
 /** PRD screen 5 (detail): balance, overdue note, unpaid days, history and cancelling an entry (R9). */
 export default function EmployerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, busy, undo, setFlash } = useDiary();
+  const { data, busy, undo, setFlash, saveTerms } = useDiary();
   const { language } = useLanguage();
   const [tab, setTab] = useState<'unpaid' | 'history'>('unpaid');
   const [statementFailed, setStatementFailed] = useState(false);
+  const current = data?.employers.find((item) => item.id === id);
+  const [period, setPeriod] = useState<WagePeriod>(current?.period ?? 'day');
+  const [cut, setCut] = useState(current?.advanceCut ? paiseToInput(current.advanceCut) : '');
+  const [termsError, setTermsError] = useState(false);
   const [cancelling, setCancelling] = useState<Entry | null>(null);
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
   const employer = data.employers.find((item) => item.id === id);
@@ -34,6 +42,8 @@ export default function EmployerDetail() {
   const oldest = oldestUnpaid(data.dues, employer.id);
   const late = oldest ? daysBetween(oldest.day, today) > 7 : false;
   const history = data.entries.filter((entry) => entry.employerId === employer.id).slice().reverse();
+  const lawLate = lateSummary(data, employer, today);
+  const plan = advancePlan(balance.advance, employer.advanceCut);
   const latestStatement = data.entries.findLast((entry) => entry.kind === 'statement' && !entry.voided && entry.employerId === employer.id);
 
   async function confirmCancel() {
@@ -47,6 +57,13 @@ export default function EmployerDetail() {
     <TopBar onBack={() => router.back()} />
     <FlashBanner />
     {statementFailed && <Notice tone="red"><Txt>{t('statementFailed')}</Txt></Notice>}
+    {lawLate.amount > 0 && <Notice tone="red" icon={Gavel}>
+      <Txt variant="bodyStrong" style={{ color: colors.dangerInk }}>{t('lawLate', { amount: money(lawLate.amount), days: lawLate.days })}</Txt>
+      <Txt variant="small">{t('lawNote')}</Txt>
+    </Notice>}
+    {plan && <Notice tone="marigold">
+      <Txt variant="bodyStrong">{t('advancePlanText', { left: money(plan.left), days: plan.days, cut: money(plan.cut) })}</Txt>
+    </Notice>}
     <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={employer.name} size={56} />
@@ -83,6 +100,12 @@ export default function EmployerDetail() {
             if (!ok) setStatementFailed(true);
           })} />
       </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button variant="secondary" icon={Gavel} label={t('complaintPack')} style={{ flex: 1 }}
+          onPress={() => void shareStatement(statementHtml(data, employer.id, language, data.profile, today, undefined, true)).then((ok) => {
+            if (!ok) setStatementFailed(true);
+          })} />
+      </View>
     </Card>
 
     {cancelling && <Card>
@@ -93,6 +116,20 @@ export default function EmployerDetail() {
         <Button label={t('voidEntry')} variant="danger" style={{ flex: 2 }} disabled={busy} onPress={() => void confirmCancel()} />
       </View>
     </Card>}
+
+    <Card>
+      <Txt variant="heading">{t('payTerms')}</Txt>
+      <Choice label={t('wagePeriod')} value={period} columns={3} onChange={setPeriod}
+        options={wagePeriods.map((value) => ({ value, label: t('period_' + value) }))} />
+      <Field label={t('advanceCut')} value={cut} onChangeText={setCut} keyboardType="decimal-pad" placeholder={t('optional')} />
+      {termsError && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
+      <Button label={t('saveTerms')} variant="secondary" disabled={busy} onPress={() => {
+        const paise = cut.trim() ? parsePaise(cut) : 0;
+        if (paise === null) return setTermsError(true);
+        setTermsError(false);
+        void saveTerms(employer.id, period, paise || undefined).then((saved) => { if (saved) setFlash({ notice: 'termsSaved' }); });
+      }} />
+    </Card>
 
     <View accessibilityRole="tablist" style={styles.segment}>
       {(['unpaid', 'history'] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }}

@@ -2,6 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChevronLeft, Clock, FileText, PencilLine, Scale } from 'lucide-react';
 import { statementHtml } from '@core/insights';
+import { advancePlan, lateSummary, wagePeriods, type WagePeriod } from '@core/wages';
+import { parsePaise } from '@core/demoLedger';
+import { paiseToInput } from '@core/format';
+import { Gavel, Save } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
 import { printHtml } from '@/lib/print';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
@@ -18,10 +25,14 @@ import { t } from '@/locales/i18n';
 /** PRD screen 5 (detail): balance, unpaid days, history and cancelling an entry. */
 export function EmployerDetailPage() {
   const { id = '' } = useParams();
-  const { data, busy, undo } = useDiary();
+  const { data, busy, undo, saveTerms } = useDiary();
   const { language } = useLanguage();
   const navigate = useNavigate();
   const [cancelling, setCancelling] = useState<Entry | null>(null);
+  const current = data?.employers.find((item) => item.id === id);
+  const [period, setPeriod] = useState<WagePeriod>(current?.period ?? 'day');
+  const [cut, setCut] = useState(current?.advanceCut ? paiseToInput(current.advanceCut) : '');
+  const [termsError, setTermsError] = useState(false);
   if (!data) return <p>{t('loading')}</p>;
   const employer = data.employers.find((item) => item.id === id);
   if (!employer) return <Card><p className="m-0">{t('employerNotFound')}</p>
@@ -33,6 +44,8 @@ export function EmployerDetailPage() {
   const history = data.entries.filter((entry) => entry.employerId === employerId).slice().reverse();
   const today = todayInKolkata();
   const oldest = oldestUnpaid(data.dues, employerId);
+  const lawLate = lateSummary(data, employer, today);
+  const plan = advancePlan(balance.advance, employer.advanceCut);
   const latestStatement = data.entries.findLast((entry) => entry.kind === 'statement' && !entry.voided && entry.employerId === employerId);
   const cancellable = (entry: Entry) => !entry.voided && !entry.sample && Boolean(entry.commandId);
 
@@ -72,9 +85,39 @@ export function EmployerDetailPage() {
       <Button asChild variant="outline">
         <Link to="/compare" state={{ employerId, month: latestStatement?.day.slice(0, 7) } satisfies CompareState}><Scale />{t('compareLink')}</Link>
       </Button>
-      <Button variant="quick" className="col-span-2" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today))}>
+      <Button variant="quick" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today))}>
         <FileText />{t('downloadStatement')}</Button>
+      <Button variant="quick" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today, undefined, true))}>
+        <Gavel />{t('complaintPack')}</Button>
     </div>
+
+    {lawLate.amount > 0 && <div className="flex flex-col gap-1 rounded-xl border border-destructive/25 bg-destructive-soft p-3">
+      <p className="m-0 font-bold text-destructive-ink">{t('lawLate', { amount: formatMoney(lawLate.amount, language), days: lawLate.days })}</p>
+      <p className="m-0 text-sm text-foreground/80">{t('lawNote')}</p>
+    </div>}
+    {plan && <p className="m-0 rounded-xl bg-marigold-soft p-3 font-semibold text-on-marigold-soft">
+      {t('advancePlanText', { left: formatMoney(plan.left, language), days: plan.days, cut: formatMoney(plan.cut, language) })}</p>}
+
+    <form className="flex flex-col gap-3 rounded-2xl border bg-card p-4" onSubmit={(event) => {
+      event.preventDefault();
+      const paise = cut.trim() ? parsePaise(cut) : 0;
+      if (paise === null) return setTermsError(true);
+      setTermsError(false);
+      void saveTerms(employerId, period, paise || undefined);
+    }}>
+      <h2 className="m-0 text-lg font-bold">{t('payTerms')}</h2>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-2 font-semibold">{t('wagePeriod')}</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {wagePeriods.map((item) => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}
+            className={cn('min-h-12 rounded-lg border-2 font-semibold', period === item ? 'border-primary bg-accent text-primary' : 'border-input')}>
+            {t('period_' + item)}</button>)}
+        </div>
+      </fieldset>
+      <Label>{t('advanceCut')}<Input inputMode="decimal" placeholder={t('optional')} value={cut} onChange={(event) => setCut(event.target.value)} /></Label>
+      {termsError && <p role="alert" className="m-0 font-semibold text-destructive">{t('invalid')}</p>}
+      <Button type="submit" variant="outline" disabled={busy}><Save />{t('saveTerms')}</Button>
+    </form>
 
     {cancelling && <Card>
       <CardTitle>{t('confirmVoid')}</CardTitle>

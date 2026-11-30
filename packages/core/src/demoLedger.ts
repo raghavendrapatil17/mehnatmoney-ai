@@ -1,4 +1,10 @@
-export type Employer = { id: string; name: string; rate: number; opening: number; archived?: boolean };
+export type Employer = {
+  id: string; name: string; rate: number; opening: number; archived?: boolean;
+  /** How often this employer is meant to pay; sets the legal payment deadline. Default: daily. */
+  period?: 'day' | 'week' | 'month';
+  /** Agreed cut per work day while an advance is repaid, in paise. */
+  advanceCut?: number;
+};
 export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement' | 'expense';
 /** What the worker spent money on. Spending has no employer and never changes what an employer owes. */
 export const expenseCategories = ['food', 'groceries', 'travel', 'rent', 'family', 'phone', 'health', 'other'] as const;
@@ -36,7 +42,12 @@ export type Entry = {
   /** For spending: what it was for. Spending entries have an empty employerId. */
   category?: ExpenseCategory;
   /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */
-  work?: { attendance: Attendance; rate: number; overtime: number };
+  work?: WorkDetails;
+};
+/** How a work day was paid. For piece or hourly pay, rate is the day's wage: units (in tenths) x unit rate. */
+export type WorkDetails = {
+  attendance: Attendance; rate: number; overtime: number;
+  basis?: 'day' | 'piece' | 'hour'; units?: number; unitRate?: number;
 };
 
 export type Balance = { pending: number; advance: number };

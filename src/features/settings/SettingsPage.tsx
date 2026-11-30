@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { Bell, BookOpen, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Bell, BookOpen, Landmark, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { Avatar } from '@/components/diary';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -91,6 +91,7 @@ export function SettingsPage() {
         {profile.goal > 0 && <p className="tabular m-0 font-semibold">{t('savingsGoal')}: {formatMoney(profile.goal, language)}</p>}
       </form>
     </Card>}
+    <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>
     <Card>
       <p className="m-0 flex gap-2.5"><Bell aria-hidden="true" className="size-6 shrink-0 text-primary" />
         <span><strong>{t('reminder')}</strong><br />{t('reminderWeb')}</span></p>

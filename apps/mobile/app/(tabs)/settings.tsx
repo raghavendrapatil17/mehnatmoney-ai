@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, Pencil, PiggyBank, Trash2, UserPlus } from 'lucide-react-native';
+import { Bell, Landmark, Pencil, PiggyBank, Trash2, UserPlus } from 'lucide-react-native';
 import { parsePaise } from '@core/demoLedger.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
 import { isOn, setNotify, type Kind } from '@/lib/reminder';
@@ -134,6 +134,8 @@ export default function Settings() {
           onValueChange={(on) => void setFingerprint(on).then(() => setFingerprintState(on))} />
       </View>}
     </Card>
+
+    <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
 
     <Card>
       <Txt variant="heading">{t('language')}</Txt>

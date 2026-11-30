@@ -5,7 +5,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { Language } from './format.ts';
 import {
   SAMPLE_DAILY_RATE, emptyProfile, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer,
-  type Entry, type ExpenseCategory, type Profile, type VoicePreference,
+  type Entry, type ExpenseCategory, type Profile, type VoicePreference, type WorkDetails,
 } from './demoLedger.ts';
 
 /** Bump when the consent text changes, so existing users see it again. */
@@ -26,7 +26,7 @@ function client() {
 
 export type EntryDraft = Entry & {
   source?: 'tap' | 'voice';
-  work?: { attendance: Attendance; rate: number; overtime: number };
+  work?: WorkDetails;
   paymentAmount?: number;
 };
 
@@ -93,10 +93,12 @@ export async function recordConsent(session: Session, language: Language) {
 export async function loadDiary(): Promise<DiaryData> {
   const common = 'id,employer_id,command_id,created_at,voided_at,';
   const [employers, work, payments, deductions, statements, balances, dues, expenses, profile] = await Promise.all([
-    allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null }>(
-      'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at'),
-    allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number }>(
-      'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise'),
+    allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null;
+      wage_period: 'day' | 'week' | 'month'; advance_cut_paise: number | null }>(
+      'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at,wage_period,advance_cut_paise'),
+    allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number;
+      pay_basis: 'day' | 'piece' | 'hour'; units_x10: number | null; unit_rate_paise: number | null }>(
+      'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise,pay_basis,units_x10,unit_rate_paise'),
     allRows<Row & { payment_date: string; amount_paise: number; kind: 'wage' | 'advance' }>(
       'payments', common + 'payment_date,amount_paise,kind'),
     allRows<Row & { deduction_date: string; amount_paise: number }>('deductions', common + 'deduction_date,amount_paise'),
@@ -124,11 +126,13 @@ export async function loadDiary(): Promise<DiaryData> {
     employers: employers.sort((a, b) => a.name.localeCompare(b.name)).map((row): Employer => ({
       id: row.id, name: row.name, rate: row.default_daily_rate_paise ?? 0,
       opening: row.opening_balance_paise, archived: Boolean(row.archived_at),
+      period: row.wage_period ?? 'day', advanceCut: row.advance_cut_paise ? Number(row.advance_cut_paise) : undefined,
     })),
     entries: [
       ...work.map((row) => ({
         ...entry(row, 'work', row.work_date, Number(row.earned_paise)),
-        work: { attendance: row.attendance, rate: Number(row.daily_rate_paise ?? 0), overtime: Number(row.overtime_paise) },
+        work: { attendance: row.attendance, rate: Number(row.daily_rate_paise ?? 0), overtime: Number(row.overtime_paise),
+          ...(row.pay_basis !== 'day' ? { basis: row.pay_basis, units: Number(row.units_x10), unitRate: Number(row.unit_rate_paise) } : {}) },
       })),
       ...payments.map((row) => entry(row, row.kind === 'wage' ? 'payment' : 'advance', row.payment_date, row.amount_paise)),
       ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
@@ -149,8 +153,15 @@ export async function loadDiary(): Promise<DiaryData> {
 export async function saveEmployer(employer: Employer) {
   const { error } = await client().from('employers').upsert({
     id: employer.id, name: employer.name, default_daily_rate_paise: employer.rate || null,
-    opening_balance_paise: employer.opening,
+    opening_balance_paise: employer.opening, wage_period: employer.period ?? 'day', advance_cut_paise: employer.advanceCut || null,
   }, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+/** Changes how often an employer pays and the daily advance cut. Neither changes a balance. */
+export async function saveEmployerTerms(employerId: string, period: 'day' | 'week' | 'month', advanceCut?: number) {
+  const { error } = await client().from('employers').update({ wage_period: period, advance_cut_paise: advanceCut || null })
+    .eq('id', employerId);
   if (error) throw error;
 }
 
@@ -167,6 +178,8 @@ export async function saveEntry(entry: EntryDraft) {
       data = { p_intent: 'RECORD_WORK', p_work: {
         employer_id, work_date: date, attendance: entry.work.attendance,
         daily_rate_paise: entry.work.rate || null, overtime_paise: entry.work.overtime,
+        ...(entry.work.basis && entry.work.basis !== 'day'
+          ? { pay_basis: entry.work.basis, units_x10: entry.work.units, unit_rate_paise: entry.work.unitRate } : {}),
       } };
       if (entry.paymentAmount !== undefined) {
         data.p_intent = 'RECORD_WORK_AND_PAYMENT';
