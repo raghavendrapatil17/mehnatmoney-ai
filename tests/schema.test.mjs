@@ -245,3 +245,50 @@ test('LANG-01 a profile can be Kannada; an unknown language is still refused', a
   assert.equal((await q('select language from profiles where id = $1', [id]))[0].language, 'kn');
   await assert.rejects(q(`update profiles set language = 'xx' where id = $1`, [id]), /check/);
 });
+
+const spend = (expense_date, amount_paise, category = 'groceries') => ({ expense_date, category, amount_paise });
+const saveSpend = async (expense, key = randomUUID()) =>
+  (await q('select save_entry($1,$2,$3,null,null,null,null,$4) as r', [key, 'RECORD_EXPENSE', 'voice', expense]))[0].r;
+
+test('SPEND-01 spending is saved once, never changes what an employer owes, and can be undone', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await save('RECORD_PAYMENT', { payment: pay(e, day(1), 50000) });
+  const key = randomUUID();
+  const first = await saveSpend(spend(day(1), 20000), key);
+  assert.equal((await saveSpend(spend(day(1), 20000), key)).duplicate, true);
+  const rows = await q('select amount_paise, category from expenses where voided_at is null');
+  assert.deepEqual(rows.map((r) => [Number(r.amount_paise), r.category]), [[20000, 'groceries']]);
+  assert.equal(Number((await balance(e)).advance_held_paise), 50000);
+  await q('select void_command($1)', [first.command_id]);
+  assert.equal((await q('select * from expenses where voided_at is null')).length, 0);
+});
+
+test('SPEND-02 bad spending is refused: no amount, unknown category, future date, wrong intent', async () => {
+  await newWorker();
+  await assert.rejects(saveSpend(spend(day(1), 0)), /check/);
+  await assert.rejects(saveSpend(spend(day(1), 100, 'lottery')), /check/);
+  await assert.rejects(saveSpend(spend('2999-01-01', 100)), /future/);
+  await assert.rejects(q('select save_entry($1,$2,$3,null,null,null,null,$4)',
+    [randomUUID(), 'RECORD_PAYMENT', 'tap', spend(day(1), 100)]), /does not match/);
+});
+
+test('SPEND-03 another worker cannot see my spending; it cannot be deleted or edited', async () => {
+  const me = await newWorker();
+  await saveSpend(spend(day(2), 5000, 'food'));
+  await newWorker();
+  assert.equal((await q('select * from expenses')).length, 0);
+  await signIn(me);
+  await assert.rejects(q('delete from expenses'), /permission/);
+  await assert.rejects(q('update expenses set amount_paise = 1'), /permission/);
+});
+
+test('PROFILE-01 name, phone, voice and savings goal; a bad phone or voice is refused', async () => {
+  const id = await newWorker();
+  await q(`update profiles set display_name = 'Raghavendra', phone = '9876543210', voice = 'male',
+    savings_goal_paise = 200000 where id = $1`, [id]);
+  const [p] = await q('select display_name, phone, voice, savings_goal_paise from profiles where id = $1', [id]);
+  assert.deepEqual([p.display_name, p.phone, p.voice, Number(p.savings_goal_paise)], ['Raghavendra', '9876543210', 'male', 200000]);
+  await assert.rejects(q(`update profiles set phone = '12345' where id = $1`, [id]), /check/);
+  await assert.rejects(q(`update profiles set voice = 'robot' where id = $1`, [id]), /check/);
+});

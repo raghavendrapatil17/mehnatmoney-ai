@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  demoDiaryData, periodSummary, sampleEmployers, sampleEntries, type DiaryData, type Employer, type Entry,
+  demoDiaryData, emptyProfile, periodSummary, sampleEmployers, sampleEntries, sampleMonth, type DiaryData, type Employer,
+  type Entry, type Profile,
 } from '@core/demoLedger';
+import { sampleSpending } from '@core/money';
 import {
-  addSampleDiary, checkDiscrepancy, deleteAccount, ensureProfile, hasCurrentConsent, loadDiary, recordConsent,
+  addSampleDiary, checkDiscrepancy, currentUserId, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
 } from '@/lib/supabaseDiary';
 import { asLanguage, type Language } from '@core/format';
@@ -26,10 +28,18 @@ type DiaryContextValue = {
   undo: (entry: Entry) => Promise<DiaryData | null>;
   addSample: (name: string, month: string) => Promise<DiaryData | null>;
   clearDemo: () => Promise<DiaryData | null>;
+  saveProfile: (profile: Profile) => Promise<DiaryData | null>;
+  /** The worker chose "Skip for now" on the account screen. */
+  profileSkipped: boolean;
+  skipProfile: () => void;
   deleteEverything: () => Promise<boolean>;
 };
 
 const DiaryContext = createContext<DiaryContextValue | null>(null);
+
+/** The tab-only demo: two sample employers, a month of work, and some labelled sample spending. */
+const demoStart = (): { employers: Employer[]; entries: Entry[]; profile: Profile } =>
+  ({ employers: sampleEmployers, entries: [...sampleEntries, ...sampleSpending(sampleMonth)], profile: emptyProfile });
 
 export function useDiary() {
   const value = useContext(DiaryContext);
@@ -45,12 +55,13 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<StorageError | null>(null);
   const inFlight = useRef(false);
-  const demo = useRef({ employers: sampleEmployers, entries: sampleEntries });
+  const demo = useRef(demoStart());
+  const [profileSkipped, setProfileSkipped] = useState(() => localStorage.getItem('profile-skipped') === '1');
 
   const queryKey = useMemo(() => ['diary', mode, generation] as const, [mode, generation]);
   const queryFn = useCallback(async () => mode === 'connected'
     ? loadDiary()
-    : demoDiaryData(demo.current.employers, demo.current.entries), [mode]);
+    : demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile), [mode]);
   const query = useQuery({ queryKey, queryFn, enabled: mode !== null, staleTime: Infinity });
 
   useEffect(() => {
@@ -128,7 +139,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startDemo = useCallback(() => {
-    demo.current = { employers: sampleEmployers, entries: sampleEntries };
+    demo.current = demoStart();
+    setProfileSkipped(false);
     setError(null);
     setGeneration((value) => value + 1);
     setMode('demo');
@@ -153,7 +165,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       if (demo.current.entries.some((item) => item.id === entry.id)) return;
       const additions: Entry[] = [{
         id: entry.id, employerId: entry.employerId, kind: entry.kind, day: entry.day, amount: entry.amount, commandId: entry.id,
-        work: entry.work,
+        work: entry.work, category: entry.category,
       }];
       if (entry.paymentAmount !== undefined) {
         additions.push({
@@ -173,8 +185,17 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     }),
     addSample: (name, month) => run(() => addSampleDiary(name, month)),
     clearDemo: () => run(async () => {
-      demo.current = { employers: [], entries: [] };
+      demo.current = { employers: [], entries: [], profile: demo.current.profile };
     }),
+    saveProfile: (profile) => run(async () => {
+      if (mode === 'connected') return storeProfile(await currentUserId(), profile);
+      demo.current = { ...demo.current, profile };
+    }),
+    profileSkipped,
+    skipProfile: () => {
+      setProfileSkipped(true);
+      if (mode === 'connected') localStorage.setItem('profile-skipped', '1');
+    },
     deleteEverything: async () => {
       if (inFlight.current) return false;
       inFlight.current = true;
@@ -196,7 +217,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-  }), [mode, checking, query.data, busy, error, connect, startDemo, leave, run, queryClient]);
+  }), [mode, checking, query.data, busy, error, connect, startDemo, leave, run, queryClient, profileSkipped]);
 
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

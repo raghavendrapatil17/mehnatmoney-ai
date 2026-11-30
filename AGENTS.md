@@ -21,7 +21,7 @@ No Docker-based services in the app, Redis, queues, vector database, RAG, agent 
 6. Dates use Asia/Kolkata.
 7. Never weaken row-level security. Never put the service role key or OpenAI key in client code.
 8. Do not store or log audio or transcripts.
-9. All user-facing text goes through i18next in `hi`, `kn` and `en` (Kannada in `packages/core/src/strings.kn.ts`). `tests/strings.test.mjs` fails if a key or placeholder is missing in any language.
+9. All user-facing text goes through i18next in `hi`, `kn` and `en` (Kannada in `packages/core/src/strings.kn.ts`; profile, spending, goal, calendar and reminder text in `strings.more.ts`). `tests/strings.test.mjs` fails if a key or placeholder is missing in any language.
 10. Do not change an applied migration; add a new one.
 
 ## Layout

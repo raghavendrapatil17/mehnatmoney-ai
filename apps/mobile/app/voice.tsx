@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mic, PencilLine, Square, X } from 'lucide-react-native';
 import { languageNames, t } from '@core/i18n.ts';
 import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger.ts';
-import { balanceReply, earningsReply } from '@core/reply.ts';
+import { balanceReply, cashReply, earningsReply } from '@core/reply.ts';
+import { cashInHand, savingsProgress } from '@core/money.ts';
 import { understand } from '@core/ruleParser.ts';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry.ts';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
@@ -68,6 +69,24 @@ export default function Voice() {
       router.replace({ pathname: '/entry', params: { voice: JSON.stringify(draft), spoken: command.employer_name ?? '' } });
       return null;
     }
+    // The worker's own money: spending is a draft to confirm; "how much do I have" is answered from saved records.
+    if (command.intent === 'RECORD_EXPENSE') {
+      router.replace({ pathname: '/spend', params: { voice: JSON.stringify({
+        amount: command.spent_rupees === null ? '' : String(command.spent_rupees), category: command.category ?? '',
+        day: command.date_ref ?? today,
+      }) } });
+      return null;
+    }
+    if (command.intent === 'GET_CASH') {
+      const month = command.period_ref ? diaryMonth(command.period_ref, today) : undefined;
+      const goal = data.profile.goal ? savingsProgress(data.entries, today.slice(0, 7), data.profile.goal) : undefined;
+      const reply = cashReply(language, cashInHand(data.entries, month), month ? undefined : goal);
+      speak(reply, language);
+      setFlash({ reply });
+      router.back();
+      return null;
+    }
+
     const match = matchVoiceEmployer(command.employer_name, employers);
     const employer = match.employer;
     const missing: Feedback = match.candidates.length > 1 ? 'voiceEmployerAmbiguous' : 'voiceEmployerMissing';

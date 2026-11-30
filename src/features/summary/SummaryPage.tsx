@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ChevronLeft, ChevronRight, MessageCircle, Scale, Share2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Scale, Share2, Wallet } from 'lucide-react';
+import { categoryStyle } from '@/components/categories';
+import { spendingSummary } from '@core/money';
+import { cn } from '@/lib/utils';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Avatar, Facts, Stat } from '@/components/diary';
@@ -28,6 +31,7 @@ export function SummaryPage() {
   const summary = monthSummary(data.entries, data.employers, month);
   const pending = Object.values(data.balances).reduce((sum, balance) => sum + balance.pending, 0);
   const money = (paise: number) => formatMoney(paise, language);
+  const spending = spendingSummary(data.entries, month);
   const text = summaryText(language, month, summary, data.employers, data.balances);
 
   function go(delta: number) {
@@ -66,6 +70,31 @@ export function SummaryPage() {
       [t('pendingNow'), money(pending)],
     ]} />
     {summary.rows.length === 0 && <Card><p className="m-0">{t('noActivity')}</p></Card>}
+    <section aria-labelledby="spending-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="spending-title" className="m-0 flex items-center gap-2 text-lg font-bold">
+          <Wallet aria-hidden="true" className="size-5 text-brand" />{t('spendingThisMonth')}</h2>
+        <span className="tabular text-xl font-bold">{money(spending.total)}</span>
+      </div>
+      {spending.total === 0 ? <p className="m-0 text-muted-foreground">{t('noSpending')}</p>
+        : <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{spending.byCategory.map(([category, amount]) => {
+          const style = categoryStyle[category];
+          return <li key={category} className="flex items-center gap-3">
+            <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full', style.tone)}><style.icon className="size-4.5" /></span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex justify-between gap-2 text-[15px] font-semibold"><span>{t('cat_' + category)}</span>
+                <span className="tabular">{money(amount)}</span></span>
+              <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+                <span className={cn('block h-full rounded-full', style.bar)} style={{ width: Math.max(4, Math.round(amount * 100 / spending.total)) + '%' }} />
+              </span>
+            </span>
+          </li>;
+        })}</ul>}
+      <div className="grid grid-cols-2 gap-2">
+        <Button asChild variant="quick"><Link to="/spend"><Wallet />{t('spendButton')}</Link></Button>
+        <Button asChild variant="quick"><Link to="/calendar"><CalendarDays />{t('calendar')}</Link></Button>
+      </div>
+    </section>
     <div className="flex flex-col gap-2.5">
       <Button asChild variant="whatsapp">
         <a href={whatsappLink(text)} target="_blank" rel="noreferrer"><MessageCircle />{t('openWhatsApp')}</a>

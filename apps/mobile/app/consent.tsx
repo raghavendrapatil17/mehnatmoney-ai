@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Logo } from '@/components/logo';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,7 +32,7 @@ export default function Consent() {
   return <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.ground }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
       <SafeAreaView edges={['top']} style={styles.hero}>
-        <View style={styles.logo}><Text style={styles.logoText}>₹</Text></View>
+        <View style={{ marginTop: 16 }}><Logo size={60} /></View>
         <Txt variant="title" style={{ color: '#FFFFFF', fontSize: 32, lineHeight: 38 }} accessibilityRole="header">{t('brand')}</Txt>
         <Txt style={{ color: colors.onPrimarySoft }}>{t('tagline')}</Txt>
       </SafeAreaView>

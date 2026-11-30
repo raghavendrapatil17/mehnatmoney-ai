@@ -9,7 +9,9 @@ import { t } from '@/locales/i18n';
 import { useLanguage } from '@/app/language';
 import type { Flash } from '@/components/diary';
 import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger';
-import { balanceReply, earningsReply } from '@core/reply';
+import { balanceReply, cashReply, earningsReply } from '@core/reply';
+import { cashInHand, savingsProgress } from '@core/money';
+import type { SpendState } from '@/features/spend/SpendPage';
 import { speak } from '@/lib/speech';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry';
 import type { CompareState } from '@/features/compare/ComparePage';
@@ -39,6 +41,23 @@ export function VoicePage() {
     const draft = voiceEntryFields(command, employers, today);
     if (draft) {
       navigate('/entries/new', { state: { voice: draft, spokenName: command.employer_name ?? undefined } satisfies EntryState });
+      return null;
+    }
+
+    // The worker's own money: spending is a draft to confirm; "how much do I have" is answered from saved records.
+    if (command.intent === 'RECORD_EXPENSE') {
+      navigate('/spend', { state: { voice: {
+        amount: command.spent_rupees === null ? '' : String(command.spent_rupees), category: command.category ?? '',
+        day: command.date_ref ?? today,
+      } } satisfies SpendState });
+      return null;
+    }
+    if (command.intent === 'GET_CASH') {
+      const month = command.period_ref ? diaryMonth(command.period_ref, today) : undefined;
+      const goal = data.profile.goal ? savingsProgress(data.entries, today.slice(0, 7), data.profile.goal) : undefined;
+      const reply = cashReply(language, cashInHand(data.entries, month), month ? undefined : goal);
+      speak(reply, language);
+      navigate('/', { state: { reply } satisfies Flash });
       return null;
     }
 

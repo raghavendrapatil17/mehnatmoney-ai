@@ -14,7 +14,8 @@ const instructions = [
   'RECORD_WORK_AND_PAYMENT describes work and money actually received for the same employer and date. wage_rupees is the stated wage for the day, paid_rupees is the separate amount received. For an advance, use paid_rupees.',
   'Extract all money literally in rupees, with at most two decimal places. Understand Hindi number words. Never calculate totals, balances, or a daily rate from a half-day amount.',
   'For past-tense कल or kal use yesterday. For a clear absolute date use YYYY-MM-DD. For month statements or comparisons use this_month or last_month if explicit. Never guess an unclear date.',
-  'An explicit user request to undo the last entry is UNDO_LAST. Incoming payments and wage comparisons only. Label loans, banking, transfers, or out-of-scope requests UNKNOWN.',
+  'An explicit user request to undo the last entry is UNDO_LAST. Label loans, banking, transfers, or out-of-scope requests UNKNOWN.',
+  'Money the worker spent on daily needs (food, groceries, travel, rent, family, phone recharge, medicine) is RECORD_EXPENSE with spent_rupees and the closest category, else other. A question about how much money the worker has left or has in hand is GET_CASH.',
 ].join(' ');
 
 const response = z.object({

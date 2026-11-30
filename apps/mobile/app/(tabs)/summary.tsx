@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight, Share2 } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Share2, Wallet } from 'lucide-react-native';
+import { spendingSummary } from '@core/money.ts';
+import { categoryStyle } from '@/components/categories';
 import { t } from '@core/i18n.ts';
 import { monthSummary, periodSummary, todayInKolkata } from '@core/demoLedger.ts';
 import { formatMoney, formatMonth, shiftMonth } from '@core/format.ts';
@@ -27,6 +29,34 @@ export default function Summary() {
   const paid = summary.total.received + summary.total.advances;
   const share = Math.min(100, summary.total.earned ? Math.round((paid * 100) / summary.total.earned) : 0);
   const text = summaryText(language, month, summary, data.employers, data.balances);
+  const spending = spendingSummary(data.entries, month);
+  const spendingCard = <Card>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Wallet color={colors.brand} size={22} /><Txt variant="heading">{t('spendingThisMonth')}</Txt>
+      </View>
+      <Txt variant="amountM">{money(spending.total)}</Txt>
+    </View>
+    {spending.total === 0 ? <Txt variant="small">{t('noSpending')}</Txt> : spending.byCategory.map(([category, amount]) => {
+      const style = categoryStyle[category];
+      return <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: style.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <style.icon color={style.fg} size={18} /></View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Txt variant="bodyStrong">{t('cat_' + category)}</Txt><Txt variant="bodyStrong">{money(amount)}</Txt>
+          </View>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.ground, overflow: 'hidden' }}>
+            <View style={{ height: '100%', borderRadius: 4, backgroundColor: style.bar, width: `${Math.max(4, Math.round(amount * 100 / spending.total))}%` }} />
+          </View>
+        </View>
+      </View>;
+    })}
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Button stacked variant="quick" icon={Wallet} label={t('spendButton')} style={{ flex: 1 }} onPress={() => router.push('/spend')} />
+      <Button stacked variant="quick" icon={CalendarDays} label={t('calendar')} style={{ flex: 1 }} onPress={() => router.push('/calendar')} />
+    </View>
+  </Card>;
 
   async function send() {
     try {
@@ -68,6 +98,8 @@ export default function Summary() {
       <Stat label={t('deductions')} value={money(summary.total.deducted)} style={styles.tile} />
       <Stat label={t('employers')} value={String(summary.rows.length)} style={styles.tile} />
     </View>
+
+    {spendingCard}
 
     {summary.rows.length === 0 && <Card><Txt>{t('noActivity')}</Txt></Card>}
     {summary.rows.map((row) => {

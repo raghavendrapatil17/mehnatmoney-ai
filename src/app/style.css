@@ -25,6 +25,8 @@
   --accent: #E3F1E8;
   --accent-foreground: #173B2B;
   --marigold: #F2A516;
+  --brand: #C62828;
+  --brand-soft: #FDECEC;
   --marigold-soft: #FFF4DA;
   --on-marigold-soft: #6B4600;
   --destructive: #B42318;
@@ -55,6 +57,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-marigold: var(--marigold);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-marigold-soft: var(--marigold-soft);
   --color-on-marigold-soft: var(--on-marigold-soft);
   --color-destructive: var(--destructive);

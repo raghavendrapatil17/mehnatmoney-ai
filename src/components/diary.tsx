@@ -114,6 +114,6 @@ export function ConfirmActions({ onConfirm, onEdit, onCancel, busy, confirmLabel
 
 /** One-off messages carried in navigation state, so they belong to the page they were sent to. */
 export type Flash = {
-  notice?: 'saved' | 'stored' | 'undone' | 'deleted' | 'accountDeleted' | 'sampleAdded' | 'notSaved';
+  notice?: 'saved' | 'stored' | 'undone' | 'deleted' | 'accountDeleted' | 'sampleAdded' | 'notSaved' | 'profileSaved';
   reply?: string;
 };

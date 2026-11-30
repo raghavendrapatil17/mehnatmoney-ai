@@ -10,6 +10,9 @@ import { HomePage } from '@/features/home/HomePage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SummaryPage } from '@/features/summary/SummaryPage';
 import { VoicePage } from '@/features/voice/VoicePage';
+import { SpendPage } from '@/features/spend/SpendPage';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
+import { ProfilePage } from '@/features/profile/ProfilePage';
 import { DiaryProvider } from './diary';
 import { LanguageContext } from './language';
 import { Layout } from './Layout';
@@ -40,6 +43,9 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="compare" element={<ComparePage />} />
               <Route path="summary" element={<SummaryPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="spend" element={<SpendPage />} />
+              <Route path="calendar" element={<CalendarPage />} />
+              <Route path="profile" element={<ProfilePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

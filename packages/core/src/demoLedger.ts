@@ -1,5 +1,26 @@
 export type Employer = { id: string; name: string; rate: number; opening: number; archived?: boolean };
-export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement';
+export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement' | 'expense';
+/** What the worker spent money on. Spending has no employer and never changes what an employer owes. */
+export const expenseCategories = ['food', 'groceries', 'travel', 'rent', 'family', 'phone', 'health', 'other'] as const;
+export type ExpenseCategory = typeof expenseCategories[number];
+export type VoicePreference = 'female' | 'male';
+/** The worker's own details. No SMS check yet: the phone is stored as typed (10-digit Indian mobile). */
+export type Profile = {
+  name: string;
+  phone: string;
+  occupation: string;
+  voice: VoicePreference;
+  /** Monthly savings goal in paise; 0 means none. */
+  goal: number;
+};
+export const emptyProfile: Profile = { name: '', phone: '', occupation: '', voice: 'female', goal: 0 };
+export const occupations = ['construction', 'painter', 'domestic', 'driver', 'loader', 'farm', 'factory', 'otherWork'] as const;
+
+/** A 10-digit Indian mobile number, with spaces, dashes or a +91/0 prefix removed; null if it is not one. */
+export function cleanPhone(raw: string): string | null {
+  const digits = raw.replace(/[\s-]/g, '').replace(/^(\+91|91(?=\d{10}$)|0(?=\d{10}$))/, '');
+  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+}
 export type Attendance = 'full' | 'half' | 'absent';
 export type Entry = {
   id: string;
@@ -10,6 +31,8 @@ export type Entry = {
   voided?: boolean;
   sample?: boolean;
   commandId?: string | null;
+  /** For spending: what it was for. Spending entries have an empty employerId. */
+  category?: ExpenseCategory;
   /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */
   work?: { attendance: Attendance; rate: number; overtime: number };
 };
@@ -23,6 +46,7 @@ export type DiaryData = {
   balances: Record<string, Balance>;
   /** Unpaid amount per work day, oldest first. */
   dues: DueDay[];
+  profile: Profile;
 };
 
 export { todayInKolkata } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -111,8 +135,9 @@ export const sampleMonth = '2026-10';
 export const sampleEntries: Entry[] = sampleEntriesFor(sampleMonth, 'suresh');
 
 /** Builds the same shape the database gives, for the tab-only demo. */
-export function demoDiaryData(employers: Employer[], entries: Entry[]): DiaryData {
+export function demoDiaryData(employers: Employer[], entries: Entry[], profile: Profile = emptyProfile): DiaryData {
   return {
+    profile,
     employers,
     entries,
     balances: Object.fromEntries(employers.map((employer) => [employer.id, employerBalance(employer, entries)])),

@@ -19,7 +19,7 @@
     "android": {
       "package": "app.mehnatmoney",
       "adaptiveIcon": {
-        "backgroundColor": "#0E5A3A",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -42,7 +42,14 @@
           "speechRecognitionPermission": "MehnatMoney turns your speech into text to prepare an entry for you to confirm."
         }
       ],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false,
+          "color": "#C62828"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
@@ -57,6 +64,12 @@
         "projectId": "cad43086-e617-43c5-ab3f-bc44aab15e4f"
       }
     },
-    "owner": "mehnatmoney"
+    "owner": "mehnatmoney",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cad43086-e617-43c5-ab3f-bc44aab15e4f"
+    }
   }
 }

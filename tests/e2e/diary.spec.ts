@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function openDemo(page: Page) {
   await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Continue to demo' }).click();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'My wage diary' })).toBeVisible();
 }
 
@@ -143,6 +144,7 @@ const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoke
 async function speakInHindiDemo(page: Page) {
   await page.goto('/?lang=hi');
   await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
+  await page.getByRole('button', { name: 'अभी छोड़ें' }).click();
   await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
   await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
 }
@@ -230,6 +232,7 @@ test('GUIDE first-run guide: three steps, can be skipped, stays hidden afterward
   await expect(page.getByText(/How MehnatMoney works/)).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Continue to demo' }).click();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'My wage diary' })).toBeVisible();
   await expect(page.getByText(/How MehnatMoney works/)).toHaveCount(0);
 });
@@ -315,4 +318,80 @@ test('VOICE-NO saying "नहीं" cancels and nothing is saved', async ({ pag
   await page.getByRole('button', { name: 'बोलकर जवाब दें (हाँ / नहीं)' }).click();
   await expect(page.getByText('रद्द किया। कुछ सहेजा नहीं गया।')).toBeVisible();
   await expect(page.getByRole('link', { name: /^रमेश.*₹0/ })).toBeVisible();
+});
+
+test('ACCOUNT the worker enters name and mobile; the name shows on the home screen', async ({ page }) => {
+  await page.goto('/?lang=en');
+  await page.getByRole('button', { name: 'Continue to demo' }).click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await page.getByLabel('Your name').fill('Raghavendra');
+  await page.getByLabel('Mobile number').fill('12345');
+  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await expect(page.getByText('Enter your name and a valid 10-digit mobile number.')).toBeVisible();
+  await page.getByLabel('Mobile number').fill('+91 98765 43210');
+  await page.getByRole('button', { name: 'Painting' }).click();
+  await page.getByRole('button', { name: /Male voice/ }).click();
+  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await expect(page.getByText(/Hello, Raghavendra/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByText('+91 98765 43210 · Painting · Male voice')).toBeVisible();
+});
+
+test('SPEND employer paid 500, 200 spent on groceries: the app says 300 is in hand', async ({ page }) => {
+  await fakeSpeech(page, 'how much money do I have');
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Delete demo data' }).click();
+  await page.getByRole('button', { name: 'Delete demo data' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
+  await page.getByLabel('Name').fill('Suresh');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('link', { name: 'Record entry' }).click();
+  await page.getByText('Payment', { exact: true }).click();
+  await page.getByLabel('Amount (₹)').fill('500');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'I spent money' }).click();
+  await page.getByRole('button', { name: 'Groceries' }).click();
+  await page.getByLabel('Amount spent (₹)').fill('200');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('In hand after this')).toBeVisible();
+  await expect(page.getByText('₹300', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. You should have ₹300 in hand. You received ₹500 and spent ₹200.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Voice entry' }).click();
+  await page.getByRole('button', { name: 'Record' }).click();
+  await expect.poll(() => spoken(page)).toContain('You should have ₹300 in hand. You received ₹500 and spent ₹200.');
+});
+
+test('SPEND-VOICE "नाश्ते पर 50 रुपये खर्च किए" opens the spending confirm; nothing is saved before Confirm', async ({ page }) => {
+  await fakeSpeech(page, 'आज नाश्ते पर 50 रुपये खर्च किए');
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Speak an entry' }).click();
+  await page.getByRole('button', { name: 'Record' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirm entry' })).toBeVisible();
+  await expect(page.getByText('Food & tea', { exact: true })).toBeVisible();
+  await expect(page.getByText('₹50', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).first().click();
+  await expect(page.getByRole('heading', { name: 'My wage diary' })).toBeVisible();
+  await expect(page.getByText('Received ₹16,000 · Spent ₹7,649')).toBeVisible();
+});
+
+test('GOAL and CALENDAR a monthly savings goal shows progress; the calendar marks worked days', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: /Set a savings goal/ }).click();
+  await page.getByLabel('Monthly savings goal (₹)').fill('2000');
+  await page.getByRole('button', { name: 'Set a savings goal' }).click();
+  await expect(page.getByText('Savings goal this month: ₹2,000')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await expect(page.getByText('Saved ₹0 of ₹2,000')).toBeVisible();
+  await page.getByRole('link', { name: 'Work calendar' }).click();
+  await expect(page.getByRole('heading', { name: 'Work calendar' })).toBeVisible();
+  await expect(page.getByText('October 2026')).toBeVisible();
+  await expect(page.getByRole('listitem', { name: '1, Full day', exact: true })).toBeVisible();
+  await expect(page.getByRole('listitem', { name: '25, Full day, Not fully paid', exact: true })).toBeVisible();
 });

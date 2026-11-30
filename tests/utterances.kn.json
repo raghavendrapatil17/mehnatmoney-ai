@@ -1,30 +1,280 @@
 {
   "note": "Kannada test set for the parser. Only fields that must be non-null are listed; every other field must be null. Dates assume today is 2026-11-26. Written phrases; replace with real recordings from Kannada-speaking workers when available.",
   "cases": [
-    {"id":"KN-01","text":"ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಕೂಲಿ 800 ರೂಪಾಯಿ, 500 ರೂಪಾಯಿ ಸಿಕ್ಕಿತು","expected":{"intent":"RECORD_WORK_AND_PAYMENT","employer_name":"ರಮೇಶ್","attendance":"full","wage_rupees":800,"paid_rupees":500,"date_ref":"today"}},
-    {"id":"KN-02","text":"ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಕೂಲಿ 800, 500 ಸಿಕ್ಕಿತು","expected":{"intent":"RECORD_WORK_AND_PAYMENT","employer_name":"ರಮೇಶ್","attendance":"full","wage_rupees":800,"paid_rupees":500,"date_ref":"today"}},
-    {"id":"KN-03","text":"ಸುರೇಶ್ 500 ರೂಪಾಯಿ ಕೊಟ್ಟರು","expected":{"intent":"RECORD_PAYMENT","employer_name":"ಸುರೇಶ್","paid_rupees":500}},
-    {"id":"KN-04","text":"ನಿನ್ನೆ ಸುರೇಶ್ ಅವರಿಂದ ಎರಡು ಸಾವಿರ ಸಿಕ್ಕಿತು","expected":{"intent":"RECORD_PAYMENT","employer_name":"ಸುರೇಶ್","paid_rupees":2000,"date_ref":"yesterday"}},
-    {"id":"KN-05","text":"ರಮೇಶ್‌ನಿಂದ ಒಂದೂವರೆ ಸಾವಿರ ಮುಂಗಡ ತೆಗೆದುಕೊಂಡೆ","expected":{"intent":"RECORD_ADVANCE","employer_name":"ರಮೇಶ್","paid_rupees":1500}},
-    {"id":"KN-06","text":"ನಿನ್ನೆ ಅರ್ಧ ದಿನ ಕೆಲಸ ಮಾಡಿದೆ","expected":{"intent":"RECORD_WORK","attendance":"half","date_ref":"yesterday"}},
-    {"id":"KN-07","text":"ಇಂದು ಕೆಲಸಕ್ಕೆ ಹೋಗಲಿಲ್ಲ","expected":{"intent":"RECORD_WORK","attendance":"absent","date_ref":"today"}},
-    {"id":"KN-08","text":"ಸುರೇಶ್ ಊಟಕ್ಕೆ 100 ರೂಪಾಯಿ ಕಡಿತ ಮಾಡಿದರು","expected":{"intent":"RECORD_DEDUCTION","employer_name":"ಸುರೇಶ್","deduction_rupees":100}},
-    {"id":"KN-09","text":"ಸುರೇಶ್ ಹೇಳುತ್ತಾರೆ ಕಳೆದ ತಿಂಗಳು ಸಂಪಾದನೆ ಹದಿನೆಂಟು ಸಾವಿರ","expected":{"intent":"RECORD_STATEMENT","employer_name":"ಸುರೇಶ್","stated_rupees":18000,"period_ref":"last_month"}},
-    {"id":"KN-10","text":"ರಮೇಶ್ ಅವರಿಂದ ನನಗೆ ಎಷ್ಟು ಬಾಕಿ ಇದೆ","expected":{"intent":"GET_PENDING","employer_name":"ರಮೇಶ್"}},
-    {"id":"KN-11","text":"ಈ ತಿಂಗಳು ನಾನು ಎಷ್ಟು ಸಂಪಾದಿಸಿದೆ","expected":{"intent":"GET_EARNINGS","period_ref":"this_month"}},
-    {"id":"KN-12","text":"ಸುರೇಶ್ ಅವರ ಕಳೆದ ತಿಂಗಳ ಲೆಕ್ಕ ಸರಿಯಾಗಿದೆಯೇ","expected":{"intent":"CHECK_DISCREPANCY","employer_name":"ಸುರೇಶ್","period_ref":"last_month"}},
-    {"id":"KN-13","text":"ಹೊಸ ಮಾಲೀಕರನ್ನು ಸೇರಿಸಿ, ಹೆಸರು ಮಹೇಶ್","expected":{"intent":"ADD_EMPLOYER","employer_name":"ಮಹೇಶ್"}},
-    {"id":"KN-14","text":"ಕೊನೆಯ ನಮೂದು ಅಳಿಸಿ","expected":{"intent":"UNDO_LAST"}},
-    {"id":"KN-15","text":"ಬೇಡ, ಬಿಡಿ","expected":{"intent":"CANCEL"}},
-    {"id":"KN-16","text":"ರಮೇಶ್ ಹಣ ಕೊಟ್ಟರು","expected":{"intent":"CLARIFY","employer_name":"ರಮೇಶ್"}},
-    {"id":"KN-17","text":"ಬಹುಶಃ ಐನೂರು ಸಿಕ್ಕಿತು","expected":{"intent":"CLARIFY"}},
-    {"id":"KN-18","text":"ನನಗೆ ಹತ್ತು ಸಾವಿರ ಸಾಲ ಕೊಡಿ","expected":{"intent":"UNKNOWN"}},
-    {"id":"KN-19","text":"ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಎಂಟುನೂರು ಕೂಲಿ ಮತ್ತು ಓವರ್‌ಟೈಮ್ 200","expected":{"intent":"RECORD_WORK","employer_name":"ರಮೇಶ್","attendance":"full","wage_rupees":800,"overtime_rupees":200,"date_ref":"today"}},
-    {"id":"KN-20","text":"ಮೊನ್ನೆ ಸುರೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ","expected":{"intent":"RECORD_WORK","employer_name":"ಸುರೇಶ್","attendance":"full","date_ref":"2026-11-24"}},
-    {"id":"KN-21","text":"ರಮೇಶ್ ಅವರು ಐನೂರು ರೂಪಾಯಿ ಕೊಟ್ಟರು","expected":{"intent":"RECORD_PAYMENT","employer_name":"ರಮೇಶ್","paid_rupees":500}},
-    {"id":"KN-22","text":"ಸುರೇಶ್ ಅವರಿಂದ ಸಾವಿರದ ಐನೂರು ಸಿಕ್ಕಿತು","expected":{"intent":"RECORD_PAYMENT","employer_name":"ಸುರೇಶ್","paid_rupees":1500}},
-    {"id":"KN-23","text":"ಇಂದು ಕೆಲಸ ಮಾಡಿದೆ, 600 ಸಿಕ್ಕಿತು","expected":{"intent":"RECORD_WORK_AND_PAYMENT","attendance":"full","paid_rupees":600,"date_ref":"today"}},
-    {"id":"KN-24","text":"ಸುರೇಶ್ ಅವರಿಂದ 500 ಅಥವಾ 600 ಸಿಕ್ಕಿತು","expected":{"intent":"CLARIFY"}},
-    {"id":"KN-25","text":"ರಮೇಶ್ ಅವರು ೫೦೦ ಕೊಟ್ಟರು","expected":{"intent":"RECORD_PAYMENT","employer_name":"ರಮೇಶ್","paid_rupees":500}}
+    {
+      "id": "KN-01",
+      "text": "ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಕೂಲಿ 800 ರೂಪಾಯಿ, 500 ರೂಪಾಯಿ ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "RECORD_WORK_AND_PAYMENT",
+        "employer_name": "ರಮೇಶ್",
+        "attendance": "full",
+        "wage_rupees": 800,
+        "paid_rupees": 500,
+        "date_ref": "today"
+      }
+    },
+    {
+      "id": "KN-02",
+      "text": "ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಕೂಲಿ 800, 500 ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "RECORD_WORK_AND_PAYMENT",
+        "employer_name": "ರಮೇಶ್",
+        "attendance": "full",
+        "wage_rupees": 800,
+        "paid_rupees": 500,
+        "date_ref": "today"
+      }
+    },
+    {
+      "id": "KN-03",
+      "text": "ಸುರೇಶ್ 500 ರೂಪಾಯಿ ಕೊಟ್ಟರು",
+      "expected": {
+        "intent": "RECORD_PAYMENT",
+        "employer_name": "ಸುರೇಶ್",
+        "paid_rupees": 500
+      }
+    },
+    {
+      "id": "KN-04",
+      "text": "ನಿನ್ನೆ ಸುರೇಶ್ ಅವರಿಂದ ಎರಡು ಸಾವಿರ ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "RECORD_PAYMENT",
+        "employer_name": "ಸುರೇಶ್",
+        "paid_rupees": 2000,
+        "date_ref": "yesterday"
+      }
+    },
+    {
+      "id": "KN-05",
+      "text": "ರಮೇಶ್‌ನಿಂದ ಒಂದೂವರೆ ಸಾವಿರ ಮುಂಗಡ ತೆಗೆದುಕೊಂಡೆ",
+      "expected": {
+        "intent": "RECORD_ADVANCE",
+        "employer_name": "ರಮೇಶ್",
+        "paid_rupees": 1500
+      }
+    },
+    {
+      "id": "KN-06",
+      "text": "ನಿನ್ನೆ ಅರ್ಧ ದಿನ ಕೆಲಸ ಮಾಡಿದೆ",
+      "expected": {
+        "intent": "RECORD_WORK",
+        "attendance": "half",
+        "date_ref": "yesterday"
+      }
+    },
+    {
+      "id": "KN-07",
+      "text": "ಇಂದು ಕೆಲಸಕ್ಕೆ ಹೋಗಲಿಲ್ಲ",
+      "expected": {
+        "intent": "RECORD_WORK",
+        "attendance": "absent",
+        "date_ref": "today"
+      }
+    },
+    {
+      "id": "KN-08",
+      "text": "ಸುರೇಶ್ ಊಟಕ್ಕೆ 100 ರೂಪಾಯಿ ಕಡಿತ ಮಾಡಿದರು",
+      "expected": {
+        "intent": "RECORD_DEDUCTION",
+        "employer_name": "ಸುರೇಶ್",
+        "deduction_rupees": 100
+      }
+    },
+    {
+      "id": "KN-09",
+      "text": "ಸುರೇಶ್ ಹೇಳುತ್ತಾರೆ ಕಳೆದ ತಿಂಗಳು ಸಂಪಾದನೆ ಹದಿನೆಂಟು ಸಾವಿರ",
+      "expected": {
+        "intent": "RECORD_STATEMENT",
+        "employer_name": "ಸುರೇಶ್",
+        "stated_rupees": 18000,
+        "period_ref": "last_month"
+      }
+    },
+    {
+      "id": "KN-10",
+      "text": "ರಮೇಶ್ ಅವರಿಂದ ನನಗೆ ಎಷ್ಟು ಬಾಕಿ ಇದೆ",
+      "expected": {
+        "intent": "GET_PENDING",
+        "employer_name": "ರಮೇಶ್"
+      }
+    },
+    {
+      "id": "KN-11",
+      "text": "ಈ ತಿಂಗಳು ನಾನು ಎಷ್ಟು ಸಂಪಾದಿಸಿದೆ",
+      "expected": {
+        "intent": "GET_EARNINGS",
+        "period_ref": "this_month"
+      }
+    },
+    {
+      "id": "KN-12",
+      "text": "ಸುರೇಶ್ ಅವರ ಕಳೆದ ತಿಂಗಳ ಲೆಕ್ಕ ಸರಿಯಾಗಿದೆಯೇ",
+      "expected": {
+        "intent": "CHECK_DISCREPANCY",
+        "employer_name": "ಸುರೇಶ್",
+        "period_ref": "last_month"
+      }
+    },
+    {
+      "id": "KN-13",
+      "text": "ಹೊಸ ಮಾಲೀಕರನ್ನು ಸೇರಿಸಿ, ಹೆಸರು ಮಹೇಶ್",
+      "expected": {
+        "intent": "ADD_EMPLOYER",
+        "employer_name": "ಮಹೇಶ್"
+      }
+    },
+    {
+      "id": "KN-14",
+      "text": "ಕೊನೆಯ ನಮೂದು ಅಳಿಸಿ",
+      "expected": {
+        "intent": "UNDO_LAST"
+      }
+    },
+    {
+      "id": "KN-15",
+      "text": "ಬೇಡ, ಬಿಡಿ",
+      "expected": {
+        "intent": "CANCEL"
+      }
+    },
+    {
+      "id": "KN-16",
+      "text": "ರಮೇಶ್ ಹಣ ಕೊಟ್ಟರು",
+      "expected": {
+        "intent": "CLARIFY",
+        "employer_name": "ರಮೇಶ್"
+      }
+    },
+    {
+      "id": "KN-17",
+      "text": "ಬಹುಶಃ ಐನೂರು ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "CLARIFY"
+      }
+    },
+    {
+      "id": "KN-18",
+      "text": "ನನಗೆ ಹತ್ತು ಸಾವಿರ ಸಾಲ ಕೊಡಿ",
+      "expected": {
+        "intent": "UNKNOWN"
+      }
+    },
+    {
+      "id": "KN-19",
+      "text": "ಇಂದು ರಮೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ, ಎಂಟುನೂರು ಕೂಲಿ ಮತ್ತು ಓವರ್‌ಟೈಮ್ 200",
+      "expected": {
+        "intent": "RECORD_WORK",
+        "employer_name": "ರಮೇಶ್",
+        "attendance": "full",
+        "wage_rupees": 800,
+        "overtime_rupees": 200,
+        "date_ref": "today"
+      }
+    },
+    {
+      "id": "KN-20",
+      "text": "ಮೊನ್ನೆ ಸುರೇಶ್ ಅವರ ಬಳಿ ಕೆಲಸ ಮಾಡಿದೆ",
+      "expected": {
+        "intent": "RECORD_WORK",
+        "employer_name": "ಸುರೇಶ್",
+        "attendance": "full",
+        "date_ref": "2026-11-24"
+      }
+    },
+    {
+      "id": "KN-21",
+      "text": "ರಮೇಶ್ ಅವರು ಐನೂರು ರೂಪಾಯಿ ಕೊಟ್ಟರು",
+      "expected": {
+        "intent": "RECORD_PAYMENT",
+        "employer_name": "ರಮೇಶ್",
+        "paid_rupees": 500
+      }
+    },
+    {
+      "id": "KN-22",
+      "text": "ಸುರೇಶ್ ಅವರಿಂದ ಸಾವಿರದ ಐನೂರು ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "RECORD_PAYMENT",
+        "employer_name": "ಸುರೇಶ್",
+        "paid_rupees": 1500
+      }
+    },
+    {
+      "id": "KN-23",
+      "text": "ಇಂದು ಕೆಲಸ ಮಾಡಿದೆ, 600 ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "RECORD_WORK_AND_PAYMENT",
+        "attendance": "full",
+        "paid_rupees": 600,
+        "date_ref": "today"
+      }
+    },
+    {
+      "id": "KN-24",
+      "text": "ಸುರೇಶ್ ಅವರಿಂದ 500 ಅಥವಾ 600 ಸಿಕ್ಕಿತು",
+      "expected": {
+        "intent": "CLARIFY"
+      }
+    },
+    {
+      "id": "KN-25",
+      "text": "ರಮೇಶ್ ಅವರು ೫೦೦ ಕೊಟ್ಟರು",
+      "expected": {
+        "intent": "RECORD_PAYMENT",
+        "employer_name": "ರಮೇಶ್",
+        "paid_rupees": 500
+      }
+    },
+    {
+      "id": "KN-SP-01",
+      "text": "ದಿನಸಿಗೆ 200 ರೂಪಾಯಿ ಖರ್ಚಾಯಿತು",
+      "expected": {
+        "intent": "RECORD_EXPENSE",
+        "spent_rupees": 200,
+        "category": "groceries"
+      }
+    },
+    {
+      "id": "KN-SP-02",
+      "text": "ಇವತ್ತು ತಿಂಡಿಗೆ 50 ರೂಪಾಯಿ ಖರ್ಚು ಮಾಡಿದೆ",
+      "expected": {
+        "intent": "RECORD_EXPENSE",
+        "spent_rupees": 50,
+        "category": "food",
+        "date_ref": "today"
+      }
+    },
+    {
+      "id": "KN-SP-03",
+      "text": "ಬಸ್ಸಿಗೆ 30 ರೂಪಾಯಿ ಖರ್ಚಾಯಿತು",
+      "expected": {
+        "intent": "RECORD_EXPENSE",
+        "spent_rupees": 30,
+        "category": "travel"
+      }
+    },
+    {
+      "id": "KN-SP-04",
+      "text": "ಬಾಡಿಗೆಗೆ ಮೂರು ಸಾವಿರ ರೂಪಾಯಿ ಖರ್ಚಾಯಿತು",
+      "expected": {
+        "intent": "RECORD_EXPENSE",
+        "spent_rupees": 3000,
+        "category": "rent"
+      }
+    },
+    {
+      "id": "KN-CASH-01",
+      "text": "ನನ್ನ ಹತ್ರ ಎಷ್ಟು ದುಡ್ಡು ಇದೆ",
+      "expected": {
+        "intent": "GET_CASH"
+      }
+    },
+    {
+      "id": "KN-CASH-02",
+      "text": "ನನ್ನ ಬಳಿ ಎಷ್ಟು ಹಣ ಉಳಿದಿದೆ",
+      "expected": {
+        "intent": "GET_CASH"
+      }
+    }
   ]
 }

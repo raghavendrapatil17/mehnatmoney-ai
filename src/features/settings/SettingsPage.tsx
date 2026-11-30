@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { BookOpen, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { useEffect } from 'react';
+import { Link } from 'react-router';
+import { Bell, BookOpen, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Avatar } from '@/components/diary';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { parsePaise } from '@core/demoLedger';
+import { formatMoney, paiseToInput } from '@core/format';
+import { useLanguage } from '@/app/language';
 import { useDiary } from '@/app/diary';
 import { LanguageSwitch } from '@/app/LanguageSwitch';
 import { ConfirmActions, type Flash } from '@/components/diary';
@@ -15,7 +23,21 @@ import { resetGuide } from '@/features/home/Guide';
 
 /** PRD screen 7: language and delete my data (R12). */
 export function SettingsPage() {
-  const { mode, data, busy, leave, addSample, clearDemo, deleteEverything } = useDiary();
+  const { mode, data, busy, leave, addSample, clearDemo, deleteEverything, saveProfile } = useDiary();
+  const { language } = useLanguage();
+  const profile = data?.profile;
+  const [goal, setGoal] = useState(profile?.goal ? paiseToInput(profile.goal) : '');
+  const [goalError, setGoalError] = useState(false);
+  useEffect(() => {
+    if (window.location.hash === '#goal') document.getElementById('goal')?.scrollIntoView();
+  }, []);
+
+  async function storeGoal(value: string) {
+    const paise = value.trim() ? parsePaise(value) : 0;
+    if (paise === null || !profile) return setGoalError(true);
+    setGoalError(false);
+    if (await saveProfile({ ...profile, goal: paise })) setGoal(paise ? paiseToInput(paise) : '');
+  }
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const sampleName = t('sampleEmployerName');
@@ -40,6 +62,39 @@ export function SettingsPage() {
 
   return <>
     <h1 className="m-0 text-2xl font-bold">{t('settings')}</h1>
+    {profile && <Card>
+      <div className="flex items-center gap-3">
+        <Avatar name={profile.name || '?'} size={52} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-xl font-bold">{profile.name || t('profile')}</span>
+          <span className="tabular text-sm text-muted-foreground">
+            {[profile.phone && '+91 ' + profile.phone.slice(0, 5) + ' ' + profile.phone.slice(5),
+              profile.occupation && t('job_' + profile.occupation), t(profile.voice === 'male' ? 'voiceMale' : 'voiceFemale')]
+              .filter(Boolean).join(' · ')}
+          </span>
+        </div>
+      </div>
+      <Button asChild variant="outline"><Link to="/profile"><Pencil />{t(profile.name ? 'editProfile' : 'profileTitle')}</Link></Button>
+    </Card>}
+    {profile && <Card id="goal" className="scroll-mt-4">
+      <CardTitle className="flex items-center gap-2"><PiggyBank aria-hidden="true" className="size-6 text-on-marigold-soft" />{t('savingsGoal')}</CardTitle>
+      <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void storeGoal(goal); }}>
+        <Label>{t('goalAmount')}
+          <Input inputMode="decimal" className="tabular" placeholder="2000" value={goal} onChange={(event) => setGoal(event.target.value)} />
+        </Label>
+        <p className="m-0 text-sm text-muted-foreground">{t('goalHint')}</p>
+        {goalError && <Alert variant="destructive">{t('invalid')}</Alert>}
+        <div className="grid grid-cols-[2fr_1fr] gap-2">
+          <Button type="submit" disabled={busy}>{t('setGoal')}</Button>
+          {profile.goal > 0 && <Button type="button" variant="outline" disabled={busy} onClick={() => void storeGoal('')}>{t('removeGoal')}</Button>}
+        </div>
+        {profile.goal > 0 && <p className="tabular m-0 font-semibold">{t('savingsGoal')}: {formatMoney(profile.goal, language)}</p>}
+      </form>
+    </Card>}
+    <Card>
+      <p className="m-0 flex gap-2.5"><Bell aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        <span><strong>{t('reminder')}</strong><br />{t('reminderWeb')}</span></p>
+    </Card>
     <Card>
       <div className="flex flex-col gap-2"><span className="text-lg font-bold">{t('language')}</span><LanguageSwitch /></div>
     </Card>

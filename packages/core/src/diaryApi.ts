@@ -4,7 +4,8 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { Language } from './format.ts';
 import {
-  SAMPLE_DAILY_RATE, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer, type Entry,
+  SAMPLE_DAILY_RATE, emptyProfile, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer,
+  type Entry, type ExpenseCategory, type Profile, type VoicePreference,
 } from './demoLedger.ts';
 
 /** Bump when the consent text changes, so existing users see it again. */
@@ -91,7 +92,7 @@ export async function recordConsent(session: Session, language: Language) {
 
 export async function loadDiary(): Promise<DiaryData> {
   const common = 'id,employer_id,command_id,created_at,voided_at,';
-  const [employers, work, payments, deductions, statements, balances, dues] = await Promise.all([
+  const [employers, work, payments, deductions, statements, balances, dues, expenses, profile] = await Promise.all([
     allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null }>(
       'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at'),
     allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number }>(
@@ -106,6 +107,9 @@ export async function loadDiary(): Promise<DiaryData> {
       'employer_balances', 'employer_id,pending_paise,advance_held_paise', 'employer_id'),
     allRows<{ work_log_id: string; employer_id: string; work_date: string; earned_paise: number; due_paise: number }>(
       'work_log_dues', 'work_log_id,employer_id,work_date,earned_paise,due_paise', 'work_log_id'),
+    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory }>(
+      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category'),
+    loadProfile(),
   ]);
 
   function entry(row: Row, kind: Entry['kind'], day: string, amount: number): Entry & { createdAt: string } {
@@ -116,6 +120,7 @@ export async function loadDiary(): Promise<DiaryData> {
   }
 
   return {
+    profile,
     employers: employers.sort((a, b) => a.name.localeCompare(b.name)).map((row): Employer => ({
       id: row.id, name: row.name, rate: row.default_daily_rate_paise ?? 0,
       opening: row.opening_balance_paise, archived: Boolean(row.archived_at),
@@ -128,6 +133,9 @@ export async function loadDiary(): Promise<DiaryData> {
       ...payments.map((row) => entry(row, row.kind === 'wage' ? 'payment' : 'advance', row.payment_date, row.amount_paise)),
       ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
       ...statements.map((row) => entry(row, 'statement', row.period_start, row.stated_earnings_paise)),
+      ...expenses.map((row) => ({
+        ...entry({ ...row, employer_id: '' }, 'expense', row.expense_date, Number(row.amount_paise)), category: row.category,
+      })),
     ].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
     balances: Object.fromEntries(balances.map((row): [string, Balance] =>
       [row.employer_id, { pending: Number(row.pending_paise), advance: Number(row.advance_held_paise) }])),
@@ -173,6 +181,11 @@ export async function saveEntry(entry: EntryDraft) {
     case 'deduction':
       data = { p_intent: 'RECORD_DEDUCTION', p_deduction: { employer_id, deduction_date: date, amount_paise } };
       break;
+    case 'expense':
+      data = { p_intent: 'RECORD_EXPENSE', p_expense: {
+        expense_date: date, category: entry.category ?? 'other', amount_paise,
+      } };
+      break;
     case 'statement': {
       const [year, month] = date.split('-').map(Number);
       const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
@@ -187,6 +200,33 @@ export async function saveEntry(entry: EntryDraft) {
   if (error) throw error;
 }
 
+
+/** The worker's own details, or empty ones before the profile is filled in. */
+export async function loadProfile(): Promise<Profile> {
+  const { data, error } = await client().from('profiles')
+    .select('display_name,phone,occupation,voice,savings_goal_paise').maybeSingle();
+  if (error) throw error;
+  if (!data) return emptyProfile;
+  return {
+    name: data.display_name ?? '', phone: data.phone ?? '', occupation: data.occupation ?? '',
+    voice: (data.voice as VoicePreference | null) ?? 'female', goal: Number(data.savings_goal_paise ?? 0),
+  };
+}
+
+export async function saveProfile(userId: string, profile: Profile) {
+  const { error } = await client().from('profiles').update({
+    display_name: profile.name.trim().slice(0, 80) || null, phone: profile.phone || null,
+    occupation: profile.occupation || null, voice: profile.voice, savings_goal_paise: profile.goal || null,
+  }).eq('id', userId);
+  if (error) throw error;
+}
+
+/** The signed-in user's id, for profile updates. */
+export async function currentUserId() {
+  const { data, error } = await client().auth.getUser();
+  if (error || !data.user) throw error ?? new Error('Not signed in');
+  return data.user.id;
+}
 
 export async function voidEntry(commandId: string) {
   const { error } = await client().rpc('void_command', { p_command_id: commandId });

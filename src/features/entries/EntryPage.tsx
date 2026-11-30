@@ -222,7 +222,7 @@ export function EntryPage() {
  * Spoken confirmation (PRD P1). The worker taps this button, then says "haan", "nahin" or "badlo".
  * Only a clear "haan" saves; anything unclear changes nothing.
  */
-function VoiceAnswer({ language, busy, onAnswer }: {
+export function VoiceAnswer({ language, busy, onAnswer }: {
   language: Language; busy: boolean; onAnswer: (answer: 'yes' | 'no' | 'edit') => void;
 }) {
   const [state, setState] = useState<'idle' | 'listening' | 'unclear' | 'unsupported'>('idle');

@@ -22,6 +22,8 @@ export const colors = {
   settled: '#067647',
   settledSoft: '#ECFDF3',
   whatsapp: '#128C4B',
+  brand: '#C62828', // the logo
+  brandSoft: '#FDECEC',
 } as const;
 
 /** Hind covers Devanagari and Latin in one family. */

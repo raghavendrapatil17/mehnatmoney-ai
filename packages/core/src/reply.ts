@@ -30,3 +30,14 @@ export function discrepancyReply(language: Language, employer: string, month: st
     : t(difference > 0 ? 'replyShortfall' : 'replyHigher', { difference: formatMoney(Math.abs(difference), language) });
   return head + ' ' + tail;
 }
+
+/** "How much money do I have?": received from employers minus spent, all time, plus this month's goal if set. */
+export function cashReply(language: Language, cash: { received: number; spent: number; inHand: number },
+  goal?: { goal: number; saved: number }) {
+  const values = { received: formatMoney(cash.received, language), spent: formatMoney(cash.spent, language) };
+  const head = cash.inHand >= 0
+    ? t('replyCash', { ...values, amount: formatMoney(cash.inHand, language) })
+    : t('replyCashOver', { ...values, amount: formatMoney(-cash.inHand, language) });
+  if (!goal || goal.goal <= 0) return head;
+  return head + ' ' + t('replyGoal', { goal: formatMoney(goal.goal, language), saved: formatMoney(Math.max(goal.saved, 0), language) });
+}

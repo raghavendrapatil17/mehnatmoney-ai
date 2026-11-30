@@ -5,6 +5,7 @@ import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Logo } from '@/components/Logo';
 import { supabase } from '@/lib/supabaseDiary';
 import { cn } from '@/lib/utils';
 import { languageNames, languages, t } from '@/locales/i18n';
@@ -29,7 +30,7 @@ export function ConsentPage() {
 
   return <>
     <section className="flex flex-col gap-2.5 rounded-b-[28px] bg-primary px-6 pt-10 pb-7 text-white">
-      <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-marigold text-3xl font-bold text-foreground">₹</span>
+      <Logo size={60} className="rounded-2xl shadow-lg ring-4 ring-white/15" />
       <h1 className="m-0 text-[32px] leading-tight font-bold">{t('brand')}</h1>
       <p className="m-0 text-lg text-on-primary-soft">{t('tagline')}</p>
     </section>

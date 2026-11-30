@@ -3,7 +3,9 @@ import { Redirect, router } from 'expo-router';
 import Tabs, { type BottomTabBarProps } from 'expo-router/tabs';
 import { CalendarDays, House, Mic, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
+import { useEffect } from 'react';
 import { useDiary } from '@/state/diary';
+import { setVoicePreference } from '@/lib/speech';
 import { colors, fonts, shadow } from '@/theme';
 
 const icons: Record<string, { icon: LucideIcon; label: string }> = {
@@ -39,8 +41,12 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
 }
 
 export default function TabsLayout() {
-  const { mode } = useDiary();
+  const { mode, data, profileSkipped } = useDiary();
+  const voice = data?.profile.voice ?? 'female';
+  useEffect(() => setVoicePreference(voice), [voice]);
   if (!mode) return <Redirect href="/consent" />;
+  // A new diary first asks for the worker's name and mobile number (or "Skip for now").
+  if (data && !data.profile.name && !profileSkipped) return <Redirect href="/profile?setup=1" />;
   return <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
     <Tabs.Screen name="index" />
     <Tabs.Screen name="employers" />

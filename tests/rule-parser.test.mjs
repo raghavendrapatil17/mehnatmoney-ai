@@ -5,7 +5,7 @@ import { parseUtterance, understand } from '../packages/core/src/ruleParser.ts';
 import { unknownCommand, voiceCommand } from '../supabase/functions/_shared/voiceCommand.ts';
 
 const { cases } = JSON.parse(readFileSync(new URL('./utterances.json', import.meta.url), 'utf8'));
-const amountFields = ['wage_rupees', 'overtime_rupees', 'paid_rupees', 'deduction_rupees', 'stated_rupees'];
+const amountFields = ['wage_rupees', 'overtime_rupees', 'paid_rupees', 'deduction_rupees', 'stated_rupees', 'spent_rupees'];
 const today = '2026-11-26';
 
 test('AI parser test set: intent and amount accuracy meet the PRD targets (90% and 98%)', () => {

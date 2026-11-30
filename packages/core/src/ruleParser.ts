@@ -177,9 +177,30 @@ const kw = {
     system ब्याज interest send भेजो bhejo ಸಾಲ ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ ಕಳುಹಿಸು ಕಳಿಸು`),
   unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib ಬಹುಶಃ ಸುಮಾರು ಅಂದಾಜು'),
   or: words('या or ya ಅಥವಾ ಇಲ್ಲವೇ'),
+  // The worker's own spending (RECORD_EXPENSE) and "how much money do I have?" (GET_CASH).
+  spent: words(`खर्च खर्चा खर्चे ख़र्च ख़र्चा खरीदा खरीदी खरीदे ख़रीदा kharch kharcha kharche kharida kharidi kharide spent spend
+    spending expense expenses bought buy purchased ಖರ್ಚು ಖರ್ಚಾಯಿತು ಖರ್ಚಾಗಿದೆ ಖರ್ಚಾಯ್ತು ಖರ್ಚುಮಾಡಿದೆ ಖರೀದಿಸಿದೆ ಕೊಂಡೆ`),
+  cash: words('पास paas pas हाथ hath haath बचे बचा बची bache bacha bachi left have hand ಹತ್ರ ಬಳಿ ಉಳಿದಿದೆ ಉಳಿದಿದ್ದು ಉಳಿದ ಕೈಯಲ್ಲಿ'),
+  money: words('पैसा पैसे पैसों paisa paise money cash ಹಣ ದುಡ್ಡು ದುಡ್ಡ'),
+  rent: words('किराया किराये किराए kiraya kiraye rent room कमरा कमरे ಬಾಡಿಗೆ ಬಾಡಿಗೆಗೆ ರೂಮ್'),
+  groceries: words(`राशन किराना किराने सब्ज़ी सब्जी सब्ज़ियां सब्जियां आटा दाल चावल ration kirana sabzi sabji grocery groceries
+    vegetables atta dal ದಿನಸಿ ದಿನಸಿಗೆ ತರಕಾರಿ ತರಕಾರಿಗೆ ಅಕ್ಕಿ ರೇಷನ್`),
+  food: words(`नाश्ता नाश्ते खाना खाने चाय breakfast lunch dinner food meal meals tea nashta nashte khana khane chai
+    ತಿಂಡಿ ತಿಂಡಿಗೆ ಊಟ ಊಟಕ್ಕೆ ಟೀ ಕಾಫಿ`),
+  travel: words(`बस ऑटो टिकट भाड़ा पेट्रोल ट्रेन रिक्शा bus auto ticket travel fare petrol train rickshaw bhada
+    ಬಸ್ ಬಸ್ಸಿಗೆ ಆಟೋ ಆಟೋಗೆ ಟಿಕೆಟ್ ಪೆಟ್ರೋಲ್ ಪ್ರಯಾಣ`),
+  phone: words('रिचार्ज मोबाइल फोन फ़ोन recharge mobile phone ರೀಚಾರ್ಜ್ ಮೊಬೈಲ್ ಫೋನ್'),
+  health: words('दवा दवाई दवाइयां डॉक्टर अस्पताल dawa dawai medicine medicines doctor hospital ಔಷಧಿ ಔಷಧಿಗೆ ಮಾತ್ರೆ ಡಾಕ್ಟರ್ ಆಸ್ಪತ್ರೆ ಆಸ್ಪತ್ರೆಗೆ'),
+  family: words('घर ghar परिवार parivar family बच्चों बच्चे bachche स्कूल school फीस fees ಮನೆಗೆ ಕುಟುಂಬ ಮಕ್ಕಳ ಮಕ್ಕಳಿಗೆ ಶಾಲೆ'),
 };
 
-const roleOrder = ['overtime', 'deduction', 'advance', 'wage', 'paid', 'earn'] as const;
+/** The first spending category named in the sentence; "other" when none is. House rent wins over "house". */
+const categoryOrder = ['rent', 'groceries', 'food', 'travel', 'phone', 'health', 'family'] as const;
+function spendCategory(tokens: string[]): NonNullable<VoiceCommand['category']> {
+  return categoryOrder.find((category) => tokens.some((token) => kw[category].has(token))) ?? 'other';
+}
+
+const roleOrder = ['spent', 'overtime', 'deduction', 'advance', 'wage', 'paid', 'earn'] as const;
 type Role = typeof roleOrder[number];
 
 function roleAt(token: string): Role | null {
@@ -189,7 +210,7 @@ function roleAt(token: string): Role | null {
 // "और" / "and" or punctuation starts a new clause: a role word never describes a number across it.
 const clauseBreak = new Set([...words('और aur and but लेकिन पर तथा फिर then ಮತ್ತು ಆದರೆ ನಂತರ'), '|']);
 // English role words come before their number ("got 500", "wage 600").
-const leadsNumber = words('got get received receive gave paid wage wages rate overtime ot advance deducted deduct cut earned earn earning earnings');
+const leadsNumber = words('got get received receive gave paid wage wages rate overtime ot advance deducted deduct cut earned earn earning earnings spent spend bought');
 // Nouns may sit on either side ("मज़दूरी 800", "800 की मज़दूरी"); other Hindi role words follow the number ("500 मिले").
 const eitherSide = new Set([...kw.wage, ...kw.overtime, ...kw.earn, ...kw.advance]);
 
@@ -364,7 +385,12 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   }
   if (has(tokens, kw.question)) {
     if (has(tokens, kw.earn)) return command('GET_EARNINGS', { employer_name, period_ref });
-    if (has(tokens, kw.pending) || tokens.some((token) => ['पैसा', 'पैसे', 'paisa', 'paise', 'money'].includes(token))) {
+    // "बाकी/owe" asks what an employer owes; "मेरे पास / left / spent" asks about the worker's own money.
+    const owed = tokens.some((token) => kw.pending.has(token) && !kw.cash.has(token));
+    if (!owed && !employer_name && (has(tokens, kw.spent) || has(tokens, kw.cash) || has(tokens, kw.money))) {
+      return command('GET_CASH', { period_ref });
+    }
+    if (has(tokens, kw.pending) || has(tokens, kw.money)) {
       return command('GET_PENDING', { employer_name });
     }
     return command('CLARIFY', { employer_name });
@@ -404,6 +430,11 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   // Every amount spoken must be used by the chosen intent, or the worker is asked.
   const only = (...allowed: Role[]) => roleOrder.every((role) => allowed.includes(role) || amounts[role] === undefined);
 
+  if (has(tokens, kw.spent)) {
+    const value = take(amounts.spent);
+    if (value === undefined || !only('spent')) return clarify();
+    return result('RECORD_EXPENSE', { spent_rupees: rupees(value), category: spendCategory(tokens), date_ref });
+  }
   if (has(tokens, kw.advance)) {
     const value = take(amounts.advance ?? amounts.paid);
     if (workCue || value === undefined || !only('advance', 'paid') || (amounts.advance !== undefined && amounts.paid !== undefined)) return clarify();
