@@ -85,7 +85,7 @@ export function EmployerDetailPage() {
     <div className="grid grid-cols-2 gap-2.5">
       <Button asChild><Link to="/entries/new" state={{ prefill: { employerId } } satisfies EntryState}><PencilLine />{t('move')}</Link></Button>
       <Button asChild variant="outline">
-        <Link to="/compare" state={{ employerId, month: latestStatement?.day.slice(0, 7) } satisfies CompareState}><Scale />{t('compareLink')}</Link>
+        <Link to="/compare" state={{ employerId, month: latestStatement?.day.slice(0, 7) } satisfies CompareState}><Scale />{t('compareShort')}</Link>
       </Button>
       <Button variant="quick" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today))}>
         <FileText />{t('downloadStatement')}</Button>
