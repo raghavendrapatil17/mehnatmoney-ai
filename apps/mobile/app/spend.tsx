@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSnackbar } from '@/components/snackbar';
+import { DatePickButton } from '@/components/date-pick';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Mic, PencilLine, Volume2, Wallet } from 'lucide-react-native';
@@ -25,6 +27,7 @@ export default function Spend() {
   const params = useLocalSearchParams<{ voice?: string }>();
   const spoken: SpendFields | undefined = params.voice ? JSON.parse(params.voice) : undefined;
   const { data, busy, saveEntry, setFlash } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const today = todayInKolkata();
   const yesterday = diaryDate('yesterday', today)!;
@@ -49,6 +52,7 @@ export default function Spend() {
     speak(reply, language);
     setFlash({ reply });
     router.back();
+    snackbar.show(t('entrySaved'), { label: t('undoAction'), onPress: () => router.push({ pathname: '/', params: { undo: '1' } }) });
   }
 
   function cancel() {
@@ -136,11 +140,12 @@ export default function Spend() {
     <View style={{ gap: 8 }}>
       <Txt variant="bodyStrong">{t('date')}</Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[today, yesterday].map((value) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: day === value }}
+        {[...new Set([today, yesterday, day])].map((value) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: day === value }}
           onPress={() => setDay(value)} style={[styles.day, day === value && styles.selected]}>
           <Text style={styles.label}>{formatDay(value, language, today)}</Text>
         </Pressable>)}
       </View>
+      <DatePickButton value={day} today={today} onChange={setDay} />
     </View>
     {invalid && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
     <Button label={t('review')} onPress={review} />

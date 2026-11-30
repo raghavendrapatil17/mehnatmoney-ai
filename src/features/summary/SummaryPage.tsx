@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Scale, Share2, Wallet } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, MessageCircle, Scale, Share2, Wallet } from 'lucide-react';
+import { sharePicture, summaryPicture } from '@/lib/shareImage';
+import { useSnackbar } from '@/components/Snackbar';
 import { categoryStyle } from '@/components/categories';
 import { spendingSummary } from '@core/money';
 import { cn } from '@/lib/utils';
@@ -26,6 +28,7 @@ export function SummaryPage() {
     .reduce((max, entry) => entry.day.slice(0, 7) > max ? entry.day.slice(0, 7) : max, '') || current;
   const [month, setMonth] = useState(latest);
   const [shared, setShared] = useState<'shared' | 'copied' | 'failed' | null>(null);
+  const snackbar = useSnackbar();
   if (!data) return <p>{t('loading')}</p>;
 
   const summary = monthSummary(data.entries, data.employers, month);
@@ -33,6 +36,22 @@ export function SummaryPage() {
   const money = (paise: number) => formatMoney(paise, language);
   const spending = spendingSummary(data.entries, month);
   const text = summaryText(language, month, summary, data.employers, data.balances);
+
+  async function sendPicture() {
+    const lines = summary.rows.flatMap((row) => {
+      const employer = data!.employers.find((item) => item.id === row.employerId);
+      return employer ? [t('shareRow', { employer: employer.name, days: row.days, earned: money(row.earned), received: money(row.received + row.advances) })] : [];
+    });
+    try {
+      const blob = await summaryPicture({ brand: t('brand'), month: formatMonth(month, language), headline: t('earnedAmount'),
+        amount: money(summary.total.earned), lines: [...lines, t('pendingNow') + ': ' + money(pending)], footer: t('shareFooter') });
+      await sharePicture(blob, text);
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') return;
+      snackbar.show(t('shareImageFailed'));
+      setShared(await shareSummary(text));
+    }
+  }
 
   function go(delta: number) {
     setShared(null);
@@ -99,6 +118,7 @@ export function SummaryPage() {
       <Button asChild variant="whatsapp">
         <a href={whatsappLink(text)} target="_blank" rel="noreferrer"><MessageCircle />{t('openWhatsApp')}</a>
       </Button>
+      <Button variant="whatsapp" onClick={() => void sendPicture()}><ImageIcon />{t('shareImage')}</Button>
       <Button variant="outline" onClick={() => void shareSummary(text).then(setShared)}><Share2 />{t('share')}</Button>
     </div>
     {shared === 'copied' && <Alert>{t('shareCopied')}</Alert>}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSnackbar } from '@/components/snackbar';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Mic, Volume2 } from 'lucide-react-native';
@@ -19,6 +20,7 @@ export default function Batch() {
   const params = useLocalSearchParams<{ drafts?: string }>();
   const drafts = useMemo(() => (params.drafts ? JSON.parse(params.drafts) : []) as EntryDraft[], [params.drafts]);
   const { data, busy, mode, saveEntry, setFlash } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const [saved, setSaved] = useState(0);
   const name = (draft: EntryDraft) => data?.employers.find((employer) => employer.id === draft.employerId)?.name ?? '';
@@ -50,6 +52,7 @@ export default function Batch() {
     speak(reply, language);
     setFlash({ notice: mode === 'connected' ? 'stored' : 'saved', reply });
     router.back();
+    snackbar.show(t('entrySaved'), { label: t('undoAction'), onPress: () => router.push({ pathname: '/', params: { undo: '1' } }) });
   }
 
   function cancel() {

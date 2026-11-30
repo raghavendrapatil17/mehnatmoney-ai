@@ -6,6 +6,7 @@ import { useLanguage } from '@/app/language';
 import { AmountRow, Chip, ConfirmActions, type Flash } from '@/components/diary';
 import { categoryStyle } from '@/components/categories';
 import { Alert } from '@/components/ui/alert';
+import { useSnackbar } from '@/components/Snackbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +29,7 @@ const newId = () => crypto.randomUUID();
 /** The worker's own spending: what it was for and how much, always confirmed before saving (rule 3). */
 export function SpendPage() {
   const { data, busy, saveEntry } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
   const spoken = (useLocation().state as SpendState | null)?.voice;
@@ -59,6 +61,7 @@ export function SpendPage() {
     const reply = t('replySaved') + ' ' + cashReply(language, cashInHand(saved.entries));
     speak(reply, language);
     navigate('/', { state: { reply } satisfies Flash });
+    snackbar.show(t('entrySaved'), { label: t('undoAction'), onClick: () => navigate('/', { state: { undo: true } }) });
   }
 
   if (draft) {

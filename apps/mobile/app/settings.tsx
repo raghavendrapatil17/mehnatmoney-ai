@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useSnackbar } from '@/components/snackbar';
 import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, Landmark, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react-native';
+import { Bell, BookOpenText, Landmark, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
 import { parsePaise } from '@core/demoLedger.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
@@ -11,7 +12,7 @@ import { useLock } from '@/state/lock';
 import { Lock } from 'lucide-react-native';
 import { languageNames, languages, t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
-import { diaryMonth } from '../../../../supabase/functions/_shared/diaryDates.ts';
+import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
 import { Avatar, Button, Card, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
@@ -22,6 +23,7 @@ import { colors, fonts, radius } from '@/theme';
 export default function Settings() {
   const { mode, data, busy, leave, addSample, clearDemo, deleteEverything, setFlash, saveProfile } = useDiary();
   const profile = data?.profile;
+  const snackbar = useSnackbar();
   const [goal, setGoal] = useState(profile?.goal ? paiseToInput(profile.goal) : '');
   const [goalError, setGoalError] = useState(false);
   const [notify, setNotifyState] = useState<Record<Kind, 'on' | 'off' | 'denied'>>({ daily: 'off', weekly: 'off', unpaid: 'off' });
@@ -41,7 +43,10 @@ export default function Settings() {
     const paise = value.trim() ? parsePaise(value) : 0;
     if (paise === null || !profile) return setGoalError(true);
     setGoalError(false);
-    if (await saveProfile({ ...profile, goal: paise })) setGoal(paise ? paiseToInput(paise) : '');
+    if (await saveProfile({ ...profile, goal: paise })) {
+      setGoal(paise ? paiseToInput(paise) : '');
+      snackbar.show(t('goalSaved'));
+    }
   }
   const { language, setLanguage } = useLanguage();
   const [confirming, setConfirming] = useState(false);
@@ -74,7 +79,7 @@ export default function Settings() {
   }
 
   return <Screen>
-    <TopBar title={t('settings')} />
+    <TopBar title={t('settings')} onBack={() => router.back()} />
     {profile && <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={profile.name || '?'} size={52} />
@@ -130,6 +135,7 @@ export default function Settings() {
             else void removeLock().then(lock.refresh).then(() => setFlash({ notice: 'lockOff' }));
           }} />
       </View>
+      {lock.enabled && <Button label={t('newPin')} variant="secondary" onPress={() => router.push('/lock-setup')} />}
       {lock.enabled && canFingerprint && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Txt variant="bodyStrong" style={{ flex: 1 }}>{t('useFingerprint')}</Txt>
         <Switch accessibilityLabel={t('useFingerprint')} value={fingerprint} trackColor={{ true: colors.primary }}
@@ -137,6 +143,7 @@ export default function Settings() {
       </View>}
     </Card>
 
+    <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
     <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
     <Button label={t('privacyTitle')} icon={ShieldCheck} variant="secondary" onPress={() => router.push('/privacy')} />
 

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { Bell, BookOpen, Landmark, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { Avatar } from '@/components/diary';
+import { useSnackbar } from '@/components/Snackbar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { parsePaise } from '@core/demoLedger';
@@ -25,6 +26,7 @@ import { resetGuide } from '@/features/home/Guide';
 export function SettingsPage() {
   const { mode, data, busy, leave, addSample, clearDemo, deleteEverything, saveProfile } = useDiary();
   const { language } = useLanguage();
+  const snackbar = useSnackbar();
   const profile = data?.profile;
   const [goal, setGoal] = useState(profile?.goal ? paiseToInput(profile.goal) : '');
   const [goalError, setGoalError] = useState(false);
@@ -36,7 +38,10 @@ export function SettingsPage() {
     const paise = value.trim() ? parsePaise(value) : 0;
     if (paise === null || !profile) return setGoalError(true);
     setGoalError(false);
-    if (await saveProfile({ ...profile, goal: paise })) setGoal(paise ? paiseToInput(paise) : '');
+    if (await saveProfile({ ...profile, goal: paise })) {
+      setGoal(paise ? paiseToInput(paise) : '');
+      snackbar.show(t('goalSaved'));
+    }
   }
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
@@ -91,6 +96,7 @@ export function SettingsPage() {
         {profile.goal > 0 && <p className="tabular m-0 font-semibold">{t('savingsGoal')}: {formatMoney(profile.goal, language)}</p>}
       </form>
     </Card>}
+    <Button asChild variant="outline"><Link to="/guide"><BookOpen />{t('featureGuide')}</Link></Button>
     <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>
     <Button asChild variant="outline"><Link to="/privacy"><ShieldCheck />{t('privacyTitle')}</Link></Button>
     <Card>

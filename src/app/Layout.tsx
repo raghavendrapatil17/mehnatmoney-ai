@@ -1,8 +1,10 @@
-import { CalendarDays, House, Mic, SlidersHorizontal, Users } from 'lucide-react';
+import { CalendarDays, House, Mic, Users, Wallet } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import type { Flash } from '@/components/diary';
 import { Toast } from '@/components/Toast';
+import { useSnackbar } from '@/components/Snackbar';
+import { languageNames } from '@/locales/i18n';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import { ConsentPage } from '@/features/consent/ConsentPage';
@@ -18,13 +20,15 @@ const tabs = [
   { to: '/employers', key: 'employers', icon: Users },
   null, // the raised microphone
   { to: '/summary', key: 'summaryNav', icon: CalendarDays },
-  { to: '/settings', key: 'settings', icon: SlidersHorizontal },
+  { to: '/money', key: 'moneyTab', icon: Wallet },
 ] as const;
 
 /**
  * Khata Green shell: one phone-width column (centred on a laptop), and a bottom bar with the
  * microphone raised in the middle. The listening screen takes the whole screen.
  */
+let lastLanguage: string | null = null;
+
 export function Layout() {
   const { mode, data, error, profileSkipped } = useDiary();
   const { language } = useLanguage();
@@ -32,6 +36,12 @@ export function Layout() {
   const flash = (location.state ?? {}) as Flash;
   const listening = location.pathname === '/voice';
 
+  const snackbar = useSnackbar();
+  useEffect(() => {
+    // Screens re-mount in the new language, so the last one shown is kept outside the component.
+    if (lastLanguage && lastLanguage !== language) snackbar.show(t('languageChanged', { language: languageNames[language] }));
+    lastLanguage = language;
+  }, [language, snackbar]);
   const [introSeen, setIntroSeen] = useState(() => localStorage.getItem(INTRO_KEY) === '1');
   const voice = data?.profile.voice ?? 'female';
   useEffect(() => setVoicePreference(voice), [voice]);

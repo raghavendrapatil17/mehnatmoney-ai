@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import Tabs, { type BottomTabBarProps } from 'expo-router/tabs';
-import { CalendarDays, House, Mic, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react-native';
+import { CalendarDays, House, Mic, Users, Wallet, type LucideIcon } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SECURITY_DONE } from '@/lib/lock';
 import { useDiary } from '@/state/diary';
 import { setVoicePreference } from '@/lib/speech';
 import { colors, fonts, shadow } from '@/theme';
@@ -12,7 +14,7 @@ const icons: Record<string, { icon: LucideIcon; label: string }> = {
   index: { icon: House, label: 'tabHome' },
   employers: { icon: Users, label: 'employers' },
   summary: { icon: CalendarDays, label: 'summaryNav' },
-  settings: { icon: SlidersHorizontal, label: 'settings' },
+  money: { icon: Wallet, label: 'moneyTab' },
 };
 
 /** Four tabs with the microphone raised in the middle, on every main screen. */
@@ -44,14 +46,20 @@ export default function TabsLayout() {
   const { mode, data, profileSkipped } = useDiary();
   const voice = data?.profile.voice ?? 'female';
   useEffect(() => setVoicePreference(voice), [voice]);
+  const [securityDone, setSecurityDone] = useState<boolean | null>(null);
+  useEffect(() => {
+    void AsyncStorage.getItem(SECURITY_DONE).then((value) => setSecurityDone(value === '1'));
+  }, [data?.profile.name, profileSkipped]);
   if (!mode) return <Redirect href="/consent" />;
   // A new diary first asks for the worker's name and mobile number (or "Skip for now").
   if (data && !data.profile.name && !profileSkipped) return <Redirect href="/profile?setup=1" />;
+  // Then the app lock and reminders, on by default (each can be left for later).
+  if (data && securityDone === false) return <Redirect href="/security" />;
   return <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
     <Tabs.Screen name="index" />
     <Tabs.Screen name="employers" />
     <Tabs.Screen name="summary" />
-    <Tabs.Screen name="settings" />
+    <Tabs.Screen name="money" />
   </Tabs>;
 }
 

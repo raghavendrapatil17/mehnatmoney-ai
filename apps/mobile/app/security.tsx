@@ -8,9 +8,8 @@ import { Button, Card, Screen, Txt } from '@/components/ui';
 import { setNotify } from '@/lib/reminder';
 import { useLock } from '@/state/lock';
 import { colors } from '@/theme';
-import { PinChooser } from './lock-setup';
-
-export const SECURITY_DONE = 'security-step-done';
+import { PinChooser } from '@/components/pin-chooser';
+import { SECURITY_DONE } from '@/lib/lock';
 
 /** First run, after the account: the app lock (6-digit PIN and fingerprint) and reminders, both on by default. */
 export default function Security() {

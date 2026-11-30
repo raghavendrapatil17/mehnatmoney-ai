@@ -5,6 +5,7 @@ import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Avatar, Chip, type Flash } from '@/components/diary';
 import { Button } from '@/components/ui/button';
+import { useSnackbar } from '@/components/Snackbar';
 import { draftFacts } from '@core/draft';
 import { balanceReply } from '@core/reply';
 import type { EntryDraft } from '@/lib/supabaseDiary';
@@ -17,6 +18,7 @@ export type BatchState = { drafts?: EntryDraft[] };
 /** Several entries from one sentence: each is shown, read aloud, and saved only after one Confirm (rule 3). */
 export function BatchPage() {
   const { data, busy, mode, saveEntry } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
   const drafts = (useLocation().state as BatchState | null)?.drafts ?? [];
@@ -50,6 +52,7 @@ export function BatchPage() {
     })].filter(Boolean).join(' ');
     speak(reply, language);
     navigate('/', { state: { notice: mode === 'connected' ? 'stored' : 'saved', reply } satisfies Flash });
+    snackbar.show(t('entrySaved'), { label: t('undoAction'), onClick: () => navigate('/', { state: { undo: true } }) });
   }
 
   return <section aria-labelledby="batch-title" className="flex flex-col gap-4">

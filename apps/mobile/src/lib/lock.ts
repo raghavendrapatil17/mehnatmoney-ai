@@ -4,6 +4,9 @@ import * as Crypto from 'expo-crypto';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 
+/** Set once the first-run security step (PIN and reminders) has been shown. */
+export const SECURITY_DONE = 'security-step-done';
+
 const PIN = 'lock-pin';
 const BIOMETRIC = 'lock-biometric';
 

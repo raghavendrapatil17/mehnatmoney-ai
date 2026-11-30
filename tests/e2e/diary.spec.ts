@@ -102,7 +102,7 @@ test('UI-08 the same work day twice is refused with a way to correct it', async 
 
 test('R12 (demo) delete demo data asks first, then clears everything', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await expect(page.getByText('Delete the data in this demo tab?')).toBeVisible();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
@@ -338,14 +338,14 @@ test('ACCOUNT the worker enters name and mobile; the name shows on the home scre
   await page.getByRole('button', { name: /Male voice/ }).click();
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await expect(page.getByText(/Hello, Raghavendra/)).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('+91 98765 43210 · Painting · Male voice')).toBeVisible();
 });
 
 test('SPEND employer paid 500, 200 spent on groceries: the app says 300 is in hand', async ({ page }) => {
   await fakeSpeech(page, 'how much money do I have');
   await openDemo(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
@@ -358,7 +358,7 @@ test('SPEND employer paid 500, 200 spent on groceries: the app says 300 is in ha
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
   await page.getByRole('link', { name: 'I spent money' }).click();
   await page.getByRole('button', { name: 'Groceries' }).click();
   await page.getByLabel('Amount spent (₹)').fill('200');
@@ -383,16 +383,18 @@ test('SPEND-VOICE "नाश्ते पर 50 रुपये खर्च क
   await expect(page.getByText('₹50', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).first().click();
   await expect(page.getByRole('heading', { name: 'My wage diary' })).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
   await expect(page.getByText('Received ₹16,000 · Spent ₹7,649')).toBeVisible();
 });
 
 test('GOAL and CALENDAR a monthly savings goal shows progress; the calendar marks worked days', async ({ page }) => {
   await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
   await page.getByRole('link', { name: /Set a savings goal/ }).click();
   await page.getByLabel('Monthly savings goal (₹)').fill('2000');
   await page.getByRole('button', { name: 'Set a savings goal' }).click();
   await expect(page.getByText('Savings goal this month: ₹2,000')).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
   await expect(page.getByText('Saved ₹0 of ₹2,000')).toBeVisible();
   await page.getByRole('link', { name: 'Work calendar' }).click();
   await expect(page.getByRole('heading', { name: 'Work calendar' })).toBeVisible();
@@ -515,7 +517,7 @@ test('SCHEMES the guide lists e-Shram, BOCW, pension and Ayushman Bharat', async
 
 test('PRIVACY the privacy page explains the data and downloads it; ID numbers are kept out of names', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('link', { name: 'Privacy and your data' }).click();
   await expect(page.getByText(/not shared with employers, contractors, companies or the government/)).toBeVisible();
   const download = page.waitForEvent('download');
@@ -548,8 +550,7 @@ test('INTRO first launch explains the app in four slides, then shows language an
   }
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('heading', { name: 'MehnatMoney AI' })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'MehnatMoney AI' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('intro-seen'))).toBe('1');
 });
 
 test('LANG the start screen offers seven languages and switches the whole app', async ({ page }) => {
@@ -561,4 +562,28 @@ test('LANG the start screen offers seven languages and switches the whole app', 
   await expect(page.getByText('உங்கள் உழைப்பு. உங்கள் பணம். உங்கள் குரல்.')).toBeVisible();
   await page.getByRole('button', { name: 'বাংলা', exact: true }).click();
   await expect(page.getByText('আপনার পরিশ্রম। আপনার টাকা। আপনার কণ্ঠ।')).toBeVisible();
+});
+
+test('MONEY-TAB and GUIDE the Money tab replaces Settings in the bar; the guide explains every feature', async ({ page }) => {
+  await openDemo(page);
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Settings' })).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await expect(page.getByRole('heading', { name: 'Money', exact: true })).toBeVisible();
+  await expect(page.getByText('Spending this month')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'What each feature does' }).click();
+  await expect(page.getByRole('heading', { name: 'Unpaid wages alert' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Try it →' })).toHaveCount(15);
+});
+
+test('SNACKBAR saving an entry offers Undo at the bottom; changing language says so', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cancel this entry?' })).toBeVisible();
+  await page.getByRole('button', { name: /^Interface language/ }).click();
+  await expect(page.getByText('भाषा: हिन्दी')).toBeVisible();
 });

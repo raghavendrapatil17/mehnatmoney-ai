@@ -1,5 +1,7 @@
 import '@/polyfills';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { languageNames, t, type Language } from '@core/i18n.ts';
+import { SnackbarProvider, useSnackbar } from '@/components/snackbar';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -39,7 +41,19 @@ function Routes() {
       <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
     </Stack>
     <FlashToast />
+    <LanguageSnack language={language} />
   </LockGate>;
+}
+
+/** "Language: தமிழ்" whenever the language changes (not on start-up). */
+function LanguageSnack({ language }: { language: Language }) {
+  const snackbar = useSnackbar();
+  const last = useRef(language);
+  useEffect(() => {
+    if (last.current !== language) snackbar.show(t('languageChanged', { language: languageNames[language] }));
+    last.current = language;
+  }, [language, snackbar]);
+  return null;
 }
 
 export default function RootLayout() {
@@ -48,7 +62,9 @@ export default function RootLayout() {
       <LanguageProvider>
         <DiaryProvider>
           <StatusBar style="dark" />
-          <Routes />
+          <SnackbarProvider>
+            <Routes />
+          </SnackbarProvider>
         </DiaryProvider>
       </LanguageProvider>
     </QueryClientProvider>

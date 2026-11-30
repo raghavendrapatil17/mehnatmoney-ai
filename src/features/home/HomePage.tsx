@@ -1,15 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import {
-  Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, Clock, HandCoins, MessageCircleQuestion, Mic, PencilLine, PiggyBank,
-  Repeat, Scale, Undo2, Wallet,
-} from 'lucide-react';
+import { Banknote, BriefcaseBusiness, CalendarDays, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Scale, Undo2 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
-import { cashInHand, savingsProgress } from '@core/money';
 import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights';
 import { whatsappLink } from '@core/share';
-import { AlarmClock, Landmark, MessageCircle, Volume2 } from 'lucide-react';
-import { cashReply } from '@core/reply';
+import { AlarmClock, BookOpenText, Landmark, MessageCircle, Settings, Volume2 } from 'lucide-react';
 import { speak } from '@/lib/speech';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
@@ -34,6 +29,11 @@ export function HomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [confirmUndo, setConfirmUndo] = useState(Boolean((location.state as { undo?: boolean } | null)?.undo));
+  // "Undo" in the snackbar can arrive while Home is already open.
+  const undoAsked = Boolean((location.state as { undo?: boolean } | null)?.undo);
+  useEffect(() => {
+    if (undoAsked) setConfirmUndo(true);
+  }, [undoAsked, location.key]);
   if (!data) return <p>{t('loading')}</p>;
 
   const money = (paise: number) => formatMoney(paise, language);
@@ -47,10 +47,8 @@ export function HomePage() {
   const received = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month)
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
-  const cash = cashInHand(data.entries);
   const week = weekSummary(data.entries, today);
   const late = overdueEmployers(data, today);
-  const goal = savingsProgress(data.entries, month, data.profile.goal);
   const repeat = repeatableYesterday(data.entries, today, yesterday)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
   const workedToday = new Set(data.entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === today)
@@ -77,8 +75,12 @@ export function HomePage() {
           <h1 className="m-0 truncate text-xl leading-tight font-bold">{t('myDiary')}</h1>
         </div>
       </div>
-      <button type="button" onClick={() => setLanguage(next)} aria-label={t('language') + ': ' + languageNames[next]}
-        className="h-11 shrink-0 rounded-full border bg-card px-3 text-base font-semibold">{languageNames[language]}</button>
+      <div className="flex shrink-0 items-center gap-2">
+        <button type="button" onClick={() => setLanguage(next)} aria-label={t('language') + ': ' + languageNames[next]}
+          className="h-11 rounded-full border bg-card px-3 text-base font-semibold">{languageNames[language]}</button>
+        <Link to="/settings" aria-label={t('settings')} className="grid size-11 place-items-center rounded-full border bg-card text-foreground">
+          <Settings aria-hidden="true" className="size-5" /></Link>
+      </div>
     </header>
 
     <Guide />
@@ -129,43 +131,9 @@ export function HomePage() {
       </div>
     </section>
 
-    <section aria-labelledby="cash-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand"><Wallet className="size-6" /></span>
-        <div className="min-w-0 flex-1">
-          <h2 id="cash-title" className="m-0 text-base font-semibold text-muted-foreground">{t('moneyInHand')}</h2>
-          <p className={cn('tabular m-0 text-[28px] leading-tight font-bold', cash.inHand < 0 && 'text-destructive')}>
-            {(cash.inHand < 0 ? '−' : '') + money(Math.abs(cash.inHand))}</p>
-          <p className="tabular m-0 text-sm text-muted-foreground">{t('moneyInHandNote', { received: money(cash.received), spent: money(cash.spent) })}</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button asChild variant="quick" className={quick}><Link to="/spend"><Wallet />{t('spendButton')}</Link></Button>
-        <Button variant="quick" className={quick} onClick={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)}>
-          <MessageCircleQuestion />{t('askMoney')}</Button>
-      </div>
-    </section>
-
-    <Link to="/settings#goal" className="flex flex-col gap-2.5 rounded-2xl border bg-card p-4 text-foreground no-underline shadow-sm">
-      <span className="flex items-center gap-3">
-        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-marigold-soft text-on-marigold-soft"><PiggyBank className="size-6" /></span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-semibold text-muted-foreground">{t(goal.goal ? 'savingsGoal' : 'setGoal')}</span>
-          <span className="tabular text-lg font-bold">{goal.goal ? t('goalProgress', { saved: money(Math.max(goal.saved, 0)), goal: money(goal.goal) }) : t('noGoal')}</span>
-        </span>
-        <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
-      </span>
-      {goal.goal > 0 && <>
-        <span aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-muted">
-          <span className={cn('block h-full rounded-full', goal.reached ? 'bg-settled' : 'bg-marigold')} style={{ width: goal.percent + '%' }} />
-        </span>
-        <span className="text-sm font-semibold text-muted-foreground">
-          {goal.reached ? t('goalReached') : t('goalLeft', { amount: money(goal.left) })} · {goal.percent}%</span>
-      </>}
-    </Link>
 
     <nav aria-label={t('quickLinks')} className="grid grid-cols-2 gap-2">
-      {([['/calendar', CalendarDays, 'calendar'], ['/summary', PiggyBank, 'spendingThisMonth'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
+      {([['/calendar', CalendarDays, 'calendar'], ['/guide', BookOpenText, 'featureGuide'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
         .map(([to, Icon, key]) => <Link key={to} to={to}
           className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 text-center text-sm leading-tight font-semibold text-foreground no-underline shadow-sm">
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-secondary text-primary"><Icon className="size-5" /></span>

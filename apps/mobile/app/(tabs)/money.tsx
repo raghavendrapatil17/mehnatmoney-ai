@@ -1,0 +1,113 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { CalendarDays, ChevronRight, MessageCircleQuestion, PiggyBank, Wallet } from 'lucide-react-native';
+import { t } from '@core/i18n.ts';
+import { todayInKolkata } from '@core/demoLedger.ts';
+import { formatDay } from '@core/dates.ts';
+import { formatMoney } from '@core/format.ts';
+import { cashInHand, savingsProgress, spendingSummary } from '@core/money.ts';
+import { cashReply } from '@core/reply.ts';
+import { categoryStyle } from '@/components/categories';
+import { Button, Card, Screen, TopBar, Txt } from '@/components/ui';
+import { speak } from '@/lib/speech';
+import { useDiary } from '@/state/diary';
+import { useLanguage } from '@/state/language';
+import { colors } from '@/theme';
+
+/** The Money tab: money in hand, the savings goal, this month's spending by category, and recent spending. */
+export default function Money() {
+  const { data } = useDiary();
+  const { language } = useLanguage();
+  if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
+  const money = (paise: number) => formatMoney(paise, language);
+  const today = todayInKolkata();
+  const month = today.slice(0, 7);
+  const cash = cashInHand(data.entries);
+  const goal = savingsProgress(data.entries, month, data.profile.goal);
+  const spending = spendingSummary(data.entries, month);
+  const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
+
+  return <Screen>
+    <TopBar title={t('moneyTab')} />
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={[styles.squareIcon, { backgroundColor: colors.brandSoft, width: 48, height: 48 }]}><Wallet color={colors.brand} size={24} /></View>
+        <View style={{ flex: 1 }}>
+          <Txt variant="label">{t('moneyInHand')}</Txt>
+          <Txt variant="amountM" style={[{ fontSize: 28, lineHeight: 34 }, cash.inHand < 0 && { color: colors.danger }]}>
+            {(cash.inHand < 0 ? '− ' : '') + money(Math.abs(cash.inHand))}</Txt>
+          <Txt variant="small">{t('moneyInHandNote', { received: money(cash.received), spent: money(cash.spent) })}</Txt>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button stacked variant="quick" icon={Wallet} label={t('spendButton')} style={{ flex: 1 }} onPress={() => router.push('/spend')} />
+        <Button stacked variant="quick" icon={MessageCircleQuestion} label={t('askMoney')} style={{ flex: 1 }}
+          onPress={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)} />
+      </View>
+    </Card>
+
+    <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[styles.squareIcon, { backgroundColor: colors.marigoldSoft, width: 48, height: 48 }]}><PiggyBank color={colors.onMarigoldSoft} size={24} /></View>
+          <View style={{ flex: 1 }}>
+            <Txt variant="label">{t(goal.goal ? 'savingsGoal' : 'setGoal')}</Txt>
+            <Txt variant="bodyStrong">{goal.goal ? t('goalProgress', { saved: money(Math.max(goal.saved, 0)), goal: money(goal.goal) }) : t('noGoal')}</Txt>
+          </View>
+          <ChevronRight color={colors.muted} size={20} />
+        </View>
+        {goal.goal > 0 && <>
+          <View style={styles.track}><View style={[styles.fill, { width: `${goal.percent}%`, backgroundColor: goal.reached ? colors.settled : colors.marigold }]} /></View>
+          <Txt variant="small">{(goal.reached ? t('goalReached') : t('goalLeft', { amount: money(goal.left) })) + ' · ' + goal.percent + '%'}</Txt>
+        </>}
+      </Card>
+    </Pressable>
+
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Txt variant="heading">{t('spendingThisMonth')}</Txt>
+        <Txt variant="amountM">{money(spending.total)}</Txt>
+      </View>
+      {spending.total === 0 ? <Txt variant="small">{t('noSpending')}</Txt> : spending.byCategory.map(([category, amount]) => {
+        const style = categoryStyle[category];
+        return <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={[styles.round, { backgroundColor: style.bg }]}><style.icon color={style.fg} size={18} /></View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Txt variant="bodyStrong">{t('cat_' + category)}</Txt><Txt variant="bodyStrong">{money(amount)}</Txt>
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, { backgroundColor: style.bar, width: `${Math.max(4, Math.round(amount * 100 / spending.total))}%` }]} />
+            </View>
+          </View>
+        </View>;
+      })}
+    </Card>
+
+    {recent.length > 0 && <Card style={{ gap: 0 }}>
+      <Txt variant="heading" style={{ marginBottom: 6 }}>{t('history')}</Txt>
+      {recent.map((entry, index) => {
+        const style = categoryStyle[entry.category ?? 'other'];
+        return <View key={entry.id} style={[styles.row, index < recent.length - 1 && styles.rowLine]}>
+          <View style={[styles.round, { backgroundColor: style.bg }]}><style.icon color={style.fg} size={18} /></View>
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">{t('cat_' + (entry.category ?? 'other'))}</Txt>
+            <Txt variant="small">{formatDay(entry.day, language, today)}{entry.sample ? ' · ' + t('sample') : ''}</Txt>
+          </View>
+          <Txt variant="bodyStrong">− {money(entry.amount)}</Txt>
+        </View>;
+      })}
+    </Card>}
+
+    <Button label={t('calendar')} icon={CalendarDays} variant="secondary" onPress={() => router.push('/calendar')} />
+  </Screen>;
+}
+
+const styles = StyleSheet.create({
+  squareIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 10, borderRadius: 5, backgroundColor: colors.ground, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
+});

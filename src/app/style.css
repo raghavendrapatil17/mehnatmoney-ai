@@ -101,3 +101,8 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
 .toast-in { animation: toast-in 220ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .toast-in { animation: none; } }
+
+/* Snackbars rise from the bottom. */
+@keyframes snack-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.snack-in { animation: snack-in 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .snack-in { animation: none; } }

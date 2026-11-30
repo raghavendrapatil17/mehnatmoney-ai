@@ -7,6 +7,7 @@ import { parsePaise } from '@core/demoLedger';
 import { paiseToInput } from '@core/format';
 import { Gavel, Save } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { useSnackbar } from '@/components/Snackbar';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { printHtml } from '@/lib/print';
@@ -26,6 +27,7 @@ import { t } from '@/locales/i18n';
 export function EmployerDetailPage() {
   const { id = '' } = useParams();
   const { data, busy, undo, saveTerms } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
   const [cancelling, setCancelling] = useState<Entry | null>(null);
@@ -103,7 +105,7 @@ export function EmployerDetailPage() {
       const paise = cut.trim() ? parsePaise(cut) : 0;
       if (paise === null) return setTermsError(true);
       setTermsError(false);
-      void saveTerms(employerId, period, paise || undefined);
+      void saveTerms(employerId, period, paise || undefined).then((saved) => { if (saved) snackbar.show(t('termsSaved')); });
     }}>
       <h2 className="m-0 text-lg font-bold">{t('payTerms')}</h2>
       <fieldset className="m-0 border-0 p-0">

@@ -1,0 +1,105 @@
+import { Link } from 'react-router';
+import { CalendarDays, ChevronRight, MessageCircleQuestion, PiggyBank, Wallet } from 'lucide-react';
+import { useDiary } from '@/app/diary';
+import { useLanguage } from '@/app/language';
+import { categoryStyle } from '@/components/categories';
+import { Button } from '@/components/ui/button';
+import { todayInKolkata } from '@core/demoLedger';
+import { formatDay } from '@core/dates';
+import { formatMoney } from '@core/format';
+import { cashInHand, savingsProgress, spendingSummary } from '@core/money';
+import { cashReply } from '@core/reply';
+import { speak } from '@/lib/speech';
+import { cn } from '@/lib/utils';
+import { t } from '@/locales/i18n';
+
+const quick = 'h-auto min-h-16 flex-col gap-0.5 px-1 text-center whitespace-normal text-sm leading-tight';
+
+/** The Money tab: money in hand, the savings goal, this month's spending by category, and recent spending. */
+export function MoneyPage() {
+  const { data } = useDiary();
+  const { language } = useLanguage();
+  if (!data) return <p>{t('loading')}</p>;
+  const money = (paise: number) => formatMoney(paise, language);
+  const today = todayInKolkata();
+  const month = today.slice(0, 7);
+  const cash = cashInHand(data.entries);
+  const goal = savingsProgress(data.entries, month, data.profile.goal);
+  const spending = spendingSummary(data.entries, month);
+  const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
+
+  return <>
+    <h1 className="m-0 text-2xl font-bold">{t('moneyTab')}</h1>
+    <section aria-labelledby="cash-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand"><Wallet className="size-6" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="cash-title" className="m-0 text-base font-semibold text-muted-foreground">{t('moneyInHand')}</h2>
+          <p className={cn('tabular m-0 text-[28px] leading-tight font-bold', cash.inHand < 0 && 'text-destructive')}>
+            {(cash.inHand < 0 ? '−' : '') + money(Math.abs(cash.inHand))}</p>
+          <p className="tabular m-0 text-sm text-muted-foreground">{t('moneyInHandNote', { received: money(cash.received), spent: money(cash.spent) })}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button asChild variant="quick" className={quick}><Link to="/spend"><Wallet />{t('spendButton')}</Link></Button>
+        <Button variant="quick" className={quick} onClick={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)}>
+          <MessageCircleQuestion />{t('askMoney')}</Button>
+      </div>
+    </section>
+
+    <Link to="/settings#goal" className="flex flex-col gap-2.5 rounded-2xl border bg-card p-4 text-foreground no-underline shadow-sm">
+      <span className="flex items-center gap-3">
+        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-marigold-soft text-on-marigold-soft"><PiggyBank className="size-6" /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-base font-semibold text-muted-foreground">{t(goal.goal ? 'savingsGoal' : 'setGoal')}</span>
+          <span className="tabular text-lg font-bold">{goal.goal ? t('goalProgress', { saved: money(Math.max(goal.saved, 0)), goal: money(goal.goal) }) : t('noGoal')}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+      </span>
+      {goal.goal > 0 && <>
+        <span aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-muted">
+          <span className={cn('block h-full rounded-full', goal.reached ? 'bg-settled' : 'bg-marigold')} style={{ width: goal.percent + '%' }} />
+        </span>
+        <span className="text-sm font-semibold text-muted-foreground">
+          {goal.reached ? t('goalReached') : t('goalLeft', { amount: money(goal.left) })} · {goal.percent}%</span>
+      </>}
+    </Link>
+
+    <section aria-labelledby="spend-month" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="spend-month" className="m-0 text-lg font-bold">{t('spendingThisMonth')}</h2>
+        <span className="tabular text-xl font-bold">{money(spending.total)}</span>
+      </div>
+      {spending.total === 0 ? <p className="m-0 text-muted-foreground">{t('noSpending')}</p>
+        : <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{spending.byCategory.map(([category, amount]) => {
+          const style = categoryStyle[category];
+          return <li key={category} className="flex items-center gap-3">
+            <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full', style.tone)}><style.icon className="size-4.5" /></span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex justify-between gap-2 text-[15px] font-semibold"><span>{t('cat_' + category)}</span><span className="tabular">{money(amount)}</span></span>
+              <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+                <span className={cn('block h-full rounded-full', style.bar)} style={{ width: Math.max(4, Math.round(amount * 100 / spending.total)) + '%' }} />
+              </span>
+            </span>
+          </li>;
+        })}</ul>}
+    </section>
+
+    {recent.length > 0 && <section aria-labelledby="spend-recent" className="flex flex-col gap-1 rounded-2xl border bg-card p-4 shadow-sm">
+      <h2 id="spend-recent" className="m-0 mb-1 text-lg font-bold">{t('history')}</h2>
+      <ul className="m-0 flex list-none flex-col p-0">{recent.map((entry) => {
+        const style = categoryStyle[entry.category ?? 'other'];
+        return <li key={entry.id} className="flex items-center gap-3 border-b py-2.5 last:border-0">
+          <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full', style.tone)}><style.icon className="size-4.5" /></span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">{t('cat_' + (entry.category ?? 'other'))}</span>
+            <span className="text-sm text-muted-foreground">{formatDay(entry.day, language, today)}{entry.sample ? ' · ' + t('sample') : ''}</span>
+          </span>
+          <span className="tabular font-bold">−{money(entry.amount)}</span>
+        </li>;
+      })}</ul>
+    </section>}
+
+    <Button asChild variant="outline"><Link to="/calendar"><CalendarDays />{t('calendar')}</Link></Button>
+  </>;
+}

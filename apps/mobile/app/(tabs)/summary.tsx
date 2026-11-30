@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Share2, Wallet } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Share2, Wallet } from 'lucide-react-native';
+import { useRef, type ComponentRef } from 'react';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import { Logo } from '@/components/logo';
+import { useSnackbar } from '@/components/snackbar';
 import { spendingSummary } from '@core/money.ts';
 import { categoryStyle } from '@/components/categories';
 import { t } from '@core/i18n.ts';
@@ -22,6 +27,8 @@ export default function Summary() {
   const latest = data?.entries.filter((entry) => !entry.voided && entry.day.slice(0, 7) <= current)
     .reduce((max, entry) => entry.day.slice(0, 7) > max ? entry.day.slice(0, 7) : max, '') || current;
   const [month, setMonth] = useState(latest);
+  const card = useRef<ComponentRef<typeof View>>(null);
+  const snackbar = useSnackbar();
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
 
   const money = (paise: number) => formatMoney(paise, language);
@@ -58,6 +65,18 @@ export default function Summary() {
     </View>
   </Card>;
 
+  /** The summary card as a picture, shared to WhatsApp (or any app the worker picks). Falls back to the text. */
+  async function sendPicture() {
+    try {
+      const uri = await captureRef(card as unknown as Parameters<typeof captureRef>[0], { format: 'png', quality: 1 });
+      if (!await Sharing.isAvailableAsync()) throw new Error('sharing unavailable');
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('shareTitle', { month: formatMonth(month, language) }) });
+    } catch {
+      snackbar.show(t('shareImageFailed'));
+      await send();
+    }
+  }
+
   async function send() {
     try {
       await Share.share({ message: text });
@@ -78,6 +97,11 @@ export default function Summary() {
       </Pressable>
     </View>} />
 
+    <View ref={card} collapsable={false} style={{ gap: 10, backgroundColor: colors.ground }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Logo size={32} /><Txt variant="bodyStrong" style={{ color: colors.primary, flex: 1 }}>{t('brand')}</Txt>
+      <Txt variant="bodyStrong">{formatMonth(month, language)}</Txt>
+    </View>
     <View style={styles.hero}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
@@ -91,6 +115,7 @@ export default function Summary() {
         <Txt style={{ color: '#FFFFFF' }}>{money(paid)} {t('received')}</Txt>
         <Txt style={{ color: '#FFFFFF' }}>{money(Math.max(summary.total.expected - paid, 0))} {t('pendingShort')}</Txt>
       </View>
+    </View>
     </View>
 
     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -126,7 +151,8 @@ export default function Summary() {
       </Card>;
     })}
 
-    <Button label={t('share')} icon={Share2} variant="whatsapp" onPress={() => void send()} />
+    <Button label={t('shareImage')} icon={ImageIcon} variant="whatsapp" onPress={() => void sendPicture()} />
+    <Button label={t('share')} icon={Share2} variant="secondary" onPress={() => void send()} />
   </Screen>;
 }
 

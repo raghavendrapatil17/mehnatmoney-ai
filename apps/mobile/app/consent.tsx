@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { INTRO_KEY, Intro } from '@/components/intro';
 import { Logo } from '@/components/logo';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -22,24 +24,33 @@ export default function Consent() {
   const { busy, checking, error, connect, startDemo } = useDiary();
   const { language, setLanguage } = useLanguage();
   const [agreed, setAgreed] = useState(false);
+  const [introSeen, setIntroSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    void AsyncStorage.getItem(INTRO_KEY).then((value) => setIntroSeen(value === '1'));
+  }, []);
   const waiting = busy || checking;
 
   async function start() {
     if (await connect(language)) router.replace('/');
   }
 
-  return <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.ground }}>
+  if (introSeen === null) return null;
+  if (!introSeen) return <Intro onDone={() => setIntroSeen(true)} />;
+
+  return <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.card }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
       <SafeAreaView edges={['top']} style={styles.hero}>
-        <View style={{ marginTop: 16 }}><Logo size={60} framed /></View>
-        <Txt variant="title" style={{ color: '#FFFFFF', fontSize: 32, lineHeight: 38 }} accessibilityRole="header">{t('brand')}</Txt>
-        <Txt style={{ color: colors.onPrimarySoft }}>{t('tagline')}</Txt>
+        <Logo size={64} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title" style={{ color: colors.primary, fontSize: 30, lineHeight: 36 }} accessibilityRole="header">{t('brand')}</Txt>
+          <Txt variant="small">{t('tagline')}</Txt>
+        </View>
       </SafeAreaView>
 
       <View style={{ padding: 20, gap: 18 }}>
         <View style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel={t('chooseLanguage')}>
           <Txt variant="label">{t('chooseLanguage')}</Txt>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {languages.map((item) => {
               const selected = item === language;
               return <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setLanguage(item)}
@@ -74,12 +85,12 @@ export default function Consent() {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingBottom: 28, paddingTop: 24, gap: 10, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 },
   logo: { width: 56, height: 56, borderRadius: 16, backgroundColor: colors.marigold, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   logoText: { fontFamily: fonts.bold, fontSize: 30, color: colors.ink, lineHeight: 36 },
-  language: { flex: 1, height: 64, borderRadius: radius.button, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  language: { width: '31.5%', height: 56, borderRadius: radius.button, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   languageSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  languageText: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
+  languageText: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink },
   promiseIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   agree: { minHeight: 60, borderRadius: radius.button, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

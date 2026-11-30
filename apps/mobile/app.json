@@ -58,7 +58,8 @@
           "faceIDPermission": "MehnatMoney uses Face ID to unlock your diary."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": false

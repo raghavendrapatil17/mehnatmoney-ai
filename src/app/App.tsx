@@ -16,7 +16,10 @@ import { ProfilePage } from '@/features/profile/ProfilePage';
 import { BatchPage } from '@/features/entries/BatchPage';
 import { SchemesPage } from '@/features/schemes/SchemesPage';
 import { PrivacyPage } from '@/features/privacy/PrivacyPage';
+import { MoneyPage } from '@/features/money/MoneyPage';
+import { GuidePage } from '@/features/guide/GuidePage';
 import { DiaryProvider } from './diary';
+import { SnackbarProvider } from '@/components/Snackbar';
 import { LanguageContext } from './language';
 import { Layout } from './Layout';
 
@@ -33,6 +36,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
 
   return <QueryClientProvider client={queryClient}>
     <LanguageContext.Provider value={languageValue}>
+      <SnackbarProvider>
       <BrowserRouter>
         <DiaryProvider>
           {/* key re-renders every screen in the new language */}
@@ -52,11 +56,14 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="entries/batch" element={<BatchPage />} />
               <Route path="schemes" element={<SchemesPage />} />
               <Route path="privacy" element={<PrivacyPage />} />
+              <Route path="money" element={<MoneyPage />} />
+              <Route path="guide" element={<GuidePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </DiaryProvider>
       </BrowserRouter>
+      </SnackbarProvider>
     </LanguageContext.Provider>
   </QueryClientProvider>;
 }

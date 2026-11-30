@@ -5,6 +5,7 @@ import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { AmountRow, Avatar, Chip, ConfirmActions, EmployerPicker, type Flash } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
+import { useSnackbar } from '@/components/Snackbar';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -40,6 +41,7 @@ export type EntryState = {
 /** R6 and R7: every record type by hand or from a voice draft, always confirmed before saving. */
 export function EntryPage() {
   const { data, busy, mode, saveEntry } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
   const state = (useLocation().state ?? {}) as EntryState;
@@ -112,6 +114,7 @@ export function EntryPage() {
     const reply = stored ? savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }) : undefined;
     if (reply && draft.source === 'voice') speak(reply, language);
     navigate('/', { state: { notice: mode === 'connected' ? 'stored' : 'saved', reply } satisfies Flash });
+    snackbar.show(t('entrySaved'), { label: t('undoAction'), onClick: () => navigate('/', { state: { undo: true } }) });
   }
 
   function cancel() {

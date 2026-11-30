@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSnackbar } from '@/components/snackbar';
+import { DatePickButton } from '@/components/date-pick';
 import { parsePaise } from '@core/demoLedger.ts';
 import { overtimePay, parseUnits, payBases, type PayBasis } from '@core/wages.ts';
 import { formatUnits } from '@core/draft.ts';
@@ -8,7 +10,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Mic, PencilLine, UserPlus, Volume2 } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata, type Attendance } from '@core/demoLedger.ts';
-import { formatDay, parseDayMonth } from '@core/dates.ts';
+import { formatDay } from '@core/dates.ts';
 import { balanceAfter, buildDraft, draftFacts } from '@core/draft.ts';
 import type { EntryDraft } from '@core/diaryApi.ts';
 import { formatMoney, formatMonth, shiftMonth } from '@core/format.ts';
@@ -39,6 +41,7 @@ export default function Entry() {
   const voice = useMemo(() => parse<VoiceEntryFields>(params.voice), [params.voice]);
   const prefill = useMemo(() => parse<Prefill>(params.prefill) ?? {}, [params.prefill]);
   const { data, busy, mode, saveEntry, setFlash } = useDiary();
+  const snackbar = useSnackbar();
   const { language } = useLanguage();
   const today = todayInKolkata();
   const employers = data?.employers.filter((employer) => !employer.archived) ?? [];
@@ -76,6 +79,7 @@ export default function Entry() {
     if (reply) speak(reply, language);
     setFlash({ notice: mode === 'connected' ? 'stored' : 'saved', reply });
     router.back();
+    snackbar.show(t('entrySaved'), { label: t('undoAction'), onPress: () => router.push({ pathname: '/', params: { undo: '1' } }) });
   }
 
   function cancel() {
@@ -186,8 +190,7 @@ export default function Entry() {
         : <>
           <Choice label={t('date')} value={day} onChange={setDay}
             options={uniqueDays.map((value) => ({ value, label: formatDay(value, language, today) }))} />
-          <Field label={t('otherDate')} hint={t('otherDateHint')} keyboardType="numbers-and-punctuation" placeholder="5/11"
-            onChangeText={(text) => { const picked = parseDayMonth(text, today); if (picked) setDay(picked); }} />
+          <DatePickButton value={day} today={today} onChange={setDay} />
         </>}
       {includesWork && <Choice label={t('attendance')} value={attendance} columns={3} onChange={setAttendance}
         options={(['full', 'half', 'absent'] as const).map((value) => ({ value, label: t(value) }))} />}

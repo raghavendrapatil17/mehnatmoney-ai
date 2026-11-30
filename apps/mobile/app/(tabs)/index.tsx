@@ -2,18 +2,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, Clock, HandCoins, MessageCircleQuestion, Mic, PencilLine, PiggyBank,
-  Repeat, Scale, Undo2, Wallet,
+  Banknote, BriefcaseBusiness, CalendarDays, Check, Clock, HandCoins, Mic, PencilLine,
+  Repeat, Scale, Undo2,
 } from 'lucide-react-native';
-import { cashInHand, savingsProgress } from '@core/money.ts';
 import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights.ts';
 import { whatsappLink } from '@core/share.ts';
 import { Linking } from 'react-native';
-import { AlarmClock, CloudOff, Landmark, MessageCircle, Volume2 } from 'lucide-react-native';
+import { AlarmClock, BookOpenText, CloudOff, Landmark, MessageCircle, Settings, Volume2 } from 'lucide-react-native';
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { scheduleUnpaid } from '@/lib/reminder';
-import { cashReply } from '@core/reply.ts';
 import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
 import { languageNames, languages, t } from '@core/i18n.ts';
@@ -65,10 +63,8 @@ export default function Home() {
   const received = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month)
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
-  const cash = cashInHand(data.entries);
   const week = weekSummary(data.entries, today);
   const late = overdueEmployers(data, today);
-  const goal = savingsProgress(data.entries, month, data.profile.goal);
   const repeat = repeatableYesterday(data.entries, today, diaryDate('yesterday', today)!)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
   const workedToday = new Set(data.entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === today)
@@ -92,9 +88,14 @@ export default function Home() {
           <Txt variant="heading" numberOfLines={1}>{t('myDiary')}</Txt>
         </View>
       </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('language')} onPress={() => setLanguage(languages[(languages.indexOf(language) + 1) % languages.length])} style={styles.langPill}>
         <Txt variant="bodyStrong">{languageNames[language]}</Txt>
       </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('settings')} onPress={() => router.push('/settings')} style={styles.gear}>
+        <Settings color={colors.ink} size={22} />
+      </Pressable>
+      </View>
     </View>
 
     {(offline || waiting > 0) && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 10, alignItems: 'center',
@@ -151,42 +152,9 @@ export default function Home() {
       </View>
     </Card>
 
-    <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={[styles.squareIcon, { backgroundColor: colors.brandSoft, width: 48, height: 48 }]}><Wallet color={colors.brand} size={24} /></View>
-        <View style={{ flex: 1 }}>
-          <Txt variant="label">{t('moneyInHand')}</Txt>
-          <Txt variant="amountM" style={[{ fontSize: 28, lineHeight: 34 }, cash.inHand < 0 && { color: colors.danger }]}>
-            {(cash.inHand < 0 ? '− ' : '') + money(Math.abs(cash.inHand))}</Txt>
-          <Txt variant="small">{t('moneyInHandNote', { received: money(cash.received), spent: money(cash.spent) })}</Txt>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button stacked variant="quick" icon={Wallet} label={t('spendButton')} style={{ flex: 1 }} onPress={() => router.push('/spend')} />
-        <Button stacked variant="quick" icon={MessageCircleQuestion} label={t('askMoney')} style={{ flex: 1 }}
-          onPress={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)} />
-      </View>
-    </Card>
-
-    <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}>
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={[styles.squareIcon, { backgroundColor: colors.marigoldSoft, width: 48, height: 48 }]}><PiggyBank color={colors.onMarigoldSoft} size={24} /></View>
-          <View style={{ flex: 1 }}>
-            <Txt variant="label">{t(goal.goal ? 'savingsGoal' : 'setGoal')}</Txt>
-            <Txt variant="bodyStrong">{goal.goal ? t('goalProgress', { saved: money(Math.max(goal.saved, 0)), goal: money(goal.goal) }) : t('noGoal')}</Txt>
-          </View>
-          <ChevronRight color={colors.muted} size={20} />
-        </View>
-        {goal.goal > 0 && <>
-          <View style={styles.track}><View style={[styles.fill, { width: `${goal.percent}%`, backgroundColor: goal.reached ? colors.settled : colors.marigold }]} /></View>
-          <Txt variant="small">{(goal.reached ? t('goalReached') : t('goalLeft', { amount: money(goal.left) })) + ' · ' + goal.percent + '%'}</Txt>
-        </>}
-      </Card>
-    </Pressable>
 
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {([['/calendar', CalendarDays, 'calendar'], ['/summary', PiggyBank, 'spendingThisMonth'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
+      {([['/calendar', CalendarDays, 'calendar'], ['/guide', BookOpenText, 'featureGuide'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
         .map(([to, Icon, key]) => <Pressable key={to} accessibilityRole="button" onPress={() => router.push(to)} style={styles.quickLink}>
           <View style={styles.quickIcon}><Icon color={colors.primary} size={20} /></View>
           <Txt variant="label" style={{ color: colors.ink, textAlign: 'center' }}>{t(key)}</Txt>
@@ -275,6 +243,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6,
   },
   quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  gear: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   langPill: { minHeight: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, justifyContent: 'center' },
   hero: { backgroundColor: colors.primary, borderRadius: radius.hero, padding: 20, gap: 14 },
   speak: { minHeight: 64 },
