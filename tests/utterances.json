@@ -1054,6 +1054,34 @@
         "intent": "GET_PENDING",
         "employer_name": "रमेश"
       }
+    },
+    {
+      "id": "WEEK-01",
+      "text": "इस हफ्ते मैंने कितना कमाया",
+      "expected": {
+        "intent": "GET_WEEK"
+      }
+    },
+    {
+      "id": "WEEK-02",
+      "text": "मेरे हफ़्ते का हिसाब बताओ",
+      "expected": {
+        "intent": "GET_WEEK"
+      }
+    },
+    {
+      "id": "WEEK-03",
+      "text": "how much did I earn this week",
+      "expected": {
+        "intent": "GET_WEEK"
+      }
+    },
+    {
+      "id": "WEEK-04",
+      "text": "is hafte kitne paise mile",
+      "expected": {
+        "intent": "GET_WEEK"
+      }
     }
   ]
 }

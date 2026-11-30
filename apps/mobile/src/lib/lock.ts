@@ -1,0 +1,61 @@
+// App lock: a 4-digit PIN (stored only as a salted SHA-256 hash in the phone's secure storage)
+// and, if the phone has one, the fingerprint. Nothing about the lock leaves the phone.
+import * as Crypto from 'expo-crypto';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
+
+const PIN = 'lock-pin';
+const BIOMETRIC = 'lock-biometric';
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+const hash = (salt: string, pin: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, salt + ':' + pin);
+
+export const isPin = (pin: string) => /^\d{4}$/.test(pin);
+
+export async function lockEnabled() {
+  return Boolean(await SecureStore.getItemAsync(PIN).catch(() => null));
+}
+
+export async function setPin(pin: string) {
+  if (!isPin(pin)) throw new Error('PIN must be 4 digits');
+  const salt = hex(Crypto.getRandomBytes(16));
+  await SecureStore.setItemAsync(PIN, salt + '$' + await hash(salt, pin));
+}
+
+export async function checkPin(pin: string) {
+  const stored = await SecureStore.getItemAsync(PIN);
+  if (!stored || !isPin(pin)) return false;
+  const [salt, digest] = stored.split('$');
+  return await hash(salt, pin) === digest;
+}
+
+export async function removeLock() {
+  await SecureStore.deleteItemAsync(PIN);
+  await SecureStore.deleteItemAsync(BIOMETRIC);
+}
+
+export async function fingerprintAvailable() {
+  return await LocalAuthentication.hasHardwareAsync().catch(() => false) && await LocalAuthentication.isEnrolledAsync().catch(() => false);
+}
+
+export async function fingerprintOn() {
+  return await SecureStore.getItemAsync(BIOMETRIC).catch(() => null) === '1' && await fingerprintAvailable();
+}
+
+export async function setFingerprint(on: boolean) {
+  if (on) await SecureStore.setItemAsync(BIOMETRIC, '1');
+  else await SecureStore.deleteItemAsync(BIOMETRIC);
+}
+
+/** Fingerprint only (no phone PIN fallback), for unlocking. */
+export async function unlockWithFingerprint(prompt: string) {
+  const result = await LocalAuthentication.authenticateAsync({ promptMessage: prompt, disableDeviceFallback: true, cancelLabel: '✕' })
+    .catch(() => ({ success: false }));
+  return result.success;
+}
+
+/** The phone's own screen lock (PIN, pattern or fingerprint), for "Forgot PIN?". */
+export async function unlockWithPhone(prompt: string) {
+  const result = await LocalAuthentication.authenticateAsync({ promptMessage: prompt }).catch(() => ({ success: false }));
+  return result.success;
+}

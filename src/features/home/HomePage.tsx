@@ -6,6 +6,9 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { cashInHand, savingsProgress } from '@core/money';
+import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights';
+import { whatsappLink } from '@core/share';
+import { AlarmClock, MessageCircle, Volume2 } from 'lucide-react';
 import { cashReply } from '@core/reply';
 import { speak } from '@/lib/speech';
 import { useDiary } from '@/app/diary';
@@ -45,6 +48,8 @@ export function HomePage() {
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
   const cash = cashInHand(data.entries);
+  const week = weekSummary(data.entries, today);
+  const late = overdueEmployers(data, today);
   const goal = savingsProgress(data.entries, month, data.profile.goal);
   const repeat = repeatableYesterday(data.entries, today, yesterday)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
@@ -93,6 +98,36 @@ export function HomePage() {
 
     <Button asChild variant="mic" size="lg" className="min-h-16 text-xl"><Link to="/voice"><Mic className="size-6!" />{t('speakEntry')}</Link></Button>
     <Button asChild variant="outline"><Link to="/entries/new"><PencilLine />{t('manualEntry')}</Link></Button>
+
+    {late.map((item) => <section key={item.employer.id} aria-label={t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}
+      className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive-soft p-4">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-brand"><AlarmClock className="size-6" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="m-0 font-bold text-destructive-ink">{t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}</p>
+          <p className="tabular m-0 text-xl font-bold">{money(item.due)}</p>
+        </div>
+      </div>
+      <Button asChild variant="whatsapp">
+        <a href={whatsappLink(reminderMessage(language, item, data.profile.name, today))} target="_blank" rel="noreferrer">
+          <MessageCircle />{t('sendReminder')}</a>
+      </Button>
+    </section>)}
+
+    <section aria-labelledby="week-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="week-title" className="m-0 text-lg font-bold">{t('thisWeek')}</h2>
+        <Button variant="ghost" size="sm" className="text-primary" onClick={() => speak(weekReply(language, week), language)}>
+          <Volume2 />{t('hearWeek')}</Button>
+      </div>
+      <div className="grid grid-cols-4 gap-2">
+        {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
+          .map(([key, value]) => <div key={key} className="flex min-w-0 flex-col rounded-xl bg-background px-2 py-2">
+            <span className="truncate text-xs font-semibold text-muted-foreground">{t(key)}</span>
+            <span className="tabular truncate text-[15px] font-bold">{value}</span>
+          </div>)}
+      </div>
+    </section>
 
     <section aria-labelledby="cash-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
       <div className="flex items-center gap-3">

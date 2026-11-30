@@ -31,6 +31,8 @@ export type Entry = {
   voided?: boolean;
   sample?: boolean;
   commandId?: string | null;
+  /** Confirmed on the phone while offline; waiting to upload. */
+  pending?: boolean;
   /** For spending: what it was for. Spending entries have an empty employerId. */
   category?: ExpenseCategory;
   /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */

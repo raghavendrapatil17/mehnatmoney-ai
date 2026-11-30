@@ -177,6 +177,7 @@ const kw = {
     system ब्याज interest send भेजो bhejo ಸಾಲ ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ ಕಳುಹಿಸು ಕಳಿಸು`),
   unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib ಬಹುಶಃ ಸುಮಾರು ಅಂದಾಜು'),
   or: words('या or ya ಅಥವಾ ಇಲ್ಲವೇ'),
+  week: words('हफ्ते हफ़्ते हफ्ता हफ़्ता सप्ताह hafte hafta haftey week weekly ವಾರ ವಾರದ ವಾರದಲ್ಲಿ ವಾರ್ದ'),
   // The worker's own spending (RECORD_EXPENSE) and "how much money do I have?" (GET_CASH).
   spent: words(`खर्च खर्चा खर्चे ख़र्च ख़र्चा खरीदा खरीदी खरीदे ख़रीदा kharch kharcha kharche kharida kharidi kharide spent spend
     spending expense expenses bought buy purchased ಖರ್ಚು ಖರ್ಚಾಯಿತು ಖರ್ಚಾಗಿದೆ ಖರ್ಚಾಯ್ತು ಖರ್ಚುಮಾಡಿದೆ ಖರೀದಿಸಿದೆ ಕೊಂಡೆ`),
@@ -380,6 +381,7 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   if (hedged) return command('CLARIFY');
 
   // Questions.
+  if (has(tokens, kw.week) && (has(tokens, kw.question) || has(tokens, kw.account))) return command('GET_WEEK');
   if (has(tokens, kw.account) && has(tokens, kw.check) || (has(tokens, kw.check) && has(tokens, kw.question))) {
     return command('CHECK_DISCREPANCY', { employer_name, period_ref });
   }

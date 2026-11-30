@@ -10,6 +10,7 @@ import { Hind_400Regular, Hind_500Medium, Hind_600SemiBold, Hind_700Bold, useFon
 import { DiaryProvider } from '@/state/diary';
 import { LanguageProvider, useLanguage } from '@/state/language';
 import { colors } from '@/theme';
+import { LockGate } from '@/state/lock';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -31,10 +32,12 @@ function Routes() {
   }
 
   // The key re-renders every screen in the new language.
-  return <Stack key={language} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
-    <Stack.Screen name="voice" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-    <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
-  </Stack>;
+  return <LockGate>
+    <Stack key={language} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
+      <Stack.Screen name="voice" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+      <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
+    </Stack>
+  </LockGate>;
 }
 
 export default function RootLayout() {

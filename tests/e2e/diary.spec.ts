@@ -395,3 +395,47 @@ test('GOAL and CALENDAR a monthly savings goal shows progress; the calendar mark
   await expect(page.getByRole('listitem', { name: '1, Full day', exact: true })).toBeVisible();
   await expect(page.getByRole('listitem', { name: '25, Full day, Not fully paid', exact: true })).toBeVisible();
 });
+
+test('UNPAID an employer late by a week shows an alert with a ready WhatsApp reminder', async ({ page }) => {
+  await openDemo(page);
+  const alert = page.getByRole('region', { name: /सुरेश has not paid for \d+ days/ });
+  await expect(alert).toBeVisible();
+  await expect(alert.getByText('₹4,000')).toBeVisible();
+  const href = await alert.getByRole('link', { name: 'Send a reminder on WhatsApp' }).getAttribute('href');
+  const text = decodeURIComponent(href!.replace('https://wa.me/?text=', ''));
+  expect(text).toContain('Namaste सुरेश ji. My wages of ₹4,000 for work from 21 October to 25 October are still pending.');
+});
+
+test('WEEK "इस हफ्ते मैंने कितना कमाया" is answered aloud from the last 7 days', async ({ page }) => {
+  await fakeSpeech(page, 'इस हफ्ते मैंने कितना कमाया');
+  await page.goto('/?lang=hi');
+  await page.getByRole('button', { name: 'डेमो शुरू करें' }).click();
+  await page.getByRole('button', { name: 'अभी छोड़ें' }).click();
+  await page.getByRole('link', { name: 'बोलकर दर्ज करें' }).click();
+  await page.getByRole('button', { name: 'रिकॉर्ड करें' }).click();
+  await expect.poll(() => spoken(page)).toContain('पिछले 7 दिनों में आपने 0 दिन काम किया और ₹0 कमाए।');
+  await expect(page.getByRole('heading', { name: 'पिछले 7 दिन' })).toBeVisible();
+});
+
+test('STATEMENT the employer page opens a printable wage statement', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: /^सुरेश/ }).first().click();
+  // Stand-in for the print dialog: record what would be printed.
+  await page.evaluate(() => {
+    const scope = window as unknown as { printed: string[] };
+    scope.printed = [];
+    const add = document.body.appendChild.bind(document.body);
+    document.body.appendChild = <T extends Node>(node: T): T => {
+      const result = add(node);
+      if (node instanceof HTMLIFrameElement && node.contentWindow) {
+        node.contentWindow.print = () => { scope.printed.push(node.contentDocument?.body.innerText ?? ''); };
+      }
+      return result;
+    };
+  });
+  await page.getByRole('button', { name: 'Statement PDF' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: string[] }).printed.join(''))).toContain('Wage statement');
+  const printed = await page.evaluate(() => (window as unknown as { printed: string[] }).printed.join(''));
+  expect(printed).toContain('Pending now: ₹4,000');
+  expect(printed).toContain('Not legal proof');
+});

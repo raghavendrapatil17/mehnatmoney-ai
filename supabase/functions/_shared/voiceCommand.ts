@@ -6,6 +6,8 @@ const intents = [
   'UNDO_LAST', 'CANCEL', 'CLARIFY', 'UNKNOWN',
   // The worker's own spending, and "how much money do I have?" (answered by the app from saved records).
   'RECORD_EXPENSE', 'GET_CASH',
+  // "How was my week?": answered by the app from saved records.
+  'GET_WEEK',
 ] as const;
 
 export const spendCategories = ['food', 'groceries', 'travel', 'rent', 'family', 'phone', 'health', 'other'] as const;

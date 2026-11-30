@@ -6,6 +6,13 @@ import {
   Repeat, Scale, Undo2, Wallet,
 } from 'lucide-react-native';
 import { cashInHand, savingsProgress } from '@core/money.ts';
+import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights.ts';
+import { whatsappLink } from '@core/share.ts';
+import { Linking } from 'react-native';
+import { AlarmClock, CloudOff, MessageCircle, Volume2 } from 'lucide-react-native';
+import { useEffect } from 'react';
+import * as Notifications from 'expo-notifications';
+import { scheduleUnpaid } from '@/lib/reminder';
 import { cashReply } from '@core/reply.ts';
 import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
@@ -24,11 +31,28 @@ import { colors, radius } from '@/theme';
 
 /** PRD screen 2: total pending as the hero, the microphone, and one-tap shortcuts per employer. */
 export default function Home() {
-  const { data, mode, busy, undo, setFlash } = useDiary();
+  const { data, mode, busy, undo, setFlash, offline, waiting, uploadNow } = useDiary();
   const { language, setLanguage } = useLanguage();
   // A spoken "undo" opens this screen with the confirmation already showing.
   const { undo: undoRequested } = useLocalSearchParams<{ undo?: string }>();
   const [confirmUndo, setConfirmUndo] = useState(undoRequested === '1');
+  const today0 = todayInKolkata();
+  const late0 = data ? overdueEmployers(data, today0) : [];
+  const lateKey = late0.map((item) => item.employer.id + item.days + ':' + item.due).join('|');
+  // Tomorrow morning's unpaid-wages note always reflects the latest diary.
+  useEffect(() => {
+    void scheduleUnpaid(late0.map((item) => t('unpaidNotifyBody', {
+      employer: item.employer.name, days: item.days, amount: formatMoney(item.due, language),
+    }))).catch(() => undefined);
+  }, [lateKey, language]);
+  // The Sunday note opens the app and reads the week aloud.
+  const opened = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (data && opened?.notification.request.content.data?.open === 'week') {
+      speak(weekReply(language, weekSummary(data.entries, todayInKolkata())), language);
+      void Notifications.clearLastNotificationResponseAsync?.();
+    }
+  }, [opened]);
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
 
   const money = (paise: number) => formatMoney(paise, language);
@@ -42,6 +66,8 @@ export default function Home() {
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
   const cash = cashInHand(data.entries);
+  const week = weekSummary(data.entries, today);
+  const late = overdueEmployers(data, today);
   const goal = savingsProgress(data.entries, month, data.profile.goal);
   const repeat = repeatableYesterday(data.entries, today, diaryDate('yesterday', today)!)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
@@ -72,6 +98,16 @@ export default function Home() {
     </View>
 
     <FlashBanner />
+    {(offline || waiting > 0) && <Card style={{ backgroundColor: colors.marigoldSoft, borderColor: '#F5D48C' }}>
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <CloudOff color={colors.onMarigoldSoft} size={24} />
+        <View style={{ flex: 1 }}>
+          {offline && <Txt style={{ color: colors.onMarigoldSoft }}>{t('offlineNow')}</Txt>}
+          {waiting > 0 && <Txt variant="bodyStrong" style={{ color: colors.onMarigoldSoft }}>{t('waitingUpload', { count: waiting })}</Txt>}
+        </View>
+      </View>
+      {waiting > 0 && !offline && <Button label={t('uploadNow')} variant="secondary" onPress={uploadNow} />}
+    </Card>}
 
     <View style={styles.hero}>
       <View>
@@ -88,6 +124,32 @@ export default function Home() {
 
     <Button label={t('speakEntry')} icon={Mic} variant="mic" onPress={() => router.push('/voice')} style={styles.speak} />
     <Button label={t('manualEntry')} icon={PencilLine} variant="secondary" onPress={() => openEntry()} />
+
+    {late.map((item) => <Card key={item.employer.id} style={{ backgroundColor: colors.dangerSoft, borderColor: '#F3C5C0' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={[styles.squareIcon, { backgroundColor: '#FFFFFF', width: 48, height: 48 }]}><AlarmClock color={colors.brand} size={24} /></View>
+        <View style={{ flex: 1 }}>
+          <Txt variant="bodyStrong" style={{ color: colors.dangerInk }}>{t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}</Txt>
+          <Txt variant="amountM">{money(item.due)}</Txt>
+        </View>
+      </View>
+      <Button label={t('sendReminder')} icon={MessageCircle} variant="whatsapp"
+        onPress={() => void Linking.openURL(whatsappLink(reminderMessage(language, item, data.profile.name, today)))} />
+    </Card>)}
+
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Txt variant="heading">{t('thisWeek')}</Txt>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => speak(weekReply(language, week), language)}
+          style={{ flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 40 }}>
+          <Volume2 color={colors.primary} size={20} /><Txt variant="bodyStrong" style={{ color: colors.primary }}>{t('hearWeek')}</Txt>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
+          .map(([key, value]) => <Stat key={key} label={t(key)} value={value} style={{ flexBasis: '47%' }} />)}
+      </View>
+    </Card>
 
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

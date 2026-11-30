@@ -4,7 +4,10 @@ import { router } from 'expo-router';
 import { Bell, Pencil, PiggyBank, Trash2, UserPlus } from 'lucide-react-native';
 import { parsePaise } from '@core/demoLedger.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
-import { reminderOn, setReminder } from '@/lib/reminder';
+import { isOn, setNotify, type Kind } from '@/lib/reminder';
+import { fingerprintAvailable, fingerprintOn, removeLock, setFingerprint } from '@/lib/lock';
+import { useLock } from '@/state/lock';
+import { Lock } from 'lucide-react-native';
 import { languageNames, languages, t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../../supabase/functions/_shared/diaryDates.ts';
@@ -21,10 +24,18 @@ export default function Settings() {
   const profile = data?.profile;
   const [goal, setGoal] = useState(profile?.goal ? paiseToInput(profile.goal) : '');
   const [goalError, setGoalError] = useState(false);
-  const [reminder, setReminderState] = useState<'on' | 'off' | 'denied'>('off');
+  const [notify, setNotifyState] = useState<Record<Kind, 'on' | 'off' | 'denied'>>({ daily: 'off', weekly: 'off', unpaid: 'off' });
+  const lock = useLock();
+  const [canFingerprint, setCanFingerprint] = useState(false);
+  const [fingerprint, setFingerprintState] = useState(false);
   useEffect(() => {
-    void reminderOn().then((on) => setReminderState(on ? 'on' : 'off'));
-  }, []);
+    void Promise.all((['daily', 'weekly', 'unpaid'] as const).map(async (kind) => [kind, await isOn(kind) ? 'on' : 'off'] as const))
+      .then((pairs) => setNotifyState(Object.fromEntries(pairs) as Record<Kind, 'on' | 'off'>));
+    void fingerprintAvailable().then(setCanFingerprint);
+    void fingerprintOn().then(setFingerprintState);
+  }, [lock.enabled]);
+  const toggle = (kind: Kind, on: boolean) =>
+    void setNotify(kind, on).then((state) => setNotifyState((current) => ({ ...current, [kind]: state })));
 
   async function storeGoal(value: string) {
     const paise = value.trim() ? parsePaise(value) : 0;
@@ -89,16 +100,39 @@ export default function Settings() {
     </Card>}
 
     <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Bell color={colors.primary} size={24} />
-        <View style={{ flex: 1 }}>
-          <Txt variant="heading">{t('reminder')}</Txt>
-          <Txt variant="small">{t('reminderNote')}</Txt>
-        </View>
-        <Switch accessibilityLabel={t('reminder')} value={reminder === 'on'} trackColor={{ true: colors.primary }}
-          onValueChange={(on) => void setReminder(on).then(setReminderState)} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Bell color={colors.primary} size={24} /><Txt variant="heading">{t('notifications')}</Txt>
       </View>
-      {reminder === 'denied' && <Notice tone="red"><Txt>{t('reminderDenied')}</Txt></Notice>}
+      {([['daily', 'reminder', 'reminderNote'], ['weekly', 'weeklySummary', 'weeklyNote'], ['unpaid', 'unpaidAlerts', 'unpaidAlertsNote']] as const)
+        .map(([kind, title, note]) => <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">{t(title)}</Txt>
+            <Txt variant="small">{t(note)}</Txt>
+          </View>
+          <Switch accessibilityLabel={t(title)} value={notify[kind] === 'on'} trackColor={{ true: colors.primary }}
+            onValueChange={(on) => toggle(kind, on)} />
+        </View>)}
+      {Object.values(notify).includes('denied') && <Notice tone="red"><Txt>{t('reminderDenied')}</Txt></Notice>}
+    </Card>
+
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Lock color={colors.primary} size={24} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="heading">{t('appLock')}</Txt>
+          <Txt variant="small">{t('appLockNote')}</Txt>
+        </View>
+        <Switch accessibilityLabel={t('appLock')} value={lock.enabled} trackColor={{ true: colors.primary }}
+          onValueChange={(on) => {
+            if (on) router.push('/lock-setup');
+            else void removeLock().then(lock.refresh).then(() => setFlash({ notice: 'lockOff' }));
+          }} />
+      </View>
+      {lock.enabled && canFingerprint && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Txt variant="bodyStrong" style={{ flex: 1 }}>{t('useFingerprint')}</Txt>
+        <Switch accessibilityLabel={t('useFingerprint')} value={fingerprint} trackColor={{ true: colors.primary }}
+          onValueChange={(on) => void setFingerprint(on).then(() => setFingerprintState(on))} />
+      </View>}
     </Card>
 
     <Card>

@@ -11,6 +11,7 @@ import type { Flash } from '@/components/diary';
 import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger';
 import { balanceReply, cashReply, earningsReply } from '@core/reply';
 import { cashInHand, savingsProgress } from '@core/money';
+import { weekReply, weekSummary } from '@core/insights';
 import type { SpendState } from '@/features/spend/SpendPage';
 import { speak } from '@/lib/speech';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry';
@@ -50,6 +51,12 @@ export function VoicePage() {
         amount: command.spent_rupees === null ? '' : String(command.spent_rupees), category: command.category ?? '',
         day: command.date_ref ?? today,
       } } satisfies SpendState });
+      return null;
+    }
+    if (command.intent === 'GET_WEEK') {
+      const reply = weekReply(language, weekSummary(data.entries, today));
+      speak(reply, language);
+      navigate('/', { state: { reply } satisfies Flash });
       return null;
     }
     if (command.intent === 'GET_CASH') {

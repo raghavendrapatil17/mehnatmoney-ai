@@ -49,7 +49,16 @@
           "enableRemoteNotifications": false,
           "color": "#C62828"
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "MehnatMoney uses Face ID to unlock your diary."
+        }
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": false

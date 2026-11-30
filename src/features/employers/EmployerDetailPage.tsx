@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ChevronLeft, Clock, PencilLine, Scale } from 'lucide-react';
+import { ChevronLeft, Clock, FileText, PencilLine, Scale } from 'lucide-react';
+import { statementHtml } from '@core/insights';
+import { printHtml } from '@/lib/print';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Avatar, Chip, ConfirmActions, Facts, type Flash } from '@/components/diary';
@@ -70,6 +72,8 @@ export function EmployerDetailPage() {
       <Button asChild variant="outline">
         <Link to="/compare" state={{ employerId, month: latestStatement?.day.slice(0, 7) } satisfies CompareState}><Scale />{t('compareLink')}</Link>
       </Button>
+      <Button variant="quick" className="col-span-2" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today))}>
+        <FileText />{t('downloadStatement')}</Button>
     </div>
 
     {cancelling && <Card>

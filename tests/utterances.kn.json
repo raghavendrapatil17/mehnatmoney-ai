@@ -275,6 +275,20 @@
       "expected": {
         "intent": "GET_CASH"
       }
+    },
+    {
+      "id": "KN-WEEK-01",
+      "text": "ಈ ವಾರ ನಾನು ಎಷ್ಟು ಗಳಿಸಿದೆ",
+      "expected": {
+        "intent": "GET_WEEK"
+      }
+    },
+    {
+      "id": "KN-WEEK-02",
+      "text": "ಈ ವಾರದ ಲೆಕ್ಕ ಹೇಳಿ",
+      "expected": {
+        "intent": "GET_WEEK"
+      }
     }
   ]
 }

@@ -7,6 +7,7 @@ import { languageNames, t } from '@core/i18n.ts';
 import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger.ts';
 import { balanceReply, cashReply, earningsReply } from '@core/reply.ts';
 import { cashInHand, savingsProgress } from '@core/money.ts';
+import { weekReply, weekSummary } from '@core/insights.ts';
 import { understand } from '@core/ruleParser.ts';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry.ts';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
@@ -75,6 +76,13 @@ export default function Voice() {
         amount: command.spent_rupees === null ? '' : String(command.spent_rupees), category: command.category ?? '',
         day: command.date_ref ?? today,
       }) } });
+      return null;
+    }
+    if (command.intent === 'GET_WEEK') {
+      const reply = weekReply(language, weekSummary(data.entries, today));
+      speak(reply, language);
+      setFlash({ reply });
+      router.back();
       return null;
     }
     if (command.intent === 'GET_CASH') {

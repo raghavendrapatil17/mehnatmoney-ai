@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { FileText } from 'lucide-react-native';
+import { statementHtml } from '@core/insights.ts';
+import { shareStatement } from '@/lib/statement';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Banknote, BriefcaseBusiness, Clock, Scale } from 'lucide-react-native';
@@ -18,6 +21,7 @@ export default function EmployerDetail() {
   const { data, busy, undo, setFlash } = useDiary();
   const { language } = useLanguage();
   const [tab, setTab] = useState<'unpaid' | 'history'>('unpaid');
+  const [statementFailed, setStatementFailed] = useState(false);
   const [cancelling, setCancelling] = useState<Entry | null>(null);
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
   const employer = data.employers.find((item) => item.id === id);
@@ -42,6 +46,7 @@ export default function EmployerDetail() {
   return <Screen edges={['top', 'bottom']} bottomSpace={32}>
     <TopBar onBack={() => router.back()} />
     <FlashBanner />
+    {statementFailed && <Notice tone="red"><Txt>{t('statementFailed')}</Txt></Notice>}
     <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={employer.name} size={56} />
@@ -73,6 +78,10 @@ export default function EmployerDetail() {
           onPress={() => openEntry({ kind: 'payment', employerId: employer.id })} />
         <Button stacked variant="quick" icon={Scale} label={t('compareShort')} style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/compare', params: { employerId: employer.id, month: latestStatement?.day.slice(0, 7) ?? '' } })} />
+        <Button stacked variant="quick" icon={FileText} label={t('downloadStatement')} style={{ flex: 1 }}
+          onPress={() => void shareStatement(statementHtml(data, employer.id, language, data.profile, today)).then((ok) => {
+            if (!ok) setStatementFailed(true);
+          })} />
       </View>
     </Card>
 
@@ -110,7 +119,7 @@ export default function EmployerDetail() {
             <Txt variant="bodyStrong" style={entry.voided && { textDecorationLine: 'line-through', color: colors.muted }}>{t(entry.kind)}</Txt>
             <Txt variant="small">
               {entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language) : formatDay(entry.day, language, today)}
-              {entry.sample ? ' · ' + t('sample') : ''}{entry.voided ? ' · ' + t('cancelled') : ''}
+              {entry.sample ? ' · ' + t('sample') : ''}{entry.voided ? ' · ' + t('cancelled') : ''}{entry.pending ? ' · ' + t('pendingUpload') : ''}
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
