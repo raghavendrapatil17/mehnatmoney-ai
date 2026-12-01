@@ -9,6 +9,7 @@ import { formatMoney, paiseToInput } from '@core/format.ts';
 import { isOn, setNotify, type Kind } from '@/lib/reminder';
 import { fingerprintAvailable, fingerprintOn, removeLock, setFingerprint } from '@/lib/lock';
 import { useLock } from '@/state/lock';
+import { screenshotsBlocked, setScreenshotsBlocked } from '@/lib/screenshots';
 import { Lock } from 'lucide-react-native';
 import { languageNames, languages, t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
@@ -29,6 +30,10 @@ export default function Settings() {
   const [notify, setNotifyState] = useState<Record<Kind, 'on' | 'off' | 'denied'>>({ daily: 'off', weekly: 'off', unpaid: 'off' });
   const lock = useLock();
   const [canFingerprint, setCanFingerprint] = useState(false);
+  const [blockShots, setBlockShots] = useState(true);
+  useEffect(() => {
+    void screenshotsBlocked().then(setBlockShots);
+  }, []);
   const [fingerprint, setFingerprintState] = useState(false);
   useEffect(() => {
     void Promise.all((['daily', 'weekly', 'unpaid'] as const).map(async (kind) => [kind, await isOn(kind) ? 'on' : 'off'] as const))
@@ -135,6 +140,15 @@ export default function Settings() {
             else void removeLock().then(lock.refresh).then(() => setFlash({ notice: 'lockOff' }));
           }} />
       </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Txt variant="bodyStrong">{t('blockScreenshots')}</Txt>
+          <Txt variant="small">{t('blockScreenshotsNote')}</Txt>
+        </View>
+        <Switch accessibilityLabel={t('blockScreenshots')} value={blockShots} trackColor={{ true: colors.primary }}
+          onValueChange={(on) => void setScreenshotsBlocked(on).then(() => setBlockShots(on))} />
+      </View>
+      <Txt variant="small" style={{ color: colors.settled }}>{t('encryptedNote')}</Txt>
       {lock.enabled && <Button label={t('newPin')} variant="secondary" onPress={() => router.push('/lock-setup')} />}
       {lock.enabled && canFingerprint && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Txt variant="bodyStrong" style={{ flex: 1 }}>{t('useFingerprint')}</Txt>

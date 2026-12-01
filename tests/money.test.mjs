@@ -127,3 +127,11 @@ test('PRIVACY-01 phone typing, ID numbers in names, CSV export safe from formula
   assert.match(csv, /"Ravi","9876543210"/);
   assert.equal(cashReply('en', { received: 0, spent: 50000, inHand: -50000 }), 'You have recorded ₹500 spent and no money received yet.');
 });
+
+test('VAULT-UTF8 every script survives the round trip used to seal data on the phone', async () => {
+  const { utf8Decode, utf8Encode } = await import('../packages/core/src/utf8.ts');
+  const text = '{"name":"रमेश ರಮೇಶ್ ரமேஷ் రమేష్ রমেশ","amount":80000,"note":"₹ 😊"}';
+  assert.deepEqual(Array.from(utf8Encode(text)), Array.from(new TextEncoder().encode(text)));
+  assert.equal(utf8Decode(utf8Encode(text)), text);
+  assert.equal(utf8Decode(new TextEncoder().encode(text)), text);
+});

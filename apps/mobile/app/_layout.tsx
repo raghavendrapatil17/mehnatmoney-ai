@@ -14,6 +14,7 @@ import { LanguageProvider, useLanguage } from '@/state/language';
 import { colors } from '@/theme';
 import { LockGate } from '@/state/lock';
 import { FlashToast } from '@/components/flash';
+import { applyScreenshotSetting } from '@/lib/screenshots';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -27,6 +28,10 @@ function Routes() {
   useEffect(() => {
     if (loaded) void SplashScreen.hideAsync().catch(() => undefined);
   }, [loaded]);
+  // Screenshots and screen recording are blocked unless the worker turned that off in Settings.
+  useEffect(() => {
+    void applyScreenshotSetting();
+  }, []);
 
   if (!loaded) {
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ground }}>

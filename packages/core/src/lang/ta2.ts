@@ -1,5 +1,6 @@
 // Tamil (தமிழ்), part 2. Machine-drafted: have a native speaker review before a pilot.
 export const ta2 = {
+  blockScreenshots: 'ஸ்கிரீன்ஷாட்டைத் தடு', blockScreenshotsNote: 'யாரும் உங்கள் நாட்குறிப்பை ஸ்கிரீன்ஷாட் அல்லது திரைப் பதிவு செய்ய முடியாது; சமீபத்திய ஆப்ஸ் பட்டியலில் மறைந்திருக்கும். படமாக அனுப்புவது வேலை செய்யும்.', encryptedNote: 'இந்தத் தொலைபேசியில் உங்கள் நாட்குறிப்பு குறியாக்கம் செய்யப்பட்டுள்ளது.',
   phonePlaceholder: '10 இலக்க மொபைல் எண்', phoneDigits: '10 இல் {{count}} இலக்கம்', phoneStart: 'இந்திய மொபைல் எண் 6, 7, 8 அல்லது 9 இல் தொடங்கும்.',
   nameInvalid: 'உங்கள் பெயரை எழுத்துகளில் எழுதுங்கள்.', expense: 'செலவு',
   cat_food: 'உணவு-டீ', cat_groceries: 'மளிகை-காய்கறி', cat_travel: 'பயணம்', cat_rent: 'வாடகை', cat_family: 'வீடு-குடும்பம்',

@@ -1,5 +1,6 @@
 // Telugu (తెలుగు), part 2. Machine-drafted: have a native speaker review before a pilot.
 export const te2 = {
+  blockScreenshots: 'స్క్రీన్‌షాట్ ఆపండి', blockScreenshotsNote: 'ఎవరూ మీ డైరీని స్క్రీన్‌షాట్ లేదా స్క్రీన్ రికార్డ్ చేయలేరు; ఇటీవలి యాప్‌ల జాబితాలో దాగి ఉంటుంది. చిత్రంగా పంపడం పనిచేస్తుంది.', encryptedNote: 'ఈ ఫోన్‌లో మీ డైరీ ఎన్‌క్రిప్ట్ అయింది.',
   phonePlaceholder: '10 అంకెల మొబైల్ నంబర్', phoneDigits: '10లో {{count}} అంకెలు', phoneStart: 'భారత మొబైల్ నంబర్ 6, 7, 8 లేదా 9తో మొదలవుతుంది.',
   nameInvalid: 'మీ పేరును అక్షరాలలో రాయండి.', expense: 'ఖర్చు',
   cat_food: 'భోజనం-టీ', cat_groceries: 'కిరాణా-కూరగాయలు', cat_travel: 'ప్రయాణం', cat_rent: 'అద్దె', cat_family: 'ఇల్లు-కుటుంబం',

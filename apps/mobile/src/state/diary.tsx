@@ -7,6 +7,7 @@ import {
 } from '@core/demoLedger.ts';
 import { sampleSpending } from '@core/money.ts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sealedStorage } from '@/lib/vault';
 import { AppState } from 'react-native';
 import * as Network from 'expo-network';
 import { applyOutbox, type OutboxItem } from '@core/insights.ts';
@@ -110,10 +111,10 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const setOutbox = useCallback(async (items: OutboxItem[]) => {
     outboxRef.current = items;
     setOutboxState(items);
-    await AsyncStorage.setItem(OUTBOX, JSON.stringify(items));
+    await sealedStorage.setItem(OUTBOX, JSON.stringify(items));
   }, []);
   useEffect(() => {
-    void AsyncStorage.getItem(OUTBOX).then((stored) => {
+    void sealedStorage.getItem(OUTBOX).then((stored) => {
       if (!stored) return;
       outboxRef.current = JSON.parse(stored) as OutboxItem[];
       setOutboxState(outboxRef.current);
@@ -125,11 +126,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     if (mode !== 'connected') return demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile);
     try {
       const fresh = await loadDiary();
-      await AsyncStorage.setItem(CACHE, JSON.stringify(fresh));
+      await sealedStorage.setItem(CACHE, JSON.stringify(fresh));
       setOffline(false);
       return applyOutbox(fresh, outboxRef.current);
     } catch (cause) {
-      const cached = await AsyncStorage.getItem(CACHE);
+      const cached = await sealedStorage.getItem(CACHE);
       if (cached && (isNetworkError(cause) || !await online())) {
         setOffline(true);
         return applyOutbox(JSON.parse(cached) as DiaryData, outboxRef.current);

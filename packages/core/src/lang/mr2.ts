@@ -1,5 +1,6 @@
 // Marathi (मराठी), part 2. Machine-drafted: have a native speaker review before a pilot.
 export const mr2 = {
+  blockScreenshots: 'स्क्रीनशॉट थांबवा', blockScreenshotsNote: 'कोणीही तुमच्या डायरीचा स्क्रीनशॉट किंवा स्क्रीन रेकॉर्डिंग घेऊ शकत नाही, आणि अलीकडील ॲप्सच्या यादीत ती लपलेली राहते. चित्र म्हणून पाठवणे चालू राहते.', encryptedNote: 'या फोनवरील तुमची डायरी एन्क्रिप्ट केलेली आहे.',
   phonePlaceholder: '10 अंकी मोबाईल नंबर', phoneDigits: '10 पैकी {{count}} अंक', phoneStart: 'भारतीय मोबाईल नंबर 6, 7, 8 किंवा 9 ने सुरू होतो.',
   nameInvalid: 'तुमचे नाव अक्षरांत लिहा.', expense: 'खर्च',
   cat_food: 'जेवण-चहा', cat_groceries: 'किराणा-भाजी', cat_travel: 'प्रवास', cat_rent: 'भाडे', cat_family: 'घर-कुटुंब',

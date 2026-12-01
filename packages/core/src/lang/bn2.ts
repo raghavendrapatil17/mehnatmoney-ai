@@ -1,5 +1,6 @@
 // Bengali (বাংলা), part 2. Machine-drafted: have a native speaker review before a pilot.
 export const bn2 = {
+  blockScreenshots: 'স্ক্রিনশট আটকান', blockScreenshotsNote: 'কেউ আপনার ডায়েরির স্ক্রিনশট বা স্ক্রিন রেকর্ডিং নিতে পারবে না, আর সাম্প্রতিক অ্যাপের তালিকায় এটি লুকানো থাকে। ছবি হিসেবে পাঠানো চলবে।', encryptedNote: 'এই ফোনে আপনার ডায়েরি এনক্রিপ্ট করা আছে।',
   phonePlaceholder: '10 অঙ্কের মোবাইল নম্বর', phoneDigits: '10 এর মধ্যে {{count}} অঙ্ক', phoneStart: 'ভারতীয় মোবাইল নম্বর 6, 7, 8 বা 9 দিয়ে শুরু হয়।',
   nameInvalid: 'আপনার নাম অক্ষরে লিখুন।', expense: 'খরচ',
   cat_food: 'খাবার-চা', cat_groceries: 'মুদি-সবজি', cat_travel: 'যাতায়াত', cat_rent: 'ভাড়া', cat_family: 'ঘর-পরিবার',

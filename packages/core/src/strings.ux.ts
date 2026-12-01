@@ -2,6 +2,7 @@
 // picker and image sharing (rule 9). Keys match across every language (tests/strings.test.mjs).
 export const uxStrings = {
   en: {
+    blockScreenshots: 'Block screenshots', blockScreenshotsNote: 'Nobody can screenshot or screen-record your diary, and it is hidden in the recent-apps list. Share as picture still works.', encryptedNote: 'Your diary on this phone is encrypted.',
     introSkip: 'Skip', introNext: 'Next', introStart: 'Get started',
     intro1Title: 'Your wage diary, by voice', intro1Text: 'Say what happened at work in your own language. The app writes it down for you to check.',
     intro2Title: 'Know who owes you', intro2Text: 'See pending wages for every employer, which days are unpaid, and how late each payment is.',
@@ -35,6 +36,7 @@ export const uxStrings = {
     newPin: 'Choose a new 6-digit PIN',
   },
   hi: {
+    blockScreenshots: 'स्क्रीनशॉट रोकें', blockScreenshotsNote: 'कोई आपकी डायरी का स्क्रीनशॉट या स्क्रीन रिकॉर्डिंग नहीं ले सकता, और हाल के ऐप्स की सूची में यह छिपी रहती है। तस्वीर के रूप में भेजना फिर भी चलता है।', encryptedNote: 'इस फ़ोन पर आपकी डायरी एन्क्रिप्ट (सुरक्षित ताले में) है।',
     introSkip: 'छोड़ें', introNext: 'आगे', introStart: 'शुरू करें',
     intro1Title: 'आपकी मज़दूरी डायरी, बोलकर', intro1Text: 'काम पर जो हुआ, अपनी भाषा में बोलें। ऐप उसे लिख देता है, आप जाँचकर पुष्टि करते हैं।',
     intro2Title: 'जानें किस पर कितना बाकी', intro2Text: 'हर नियोक्ता पर बाकी मज़दूरी, कौन से दिन का पैसा नहीं मिला, और भुगतान कितनी देर से है।',
@@ -68,6 +70,7 @@ export const uxStrings = {
     newPin: 'नया 6 अंकों का PIN चुनें',
   },
   kn: {
+    blockScreenshots: 'ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ತಡೆಯಿರಿ', blockScreenshotsNote: 'ಯಾರೂ ನಿಮ್ಮ ದಿನಚರಿಯ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಅಥವಾ ಸ್ಕ್ರೀನ್ ರೆಕಾರ್ಡಿಂಗ್ ಮಾಡಲಾಗದು, ಇತ್ತೀಚಿನ ಆಪ್‌ಗಳ ಪಟ್ಟಿಯಲ್ಲಿ ಮರೆಯಾಗಿರುತ್ತದೆ. ಚಿತ್ರವಾಗಿ ಹಂಚುವುದು ಹಾಗೆಯೇ ಕೆಲಸ ಮಾಡುತ್ತದೆ.', encryptedNote: 'ಈ ಫೋನಿನಲ್ಲಿ ನಿಮ್ಮ ದಿನಚರಿ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆಗಿದೆ.',
     introSkip: 'ಬಿಡಿ', introNext: 'ಮುಂದೆ', introStart: 'ಪ್ರಾರಂಭಿಸಿ',
     intro1Title: 'ನಿಮ್ಮ ಕೂಲಿ ದಿನಚರಿ, ಮಾತಿನಲ್ಲಿ', intro1Text: 'ಕೆಲಸದಲ್ಲಿ ಏನಾಯಿತು ಎಂದು ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಹೇಳಿ. ಆಪ್ ಬರೆದುಕೊಳ್ಳುತ್ತದೆ, ನೀವು ಪರಿಶೀಲಿಸಿ ದೃಢೀಕರಿಸುತ್ತೀರಿ.',
     intro2Title: 'ಯಾರು ಎಷ್ಟು ಬಾಕಿ ಎಂದು ತಿಳಿಯಿರಿ', intro2Text: 'ಪ್ರತಿ ಮಾಲೀಕರ ಬಾಕಿ ಕೂಲಿ, ಯಾವ ದಿನಗಳ ಹಣ ಬಂದಿಲ್ಲ, ಮತ್ತು ಪಾವತಿ ಎಷ್ಟು ತಡವಾಗಿದೆ.',
