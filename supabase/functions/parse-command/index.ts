@@ -15,7 +15,7 @@ const instructions = [
   'Extract all money literally in rupees, with at most two decimal places. Understand Hindi number words. Never calculate totals, balances, or a daily rate from a half-day amount.',
   'For past-tense कल or kal use yesterday. For a clear absolute date use YYYY-MM-DD. For month statements or comparisons use this_month or last_month if explicit. Never guess an unclear date.',
   'An explicit user request to undo the last entry is UNDO_LAST. Label loans, banking, transfers, or out-of-scope requests UNKNOWN.',
-  'Money the worker spent on daily needs (food, groceries, travel, rent, family, phone recharge, medicine) is RECORD_EXPENSE with spent_rupees and the closest category, else other. A question about how much money the worker has left or has in hand is GET_CASH. A question about this week (earned, received or spent in the last 7 days) is GET_WEEK.',
+  'Money the worker spent on daily needs (food, groceries, travel, rent, family, phone recharge, medicine) is RECORD_EXPENSE with spent_rupees and the closest category, else other. A question about how much money the worker has left or has in hand is GET_CASH. A question about this week (earned, received or spent in the last 7 days) is GET_WEEK. A question about wage rights or the law is GET_RIGHTS with topic overtime, deadline (when wages must be paid), deductions, minimum (minimum wage), equal (equal pay) or complaint.',
 ].join(' ');
 
 const response = z.object({

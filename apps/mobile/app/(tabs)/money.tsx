@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { CalendarDays, ChevronRight, MessageCircleQuestion, PiggyBank, Wallet } from 'lucide-react-native';
+import { Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
+import { advancePlan } from '@core/wages.ts';
+import { InsightsCard } from '@/components/insights';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { formatDay } from '@core/dates.ts';
@@ -25,6 +27,8 @@ export default function Money() {
   const cash = cashInHand(data.entries);
   const goal = savingsProgress(data.entries, month, data.profile.goal);
   const spending = spendingSummary(data.entries, month);
+  const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
+    .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
 
   return <Screen>
@@ -45,6 +49,32 @@ export default function Money() {
           onPress={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)} />
       </View>
     </Card>
+
+    <InsightsCard data={data} today={today} language={language} />
+    {advances.length > 0 && <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <HandCoins color={colors.primary} size={20} />
+        <Txt variant="heading" accessibilityRole="header">{t('advanceRepaying')}</Txt>
+      </View>
+      {advances.map(({ employer, advance, plan }) => <Pressable key={employer.id} accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/employer/[id]', params: { id: employer.id } })}
+        style={{ backgroundColor: colors.ground, borderRadius: 12, padding: 12, gap: 2 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <Txt variant="bodyStrong" style={{ flex: 1 }}>{employer.name}</Txt><Txt variant="bodyStrong">{money(advance)}</Txt>
+        </View>
+        {plan && <Txt variant="small">{t('advancePlanText', { left: money(plan.left), days: plan.days, cut: money(plan.cut) })}</Txt>}
+      </Pressable>)}
+    </Card>}
+
+    <Txt variant="heading" accessibilityRole="header">{t('moreTools')}</Txt>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Button stacked variant="quick" icon={Users} label={t('team')} style={{ flex: 1 }} onPress={() => router.push('/team')} />
+      <Button stacked variant="quick" icon={Scale} label={t('rightsTitle')} style={{ flex: 1 }} onPress={() => router.push('/rights')} />
+    </View>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Button stacked variant="quick" icon={Camera} label={t('scanPhoto')} style={{ flex: 1 }} onPress={() => router.push('/scan')} />
+      <Button stacked variant="quick" icon={DatabaseBackup} label={t('backup')} style={{ flex: 1 }} onPress={() => router.push('/backup')} />
+    </View>
 
     <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}>
       <Card>

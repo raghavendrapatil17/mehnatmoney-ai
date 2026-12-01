@@ -1,6 +1,7 @@
 // The browser's own speech recognition (Web Speech API). No API key: Chrome uses Google's speech
 // service and Safari uses Apple's. The app never stores or logs the audio or the transcript.
-import { locale, type Language } from '@core/format';
+import type { Language } from '@core/format';
+import { listenLocale } from '@core/speechInput';
 
 type Alternative = { transcript: string };
 type Result = { isFinal: boolean; length: number; [index: number]: Alternative };
@@ -37,7 +38,7 @@ export function createRecognition(language: Language): Recognition | null {
   const Recognition = recognitionClass();
   if (!Recognition) return null;
   const recognition = new Recognition();
-  recognition.lang = locale(language);
+  recognition.lang = listenLocale(language);
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;

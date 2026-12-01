@@ -2,6 +2,8 @@
 // (with its own session storage) and id generator once, at start-up, with configureDiaryApi.
 // Financial writes go only through save_entry and void_command (rules 4 and 5).
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { planRestore, type BackupPayload } from './backup.ts';
+import type { CrewAttendance, CrewData, CrewEntry, CrewMember } from './crew.ts';
 import type { Language } from './format.ts';
 import {
   SAMPLE_DAILY_RATE, emptyProfile, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer,
@@ -273,4 +275,56 @@ export async function checkDiscrepancy(statementId: string) {
   const row = (data as { expected_paise: number; stated_paise: number; days_recorded: number }[] | null)?.[0];
   if (!row) return null;
   return { expected: Number(row.expected_paise), stated: Number(row.stated_paise), days: Number(row.days_recorded) };
+}
+
+// ---------- Team mode (item 16) ----------
+
+/** The mistri's workers and their days and payments. */
+export async function loadCrew(): Promise<CrewData> {
+  const [members, entries] = await Promise.all([
+    allRows<{ id: string; name: string; rate_paise: number | null; archived_at: string | null }>('crew_members', 'id,name,rate_paise,archived_at', 'created_at'),
+    allRows<{ id: string; member_id: string; command_id: string | null; kind: 'work' | 'payment'; entry_date: string;
+      attendance: CrewAttendance | null; amount_paise: number; voided_at: string | null }>(
+      'crew_entries', 'id,member_id,command_id,kind,entry_date,attendance,amount_paise,voided_at', 'entry_date'),
+  ]);
+  return {
+    members: members.map((row) => ({ id: row.id, name: row.name, rate: Number(row.rate_paise ?? 0), archived: Boolean(row.archived_at) })),
+    entries: entries.map((row) => ({
+      id: row.id, memberId: row.member_id, commandId: row.command_id ?? undefined, kind: row.kind, day: row.entry_date,
+      attendance: row.attendance ?? undefined, amount: Number(row.amount_paise), voided: Boolean(row.voided_at),
+    })),
+  };
+}
+
+export async function saveCrewMember(member: CrewMember) {
+  const { error } = await client().from('crew_members').upsert(
+    { id: member.id, name: member.name.trim().slice(0, 80), rate_paise: member.rate || null }, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+/**
+ * Saves a confirmed team day or a payment to one worker as one command. `commandKey` is created once per
+ * confirmation and reused on retries (rule 4).
+ */
+export async function saveCrew(commandKey: string, items: Omit<CrewEntry, 'id'>[]) {
+  if (!items.length) return;
+  const { error } = await client().rpc('save_entry', {
+    p_idempotency_key: commandKey, p_intent: 'RECORD_CREW', p_source: 'tap',
+    p_crew: items.map((item) => ({
+      member_id: item.memberId, kind: item.kind, entry_date: item.day, attendance: item.attendance ?? null, amount_paise: item.amount,
+    })),
+  });
+  if (error) throw error;
+}
+
+/** Brings a checked backup into the signed-in diary (item 14). Every record goes through save_entry. */
+export async function restoreBackup(backup: BackupPayload) {
+  const [current, crew, account] = await Promise.all([loadDiary(), loadCrew(), currentUserId()]);
+  const plan = planRestore(backup, current, crew, account);
+  for (const employer of plan.employers) await saveEmployer(employer);
+  for (const member of plan.members) await saveCrewMember(member);
+  // Each record keeps a key made from its original, so a second restore saves nothing twice (rule 4).
+  for (const draft of plan.drafts) await saveEntry(draft);
+  for (const save of plan.crewSaves) await saveCrew(save.key, save.items);
+  return { employers: plan.employers.length, entries: plan.drafts.length + plan.crewSaves.length, skipped: plan.skipped };
 }

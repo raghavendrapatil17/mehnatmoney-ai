@@ -6,6 +6,8 @@ import { moreStrings } from './strings.more.ts';
 import { nextStrings } from './strings.next.ts';
 import { lawStrings } from './strings.law.ts';
 import { uxStrings } from './strings.ux.ts';
+import { plusStrings } from './strings.plus.ts';
+import { plusStrings2 } from './strings.plus2.ts';
 import { mr1 } from './lang/mr1.ts';
 import { mr2 } from './lang/mr2.ts';
 import { ta1 } from './lang/ta1.ts';
@@ -30,6 +32,7 @@ export const resources = {
     ...nextStrings.en,
     ...lawStrings.en,
     ...uxStrings.en,
+    ...plusStrings.en,
     brand: 'MehnatMoney AI', language: 'Interface language', hindi: 'हिन्दी', english: 'English', kannada: 'ಕನ್ನಡ', title: 'Hindi voice test',
     instructions: 'Tap Record and speak in English for up to 30 seconds (choose हिन्दी above to speak Hindi). Your browser turns your speech into text, then you check the draft before anything is saved.',
     instructionsServer: 'Speak in English for up to 30 seconds (switch to हिन्दी above to speak Hindi). The voice service (OpenAI or Microsoft Foundry) transcribes your recording and can prepare a draft for review.',
@@ -73,6 +76,7 @@ export const resources = {
     ...nextStrings.hi,
     ...lawStrings.hi,
     ...uxStrings.hi,
+    ...plusStrings.hi,
     brand: 'मेहनतमनी AI', language: 'इंटरफ़ेस की भाषा', hindi: 'हिन्दी', english: 'English', kannada: 'ಕನ್ನಡ', title: 'हिंदी आवाज़ परीक्षण',
     instructions: 'रिकॉर्ड दबाएँ और 30 सेकंड तक हिंदी में बोलें (अंग्रेज़ी के लिए ऊपर English चुनें)। आपका ब्राउज़र आपकी बात को लिखित रूप में बदलता है, फिर सहेजने से पहले आप मसौदा जाँचते हैं।',
     instructionsServer: '30 सेकंड तक हिंदी में बोलें (अंग्रेज़ी में बोलने के लिए ऊपर English चुनें)। आवाज़ सेवा (OpenAI या Microsoft Foundry) आपकी रिकॉर्डिंग को लिखित रूप में बदलती है और उससे जाँच के लिए मसौदा बना सकती है।',
@@ -110,11 +114,11 @@ export const resources = {
     emptyTranscript: 'रिकॉर्डिंग से कोई शब्द नहीं मिला। साफ़ बोलकर फिर कोशिश करें।',
     connection: 'सेवा से संपर्क नहीं हो सका। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।',
   } },
-  kn: { translation: { ...kannada, ...moreStrings.kn, ...nextStrings.kn, ...lawStrings.kn, ...uxStrings.kn } },
-  mr: { translation: { ...mr1, ...mr2 } },
-  ta: { translation: { ...ta1, ...ta2 } },
-  te: { translation: { ...te1, ...te2 } },
-  bn: { translation: { ...bn1, ...bn2 } },
+  kn: { translation: { ...kannada, ...moreStrings.kn, ...nextStrings.kn, ...lawStrings.kn, ...uxStrings.kn, ...plusStrings.kn } },
+  mr: { translation: { ...mr1, ...mr2, ...plusStrings2.mr } },
+  ta: { translation: { ...ta1, ...ta2, ...plusStrings2.ta } },
+  te: { translation: { ...te1, ...te2, ...plusStrings2.te } },
+  bn: { translation: { ...bn1, ...bn2, ...plusStrings2.bn } },
 };
 
 export type { Language } from './format.ts';

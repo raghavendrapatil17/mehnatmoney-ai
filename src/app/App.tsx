@@ -18,6 +18,10 @@ import { SchemesPage } from '@/features/schemes/SchemesPage';
 import { PrivacyPage } from '@/features/privacy/PrivacyPage';
 import { MoneyPage } from '@/features/money/MoneyPage';
 import { GuidePage } from '@/features/guide/GuidePage';
+import { TeamPage } from '@/features/team/TeamPage';
+import { BackupPage } from '@/features/backup/BackupPage';
+import { RightsPage } from '@/features/rights/RightsPage';
+import { ScanPage } from '@/features/scan/ScanPage';
 import { DiaryProvider } from './diary';
 import { SnackbarProvider } from '@/components/Snackbar';
 import { LanguageContext } from './language';
@@ -58,6 +62,10 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="privacy" element={<PrivacyPage />} />
               <Route path="money" element={<MoneyPage />} />
               <Route path="guide" element={<GuidePage />} />
+              <Route path="team" element={<TeamPage />} />
+              <Route path="backup" element={<BackupPage />} />
+              <Route path="rights" element={<RightsPage />} />
+              <Route path="scan" element={<ScanPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

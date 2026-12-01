@@ -8,7 +8,9 @@ import { sampleSpending } from '@core/money';
 import {
   addSampleDiary, checkDiscrepancy, currentUserId, saveEmployerTerms, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
+  restoreBackup,
 } from '@/lib/supabaseDiary';
+import { restoreIntoDemo, type BackupPayload } from '@core/backup';
 import { asLanguage, type Language } from '@core/format';
 
 export type Mode = 'demo' | 'connected';
@@ -34,6 +36,8 @@ type DiaryContextValue = {
   profileSkipped: boolean;
   skipProfile: () => void;
   deleteEverything: () => Promise<boolean>;
+  /** Brings a checked backup into this diary; returns how many records were saved and skipped. */
+  restore: (backup: BackupPayload) => Promise<{ employers: number; entries: number; skipped: number } | null>;
 };
 
 const DiaryContext = createContext<DiaryContextValue | null>(null);
@@ -201,6 +205,20 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     skipProfile: () => {
       setProfileSkipped(true);
       if (mode === 'connected') localStorage.setItem('profile-skipped', '1');
+    },
+    restore: async (backup) => {
+      let counts = { employers: 0, entries: 0, skipped: 0 };
+      const result = await run(async () => {
+        if (mode === 'connected') {
+          counts = await restoreBackup(backup);
+          return;
+        }
+        const current = demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile);
+        const restored = restoreIntoDemo(backup, demo.current.employers, demo.current.entries, current);
+        demo.current = { ...demo.current, employers: restored.employers, entries: restored.entries };
+        counts = restored.counts;
+      });
+      return result ? counts : null;
     },
     deleteEverything: async () => {
       if (inFlight.current) return false;

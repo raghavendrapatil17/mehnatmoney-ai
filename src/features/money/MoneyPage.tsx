@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
-import { CalendarDays, ChevronRight, MessageCircleQuestion, PiggyBank, Wallet } from 'lucide-react';
+import { Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
+import { InsightsCard } from '@/components/Insights';
+import { advancePlan } from '@core/wages';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { categoryStyle } from '@/components/categories';
@@ -26,6 +28,8 @@ export function MoneyPage() {
   const cash = cashInHand(data.entries);
   const goal = savingsProgress(data.entries, month, data.profile.goal);
   const spending = spendingSummary(data.entries, month);
+  const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
+    .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
 
   return <>
@@ -44,6 +48,26 @@ export function MoneyPage() {
         <Button asChild variant="quick" className={quick}><Link to="/spend"><Wallet />{t('spendButton')}</Link></Button>
         <Button variant="quick" className={quick} onClick={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)}>
           <MessageCircleQuestion />{t('askMoney')}</Button>
+      </div>
+    </section>
+
+    <InsightsCard data={data} today={today} language={language} />
+    {advances.length > 0 && <section aria-labelledby="advances-title" className="flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm">
+      <h2 id="advances-title" className="m-0 flex items-center gap-2 text-lg font-bold"><HandCoins aria-hidden="true" className="size-5 text-primary" />{t('advanceRepaying')}</h2>
+      {advances.map(({ employer, advance, plan }) => <Link key={employer.id} to={'/employers/' + employer.id}
+        className="flex flex-col gap-0.5 rounded-xl bg-background p-3 text-foreground no-underline">
+        <span className="flex justify-between gap-2 font-semibold"><span>{employer.name}</span><span className="tabular">{money(advance)}</span></span>
+        {plan && <span className="text-sm text-muted-foreground">{t('advancePlanText', { left: money(plan.left), days: plan.days, cut: money(plan.cut) })}</span>}
+      </Link>)}
+    </section>}
+
+    <section aria-labelledby="tools-title" className="flex flex-col gap-2">
+      <h2 id="tools-title" className="m-0 text-lg font-bold">{t('moreTools')}</h2>
+      <div className="grid grid-cols-2 gap-2">
+        <Button asChild variant="quick" className={quick}><Link to="/team"><Users />{t('team')}</Link></Button>
+        <Button asChild variant="quick" className={quick}><Link to="/rights"><Scale />{t('rightsTitle')}</Link></Button>
+        <Button asChild variant="quick" className={quick}><Link to="/scan"><Camera />{t('scanPhoto')}</Link></Button>
+        <Button asChild variant="quick" className={quick}><Link to="/backup"><DatabaseBackup />{t('backup')}</Link></Button>
       </div>
     </section>
 

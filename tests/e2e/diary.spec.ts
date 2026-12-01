@@ -587,3 +587,40 @@ test('SNACKBAR saving an entry offers Undo at the bottom; changing language says
   await page.getByRole('button', { name: /^Interface language/ }).click();
   await expect(page.getByText('भाषा: हिन्दी')).toBeVisible();
 });
+
+test('TEAM a mistri adds a worker, marks a full day and a payment, each confirmed before saving', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await page.getByRole('link', { name: 'My team' }).click();
+  await expect(page.getByText('Add the workers in your team.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add a worker' }).click();
+  await page.getByLabel('Worker’s name').fill('Raju');
+  await page.getByLabel('Daily rate (₹)').fill('600');
+  await page.getByRole('button', { name: 'Add a worker' }).click();
+  await page.getByRole('group', { name: 'Raju' }).getByRole('button', { name: 'Full day' }).click();
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('Nothing is saved until you confirm.')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Full day ✓')).toBeVisible();
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await page.getByLabel('Amount paid (₹)').fill('250');
+  await page.getByRole('button', { name: 'Review' }).first().click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('₹350').first()).toBeVisible();
+});
+
+test('RIGHTS and SCHEME-CHECK fixed answers about wage rights; yes/no questions point to schemes', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await page.getByRole('link', { name: 'Know your rights' }).click();
+  await expect(page.getByText(/at least twice your normal rate/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'Government schemes' }).click();
+  await page.getByLabel('Your age (years)').fill('30');
+  for (const [question, answer] of [['Did you do construction work', 'Yes'], ['Do you earn ₹15,000', 'Yes'], ['Are you a member of EPFO', 'No'], ['Do you pay income tax', 'No']]) {
+    await page.getByRole('group', { name: new RegExp(question) }).getByRole('button', { name: answer, exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByText('Likely to fit')).toHaveCount(3);
+  await expect(page.getByText('Check with your mobile number', { exact: true })).toHaveCount(1);
+});

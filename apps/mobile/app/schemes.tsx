@@ -7,6 +7,7 @@ import { Button, Card, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { speak } from '@/lib/speech';
 import { useLanguage } from '@/state/language';
 import { colors } from '@/theme';
+import { SchemeCheck } from '@/components/scheme-check';
 
 const parts = ['what', 'who', 'bring', 'where'] as const;
 const labels = { what: 'schemeWhat', who: 'schemeWho', bring: 'schemeBring', where: 'schemeWhere' } as const;
@@ -17,6 +18,7 @@ export default function Schemes() {
   return <Screen edges={['top', 'bottom']} bottomSpace={32}>
     <TopBar title={t('schemes')} onBack={() => router.back()} />
     <Txt variant="small">{t('schemesIntro')}</Txt>
+    <SchemeCheck />
     {schemeKeys.map((key) => {
       const text = (part: string) => t(`scheme_${key}_${part}`);
       return <Card key={key}>

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { schemeKeys } from '@core/strings.law';
 import { speak } from '@/lib/speech';
 import { t } from '@/locales/i18n';
+import { SchemeCheck } from './SchemeCheck';
 
 const parts = ['what', 'who', 'bring', 'where'] as const;
 const labels = { what: 'schemeWhat', who: 'schemeWho', bring: 'schemeBring', where: 'schemeWhere' } as const;
@@ -19,6 +20,7 @@ export function SchemesPage() {
         <p className="m-0 text-sm text-muted-foreground">{t('schemesIntro')}</p>
       </div>
     </div>
+    <SchemeCheck />
     {schemeKeys.map((key) => {
       const text = (part: string) => t(`scheme_${key}_${part}`);
       return <section key={key} aria-labelledby={'scheme-' + key} className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">

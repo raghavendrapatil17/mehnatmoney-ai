@@ -320,3 +320,36 @@ test('EMPLOYER-01 wage period and advance cut can be set; unknown periods are re
   assert.deepEqual([row.wage_period, Number(row.advance_cut_paise)], ['week', 20000]);
   await assert.rejects(q(`update employers set wage_period = 'year' where id = $1`, [e]), /check/);
 });
+
+const crewSave = async (items, key = randomUUID()) =>
+  (await q('select save_entry($1,$2,$3,null,null,null,null,null,$4) as r', [key, 'RECORD_CREW', 'tap', JSON.stringify(items)]))[0].r;
+
+test('TEAM-01 a mistri records a team day and a payment once; undo cancels the whole day', async () => {
+  await newWorker();
+  const [a] = await q(`insert into crew_members (name, rate_paise) values ('Raju', 60000) returning id`);
+  const [b] = await q(`insert into crew_members (name, rate_paise) values ('Mohan', 50000) returning id`);
+  const key = randomUUID();
+  const saved = await crewSave([{ member_id: a.id, kind: 'work', entry_date: day(1), attendance: 'full', amount_paise: 60000 },
+    { member_id: b.id, kind: 'work', entry_date: day(1), attendance: 'half', amount_paise: 25000 }], key);
+  assert.equal((await crewSave([{ member_id: a.id, kind: 'work', entry_date: day(1), attendance: 'full', amount_paise: 60000 }], key)).duplicate, true);
+  await crewSave([{ member_id: a.id, kind: 'payment', entry_date: day(2), amount_paise: 40000 }]);
+  const rows = await q(`select kind, sum(amount_paise)::int as total from crew_entries where voided_at is null group by kind order by kind`);
+  assert.deepEqual(rows.map((r) => [r.kind, r.total]), [['payment', 40000], ['work', 85000]]);
+  await q('select void_command($1)', [saved.command_id]);
+  assert.equal((await q(`select * from crew_entries where voided_at is null and kind = 'work'`)).length, 0);
+});
+
+test('TEAM-02 bad team entries are refused; another worker cannot see or use a team', async () => {
+  const me = await newWorker();
+  const [a] = await q(`insert into crew_members (name) values ('Raju') returning id`);
+  await assert.rejects(crewSave([]), /non-empty/);
+  await assert.rejects(crewSave([{ member_id: a.id, kind: 'work', entry_date: day(1), amount_paise: 100 }]), /check/);
+  await assert.rejects(crewSave([{ member_id: a.id, kind: 'payment', entry_date: day(1), amount_paise: 0 }]), /check/);
+  await crewSave([{ member_id: a.id, kind: 'work', entry_date: day(3), attendance: 'full', amount_paise: 100 }]);
+  await assert.rejects(crewSave([{ member_id: a.id, kind: 'work', entry_date: day(3), attendance: 'half', amount_paise: 50 }]), /duplicate|unique/);
+  await newWorker();
+  assert.equal((await q('select * from crew_members')).length, 0);
+  await assert.rejects(crewSave([{ member_id: a.id, kind: 'payment', entry_date: day(1), amount_paise: 100 }]), /violates|foreign/);
+  await signIn(me);
+  await assert.rejects(q('delete from crew_entries'), /permission/);
+});

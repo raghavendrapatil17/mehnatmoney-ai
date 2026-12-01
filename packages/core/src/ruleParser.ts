@@ -19,6 +19,7 @@ export function normalizeWord(word: string): string {
     .replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x9E6))
     .replace(/[௦-௯]/g, (digit) => String(digit.charCodeAt(0) - 0xBE6))
     .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0xC66))
+    .replace(/[\u0A66-\u0A6F\u0AE6-\u0AEF\u0B66-\u0B6F]/g, (digit) => String((digit.charCodeAt(0) & 0x7F) - 0x66))
     .toLowerCase();
 }
 
@@ -29,6 +30,7 @@ function tokenize(text: string): string[] {
     .replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x9E6))
     .replace(/[௦-௯]/g, (digit) => String(digit.charCodeAt(0) - 0xBE6))
     .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0xC66))
+    .replace(/[\u0A66-\u0A6F\u0AE6-\u0AEF\u0B66-\u0B6F]/g, (digit) => String((digit.charCodeAt(0) & 0x7F) - 0x66))
     // Kannada writes "ರಮೇಶ್‌ನಿಂದ" with a zero-width joiner between a name and its suffix: split them.
     .replace(/[\u200C\u200D]/g, ' ')
     .replace(/(\d),(?=\d)/g, '$1')
@@ -228,12 +230,67 @@ const moreWords: Partial<Record<keyof typeof kw, string>> = {
   money: 'பணம் காசு డబ్బు డబ్బులు పైసలు पैसे টাকা পয়সা',
   account: 'கணக்கு లెక్క हिशोब হিসাব',
 };
+// Questions about wage rights (GET_RIGHTS): law words, and one word per topic.
+const rightsWords = {
+  law: words(`कानून क़ानून kanoon kanun law laws rule rules नियम niyam हक़ हक haq अधिकार adhikar right rights ಕಾನೂನು ನಿಯಮ ಹಕ್ಕು
+    சட்டம் விதி உரிமை చట్టం నియమం హక్కు कायदा हक्क আইন নিয়ম অধিকার`),
+  when: words('कब kab when ಯಾವಾಗ எப்போது ఎప్పుడు केव्हा কখন'),
+  should: words('चाहिए chahiye should must ಬೇಕು வேண்டும் కావాలి पाहिजे উচিত'),
+  minimum: words('न्यूनतम nyuntam minimum ಕನಿಷ್ಠ குறைந்தபட்ச కనీస किमान ন্যূনতম'),
+  equal: words('बराबर barabar equal समान saman ಸಮಾನ சமமான సమాన সমান'),
+  complaint: words('शिकायत shikayat complaint complain ದೂರು புகார் ఫిర్యాదు तक्रार অভিযোগ'),
+};
+
+function rightsTopic(tokens: string[], numbers: number): VoiceCommand['topic'] {
+  if (numbers) return null;
+  // "Where do I complain" needs no question word: a complaint word is enough.
+  if (has(tokens, rightsWords.complaint)) return 'complaint';
+  const asking = has(tokens, kw.question) || has(tokens, rightsWords.law) || has(tokens, rightsWords.should) || has(tokens, rightsWords.when);
+  if (!asking) return null;
+  if (has(tokens, rightsWords.equal)) return 'equal';
+  if (has(tokens, rightsWords.minimum)) return 'minimum';
+  if (has(tokens, kw.deduction)) return 'deductions';
+  if (has(tokens, kw.overtime)) return 'overtime';
+  if (has(tokens, rightsWords.when) && (has(tokens, kw.wage) || has(tokens, kw.paid) || has(tokens, kw.money))) return 'deadline';
+  return null;
+}
+
 // Everyday words (I, my, is, have, near…) that are never an employer's name.
 const fillers = words(`நான் என் எனக்கு என்னுடைய இருக்கிறது இருக்கு உள்ளது இருந்தது செய்தேன் நேன் నేను నా నాకు ఉంది ఉన్నాయి ఉన్నది దగ్గర చేశాను
   मी मला माझे माझी आहे आहेत होते केले আমি আমার আমাকে আছে ছিল কাছে করেছি`);
 for (const [key, list] of Object.entries(moreWords)) {
   for (const word of words(list!)) kw[key as keyof typeof kw].add(word);
 }
+// ---------- Bhojpuri, Rajasthani, Gujarati, Punjabi and Odia (item 3) ----------
+// Bhojpuri and Rajasthani are heard through Hindi speech recognition; Gujarati, Punjabi and Odia through their own.
+// A first set of everyday wage-diary words, to be grown from real phrases and reviewed by native speakers.
+const dialectWords: Partial<Record<keyof typeof kw, string>> = {
+  wage: 'મજૂરી પગાર ਦਿਹਾੜੀ ਮਜ਼ਦੂਰੀ ਤਨਖਾਹ ମଜୁରି ଦରମା',
+  paid: `दिहलस देहलस दिहले देलस देलन दिहलन मिलल दियो दीन्या मिल्यो मिल्या આપ્યા આપ્યો આપ્યું મળ્યા મળ્યો મળ્યું
+    ਦਿੱਤੇ ਦਿੱਤਾ ਦਿੱਤੀ ਮਿਲੇ ਮਿਲਿਆ ਮਿਲੀ ଦେଲେ ଦେଇଛନ୍ତି ପାଇଲି ମିଳିଲା`,
+  advance: 'ઉપાડ એડવાન્સ ਐਡਵਾਂਸ ਪੇਸ਼ਗੀ ଆଗୁଆ ଆଡଭାନ୍ସ',
+  deduction: 'કાપ્યા કપાત ਕੱਟੇ ਕੱਟਿਆ ਕਟੌਤੀ କାଟିଲେ',
+  work: 'कमवा કામ ਕੰਮ କାମ',
+  half: 'અડધો અડધી અડધું ਅੱਧਾ ਅੱਧੀ ଅଧା',
+  leave: 'રજા ਛੁੱਟੀ ଛୁଟି',
+  question: 'केतना केतनी कित्ता कित्तो કેટલા કેટલું કેટલી ਕਿੰਨਾ ਕਿੰਨੇ ਕਿੰਨੀ କେତେ',
+  pending: 'બાકી ਬਾਕੀ ବାକି',
+  today: 'आजु આજે આજ ਅੱਜ ଆଜି',
+  yesterday: 'कल्ह काल्ह कालै ગઈકાલે ਕੱਲ੍ਹ ଗତକାଲି',
+  thisWord: 'ਇਸ ଏହି',
+  lastWord: 'ਪਿਛਲੇ ਪਿਛਲਾ',
+  month: 'મહિને મહિનો મહિનામાં ਮਹੀਨੇ ਮਹੀਨਾ ମାସ ମାସରେ',
+  week: 'અઠવાડિયે અઠવાડિયું ਹਫ਼ਤੇ ਹਫ਼ਤਾ ସପ୍ତାହ',
+  spent: 'खरचा ખર્ચ ખર્ચો ખર્ચ્યા ਖਰਚ ਖਰਚਾ ਖਰਚੇ ଖର୍ଚ୍ଚ',
+  cash: 'कनै પાસે હાથમાં ਕੋਲ ପାଖରେ ହାତରେ',
+  money: 'पइसा पइसवा पीसा પૈસા ਪੈਸੇ ଟଙ୍କା ପଇସା',
+  account: 'હિસાબ ਹਿਸਾਬ ହିସାବ',
+};
+for (const [key, list] of Object.entries(dialectWords)) {
+  for (const word of words(list!)) kw[key as keyof typeof kw].add(word);
+}
+for (const word of words('रुपिया रिपिया રૂપિયા રૂપિયો ਰੁਪਏ ਰੁਪਈਏ ଟଙ୍କା')) currency.add(word);
+for (const word of words('हम हमार हमरा हमके म्हारो म्हारै મારી મારા મને હું ਮੇਰੇ ਮੇਰਾ ਮੈਨੂੰ ਮੈਂ ମୋର ମୁଁ ମୋତେ')) fillers.add(word);
 for (const word of words('ரூபாய் ரூபா రూపాయలు రూపాయి రూపాయిలు रुपये टाका টাকা')) currency.add(word);
 for (const word of words('நூறு వంద వందలు शंभर শো শত')) hundred.add(word);
 for (const word of words('ஆயிரம் వెయ్యి వేలు हजार হাজার')) thousand.add(word);
@@ -435,6 +492,8 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   if (hedged) return command('CLARIFY');
 
   // Questions.
+  const topic = rightsTopic(tokens, phrases.length);
+  if (topic) return command('GET_RIGHTS', { topic });
   if (has(tokens, kw.week) && (has(tokens, kw.question) || has(tokens, kw.account))) return command('GET_WEEK');
   if (has(tokens, kw.account) && has(tokens, kw.check) || (has(tokens, kw.check) && has(tokens, kw.question))) {
     return command('CHECK_DISCREPANCY', { employer_name, period_ref });

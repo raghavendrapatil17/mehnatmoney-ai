@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import type { Language } from '@core/format.ts';
 import type { VoiceError } from '@core/i18n.ts';
-import { speechLocale } from './speech';
+import { listenLocale } from '@core/speechInput.ts';
 
 export const MAX_SECONDS = 30;
 export const SILENCE_MS = 2500;
@@ -77,7 +77,7 @@ export function useListen(language: Language, onHeard: (text: string) => void) {
       if (!permission.granted) return setError('permission');
       active.current = true;
       ExpoSpeechRecognitionModule.start({
-        lang: speechLocale(language), interimResults: true, continuous: true, maxAlternatives: 1, addsPunctuation: false,
+        lang: listenLocale(language), interimResults: true, continuous: true, maxAlternatives: 1, addsPunctuation: false,
       });
       setListening(true);
       limit.current = setTimeout(stop, MAX_SECONDS * 1000);

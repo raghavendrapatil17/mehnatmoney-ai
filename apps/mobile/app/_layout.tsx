@@ -15,6 +15,7 @@ import { colors } from '@/theme';
 import { LockGate } from '@/state/lock';
 import { FlashToast } from '@/components/flash';
 import { applyScreenshotSetting } from '@/lib/screenshots';
+import { loadSpeakingLanguage } from '@/components/speaking-language';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -31,6 +32,7 @@ function Routes() {
   // Screenshots and screen recording are blocked unless the worker turned that off in Settings.
   useEffect(() => {
     void applyScreenshotSetting();
+    void loadSpeakingLanguage();
   }, []);
 
   if (!loaded) {

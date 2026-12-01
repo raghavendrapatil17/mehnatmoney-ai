@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSnackbar } from '@/components/snackbar';
 import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, BookOpenText, Landmark, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react-native';
+import { Bell, BookOpenText, DatabaseBackup, Landmark, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
 import { parsePaise } from '@core/demoLedger.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
@@ -11,6 +11,7 @@ import { fingerprintAvailable, fingerprintOn, removeLock, setFingerprint } from 
 import { useLock } from '@/state/lock';
 import { screenshotsBlocked, setScreenshotsBlocked } from '@/lib/screenshots';
 import { Lock } from 'lucide-react-native';
+import { SpeakingLanguageChoice } from '@/components/speaking-language';
 import { languageNames, languages, t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -159,6 +160,9 @@ export default function Settings() {
 
     <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
     <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
+    <Button label={t('rightsTitle')} icon={Scale} variant="secondary" onPress={() => router.push('/rights')} />
+    <Button label={t('team')} icon={Users} variant="secondary" onPress={() => router.push('/team')} />
+    <Button label={t('backup')} icon={DatabaseBackup} variant="secondary" onPress={() => router.push('/backup')} />
     <Button label={t('privacyTitle')} icon={ShieldCheck} variant="secondary" onPress={() => router.push('/privacy')} />
 
     <Card>
@@ -172,6 +176,7 @@ export default function Settings() {
           <Txt style={{ fontFamily: fonts.bold, fontSize: 18, color: language === item ? colors.primary : colors.ink }}>{languageNames[item]}</Txt>
         </Pressable>)}
       </View>
+      <SpeakingLanguageChoice />
       <Txt variant="small">{t(connected ? 'connectedNotice' : 'privacy')}</Txt>
       {!connected && supabase && <Button label={t('startDiaryShort')} variant="secondary" onPress={() => { leave(); router.replace('/consent'); }} />}
     </Card>

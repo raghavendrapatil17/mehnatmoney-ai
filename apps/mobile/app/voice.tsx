@@ -98,6 +98,14 @@ export default function Voice() {
       }) } });
       return null;
     }
+    if (command.intent === 'GET_RIGHTS' && command.topic) {
+      // Answers come only from fixed, checked text (rule 9); the parser only chose the topic.
+      const reply = t(`rights_${command.topic}_a`) + ' ' + t('rightsNote');
+      speak(reply, language);
+      setFlash({ reply });
+      router.back();
+      return null;
+    }
     if (command.intent === 'GET_WEEK') {
       const reply = weekReply(language, weekSummary(data.entries, today));
       speak(reply, language);

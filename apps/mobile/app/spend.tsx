@@ -24,16 +24,18 @@ import { colors, fonts, radius } from '@/theme';
 
 /** The worker's own spending: what it was for and how much, always confirmed before saving (rule 3). */
 export default function Spend() {
-  const params = useLocalSearchParams<{ voice?: string }>();
+  const params = useLocalSearchParams<{ voice?: string; prefill?: string }>();
   const spoken: SpendFields | undefined = params.voice ? JSON.parse(params.voice) : undefined;
+  // From a photo of a bill: fills the form only; the worker still reviews and confirms.
+  const filled: SpendFields | undefined = params.prefill ? JSON.parse(params.prefill) : undefined;
   const { data, busy, saveEntry, setFlash } = useDiary();
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const today = todayInKolkata();
   const yesterday = diaryDate('yesterday', today)!;
-  const [category, setCategory] = useState<ExpenseCategory | ''>(spoken?.category ?? '');
-  const [amount, setAmount] = useState(spoken?.amount ?? '');
-  const [day, setDay] = useState(spoken?.day ?? today);
+  const [category, setCategory] = useState<ExpenseCategory | ''>(spoken?.category ?? filled?.category ?? '');
+  const [amount, setAmount] = useState(spoken?.amount ?? filled?.amount ?? '');
+  const [day, setDay] = useState(spoken?.day ?? (filled?.day && filled.day <= today ? filled.day : today));
   const [invalid, setInvalid] = useState(false);
   const [draft, setDraft] = useState<EntryDraft | null>(() => {
     if (!spoken?.amount) return null;

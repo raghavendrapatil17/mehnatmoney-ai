@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { Bell, BookOpen, Landmark, Pencil, PiggyBank, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Bell, BookOpen, DatabaseBackup, Landmark, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
 import { Avatar } from '@/components/diary';
 import { useSnackbar } from '@/components/Snackbar';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,7 @@ import { supabase } from '@/lib/supabaseDiary';
 import { t } from '@/locales/i18n';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';
 import { resetGuide } from '@/features/home/Guide';
+import { SpeakingLanguageChoice } from '@/components/SpeakingLanguage';
 
 /** PRD screen 7: language and delete my data (R12). */
 export function SettingsPage() {
@@ -98,6 +99,9 @@ export function SettingsPage() {
     </Card>}
     <Button asChild variant="outline"><Link to="/guide"><BookOpen />{t('featureGuide')}</Link></Button>
     <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>
+    <Button asChild variant="outline"><Link to="/rights"><Scale />{t('rightsTitle')}</Link></Button>
+    <Button asChild variant="outline"><Link to="/team"><Users />{t('team')}</Link></Button>
+    <Button asChild variant="outline"><Link to="/backup"><DatabaseBackup />{t('backup')}</Link></Button>
     <Button asChild variant="outline"><Link to="/privacy"><ShieldCheck />{t('privacyTitle')}</Link></Button>
     <Card>
       <p className="m-0 flex gap-2.5"><Bell aria-hidden="true" className="size-6 shrink-0 text-primary" />
@@ -105,6 +109,7 @@ export function SettingsPage() {
     </Card>
     <Card>
       <div className="flex flex-col gap-2"><span className="text-lg font-bold">{t('language')}</span><LanguageSwitch /></div>
+      <SpeakingLanguageChoice />
     </Card>
     <Card>
       <p className="m-0 flex gap-2.5"><ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />

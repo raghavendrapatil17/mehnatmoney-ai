@@ -25,6 +25,7 @@ import type { EntryDraft } from '@/lib/supabaseDiary';
 import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
+import { withAdvanceCleared } from '@core/advice';
 
 /** One id per draft: the idempotency key for save_entry, reused on retries (rule 4). */
 const newId = () => crypto.randomUUID();
@@ -108,10 +109,12 @@ export function EntryPage() {
 
   async function confirm() {
     if (!draft) return;
+    const before = data?.balances[draft.employerId];
     const saved = await saveEntry(draft);
     if (!saved) return;
     const stored = saved.employers.find((item) => item.id === draft.employerId);
-    const reply = stored ? savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }) : undefined;
+    const reply = stored ? withAdvanceCleared(savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }),
+      stored.name, before, saved.balances[stored.id]) : undefined;
     if (reply && draft.source === 'voice') speak(reply, language);
     navigate('/', { state: { notice: mode === 'connected' ? 'stored' : 'saved', reply } satisfies Flash });
     snackbar.show(t('entrySaved'), { label: t('undoAction'), onClick: () => navigate('/', { state: { undo: true } }) });

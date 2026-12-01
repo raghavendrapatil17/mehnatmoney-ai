@@ -15,6 +15,7 @@ import { balanceAfter, buildDraft, draftFacts } from '@core/draft.ts';
 import type { EntryDraft } from '@core/diaryApi.ts';
 import { formatMoney, formatMonth, shiftMonth } from '@core/format.ts';
 import { savedReply } from '@core/reply.ts';
+import { withAdvanceCleared } from '@core/advice.ts';
 import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry.ts';
 import { readAnswer } from '@core/yesNo.ts';
 import type { Prefill } from '@/components/flash';
@@ -49,7 +50,7 @@ export default function Entry() {
 
   const [employerId, setEmployerId] = useState(voice ? voice.employerId : prefill.employerId || employers[0]?.id || '');
   const [kind, setKind] = useState<EntryFormKind>(voice?.kind ?? prefill.kind ?? 'work');
-  const [day, setDay] = useState(voice?.day ?? today);
+  const [day, setDay] = useState(voice?.day ?? (prefill.day && prefill.day <= today ? prefill.day : today));
   const [month, setMonth] = useState(voice?.month ?? '');
   const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? 'full');
   const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
@@ -72,10 +73,12 @@ export default function Entry() {
 
   async function confirm(current: EntryDraft) {
     stopSpeaking();
+    const before = data?.balances[current.employerId];
     const saved = await saveEntry(current);
     if (!saved) return;
     const stored = saved.employers.find((item) => item.id === current.employerId);
-    const reply = stored ? savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }) : undefined;
+    const reply = stored ? withAdvanceCleared(savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }),
+      stored.name, before, saved.balances[stored.id]) : undefined;
     if (reply) speak(reply, language);
     setFlash({ notice: mode === 'connected' ? 'stored' : 'saved', reply });
     router.back();

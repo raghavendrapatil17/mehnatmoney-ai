@@ -69,6 +69,13 @@ export function VoicePage() {
       } } satisfies SpendState });
       return null;
     }
+    if (command.intent === 'GET_RIGHTS' && command.topic) {
+      // Answers come only from fixed, checked text (rule 9); the parser only chose the topic.
+      const reply = t(`rights_${command.topic}_a`) + ' ' + t('rightsNote');
+      speak(reply, language);
+      navigate('/', { state: { reply } satisfies Flash });
+      return null;
+    }
     if (command.intent === 'GET_WEEK') {
       const reply = weekReply(language, weekSummary(data.entries, today));
       speak(reply, language);
