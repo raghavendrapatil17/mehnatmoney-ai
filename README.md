@@ -7,6 +7,15 @@ A multilingual, voice-first wage diary for India's informal workers.
 balances and unpaid days, the discrepancy check, spoken replies, and Delete my data. It installs as a PWA.
 Voice needs no API keys. Saved diaries need Supabase anonymous sign-ins (below).
 
+## Run with one command (Docker)
+
+```sh
+docker compose up --build
+```
+
+Open http://localhost:8080 and choose **Continue to demo**. No secret keys are needed. Without Docker: `npm ci` then
+`npm run dev`. The Android app is in `apps/mobile` (Expo); a ready APK is linked in the submission.
+
 ## Screens
 
 | Screen | What the worker can do |

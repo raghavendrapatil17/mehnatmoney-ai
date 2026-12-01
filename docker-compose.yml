@@ -1,0 +1,11 @@
+# Starts the web app with one command: docker compose up --build
+# Then open http://localhost:8080 and choose "Continue to demo". No keys required.
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
+    ports:
+      - "8080:8080"
