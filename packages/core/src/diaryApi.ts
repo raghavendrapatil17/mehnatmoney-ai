@@ -2,7 +2,9 @@
 // (with its own session storage) and id generator once, at start-up, with configureDiaryApi.
 // Financial writes go only through save_entry and void_command (rules 4 and 5).
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { planRestore, type BackupPayload } from './backup.ts';
+import { planRestore, sha256, type BackupPayload } from './backup.ts';
+import { utf8Encode } from './utf8.ts';
+import { readRecoveryCode, recoveryEmail, recoveryNameInput, toHex } from '../../../supabase/functions/_shared/recovery.ts';
 import type { CrewAttendance, CrewData, CrewEntry, CrewMember } from './crew.ts';
 import type { Language } from './format.ts';
 import {
@@ -340,4 +342,32 @@ export async function restoreBackup(backup: BackupPayload) {
   for (const draft of plan.drafts) await saveEntry(draft);
   for (const save of plan.crewSaves) await saveCrew(save.key, save.items);
   return { employers: plan.employers.length, entries: plan.drafts.length + plan.crewSaves.length, skipped: plan.skipped };
+}
+
+// ---------- Account recovery (item 7) ----------
+
+/** The sign-in name for a recovery code; the same on the web and Android as on the server. */
+export function recoveryEmailFor(code: string) {
+  return recoveryEmail(toHex(sha256(utf8Encode(recoveryNameInput(code)))));
+}
+
+/** Makes a new recovery code for this account (any earlier code stops working). Shown once; never stored by the app. */
+export async function createRecoveryCode(): Promise<string> {
+  const { data, error } = await client().functions.invoke('recovery-code', { method: 'POST' });
+  if (error) throw error;
+  const code = readRecoveryCode(String((data as { code?: unknown } | null)?.code ?? ''));
+  if (!code) throw new Error('No recovery code');
+  return code;
+}
+
+/** Signs in to the diary that belongs to a recovery code. Returns false when the code is wrong. */
+export async function signInWithRecoveryCode(typed: string) {
+  const code = readRecoveryCode(typed);
+  if (!code) return false;
+  const { data, error } = await client().auth.signInWithPassword({ email: recoveryEmailFor(code), password: code });
+  if (error || !data.session) {
+    if (error && error.status !== 400 && error.status !== 422) throw error;
+    return false;
+  }
+  return true;
 }

@@ -8,7 +8,7 @@ import { sampleSpending } from '@core/money';
 import {
   addSampleDiary, checkDiscrepancy, currentUserId, saveEmployerTerms, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
-  restoreBackup, saveEntries as storeEntries,
+  restoreBackup, saveEntries as storeEntries, createRecoveryCode, signInWithRecoveryCode,
 } from '@/lib/supabaseDiary';
 import { draftEntries } from '@core/insights';
 import { restoreIntoDemo, type BackupPayload } from '@core/backup';
@@ -40,6 +40,10 @@ type DiaryContextValue = {
   skipProfile: () => void;
   deleteEverything: () => Promise<boolean>;
   /** Brings a checked backup into this diary; returns how many records were saved and skipped. */
+  /** Item 7: opens the diary that belongs to a recovery code on this device. */
+  recover: (code: string) => Promise<'ok' | 'wrong' | 'pending' | 'failed'>;
+  /** Item 7: a new recovery code for this diary (shown once), or null on failure. */
+  makeRecovery: () => Promise<string | null>;
   restore: (backup: BackupPayload) => Promise<{ employers: number; entries: number; skipped: number } | null>;
 };
 
@@ -213,6 +217,33 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     skipProfile: () => {
       setProfileSkipped(true);
       if (mode === 'connected') localStorage.setItem('profile-skipped', '1');
+    },
+    recover: async (code) => {
+      if (!supabase || inFlight.current) return 'failed';
+      inFlight.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        if (!await signInWithRecoveryCode(code)) return 'wrong';
+        queryClient.removeQueries({ queryKey: ['diary'] });
+        queryClient.removeQueries({ queryKey: ['crew'] });
+        setGeneration((value) => value + 1);
+        setMode('connected');
+        return 'ok';
+      } catch {
+        return 'failed';
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    },
+    makeRecovery: async () => {
+      if (mode !== 'connected') return null;
+      try {
+        return await createRecoveryCode();
+      } catch {
+        return null;
+      }
     },
     restore: async (backup) => {
       let counts = { employers: 0, entries: 0, skipped: 0 };

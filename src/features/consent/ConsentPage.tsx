@@ -4,6 +4,7 @@ import { Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Button } from '@/components/ui/button';
+import { RecoveryEnter } from '@/components/Recovery';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Logo } from '@/components/Logo';
 import { supabase } from '@/lib/supabaseDiary';
@@ -71,6 +72,7 @@ export function ConsentPage() {
             <Mic />{t('voice')}
           </Button>
           {!agreed && <p className="m-0 text-center text-sm text-muted-foreground">{t('consentRequired')}</p>}
+          <RecoveryEnter />
         </div>
       </> : <p className="m-0 rounded-xl bg-muted p-4">{t('connectionSetup')}</p>}
 

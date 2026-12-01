@@ -12,3 +12,7 @@ verify_jwt = false
 [functions.delete-account]
 # The handler verifies the user through Supabase Auth before deleting anything.
 verify_jwt = false
+
+[functions.recovery-code]
+# The handler verifies the user through Supabase Auth before changing only that user's login.
+verify_jwt = false

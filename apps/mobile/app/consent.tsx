@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
 import { LanguagePicker } from '@/components/language-picker';
+import { RecoveryEnter } from '@/components/recovery';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
@@ -69,6 +70,7 @@ export default function Consent() {
 
         <View style={{ gap: 10 }}>
           {supabase && <Button label={t(waiting ? 'connecting' : 'startDiaryShort')} disabled={!agreed || waiting} onPress={() => void start()} testID="start" />}
+          {supabase && <RecoveryEnter />}
           <Button label={t('tryDemoFirst')} variant="ghost" disabled={waiting} testID="demo"
             onPress={() => { startDemo(); router.replace('/'); }} />
         </View>

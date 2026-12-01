@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit && deno check supabase/functions/transcribe/index.ts supabase/functions/delete-account/index.ts && deno check --node-modules-dir=manual --config supabase/functions/parse-command/deno.json supabase/functions/parse-command/index.ts",
+    "typecheck": "tsc --noEmit && deno check supabase/functions/transcribe/index.ts supabase/functions/delete-account/index.ts supabase/functions/recovery-code/index.ts && deno check --node-modules-dir=manual --config supabase/functions/parse-command/deno.json supabase/functions/parse-command/index.ts",
     "test": "vitest run",
     "test:db": "node --test tests/schema.test.mjs",
     "test:e2e": "playwright test",

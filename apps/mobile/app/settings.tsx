@@ -13,6 +13,7 @@ import { screenshotsBlocked, setScreenshotsBlocked } from '@/lib/screenshots';
 import { Lock } from 'lucide-react-native';
 import { SpeakingLanguageChoice } from '@/components/speaking-language';
 import { LanguagePicker } from '@/components/language-picker';
+import { RecoveryEnter, RecoveryMake } from '@/components/recovery';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -159,6 +160,8 @@ export default function Settings() {
       </View>}
     </Card>
 
+    <RecoveryMake />
+    {supabase && <RecoveryEnter warning={connected} />}
     <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
     <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
     <Button label={t('rightsTitle')} icon={Scale} variant="secondary" onPress={() => router.push('/rights')} />
