@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MehnatMoney AI — Pitch</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Nirmala UI", system-ui, sans-serif; color: #14231B; }
+  .slide { width: 1280px; height: 720px; padding: 56px 72px; page-break-after: always; position: relative; overflow: hidden; background: #F4F6F3; }
+  .slide:last-child { page-break-after: auto; }
+  .dark { background: #0E5A3A; color: #fff; }
+  h1 { font-size: 64px; margin: 0 0 12px; line-height: 1.05; }
+  h2 { font-size: 40px; margin: 0 0 28px; color: #0E5A3A; }
+  .dark h2 { color: #fff; }
+  p, li { font-size: 22px; line-height: 1.45; }
+  ul { margin: 0; padding-left: 26px; }
+  li { margin-bottom: 10px; }
+  .kicker { font-size: 18px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #C62828; margin-bottom: 14px; }
+  .dark .kicker { color: #FFD27A; }
+  .grid { display: grid; gap: 22px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: 1fr 1fr 1fr; } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: #fff; border-radius: 18px; padding: 22px 24px; border: 1px solid #E1E8E3; }
+  .card h3 { margin: 0 0 8px; font-size: 24px; color: #0E5A3A; }
+  .card p { margin: 0; font-size: 19px; }
+  .big { font-size: 56px; font-weight: 800; color: #0E5A3A; line-height: 1; }
+  .note { position: absolute; left: 72px; bottom: 30px; font-size: 15px; color: #56665D; }
+  .dark .note { color: #CFE6D9; }
+  .flow { display: flex; gap: 12px; align-items: stretch; }
+  .step { flex: 1; background: #fff; border-radius: 16px; padding: 18px; border: 2px solid #0E5A3A; }
+  .step b { display: block; font-size: 20px; color: #0E5A3A; margin-bottom: 6px; }
+  .step span { font-size: 18px; }
+  .arrow { align-self: center; font-size: 30px; color: #0E5A3A; }
+  .quote { font-size: 30px; font-weight: 600; background: #fff; border-left: 8px solid #F2A516; padding: 18px 24px; border-radius: 12px; margin-bottom: 24px; }
+  .pill { display: inline-block; background: #E3F1E8; color: #0E5A3A; border-radius: 999px; padding: 6px 14px; font-size: 17px; font-weight: 700; margin: 0 8px 8px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 19px; }
+  td, th { text-align: left; padding: 10px 12px; border-bottom: 1px solid #E1E8E3; vertical-align: top; }
+  th { color: #0E5A3A; }
+</style>
+</head>
+<body>
+
+<section class="slide dark">
+  <div class="kicker">Build for Bharat · Round 2 · Livelihoods and small business</div>
+  <h1>MehnatMoney AI</h1>
+  <p style="font-size:30px;max-width:900px;margin:0 0 30px">A voice wage diary for daily-wage workers. Speak your day in Hindi, English or 5 more Indian languages, and always know who owes you how much.</p>
+  <p style="font-size:26px;margin:0">“<b>आज रमेश के यहाँ काम किया, 800 रुपये, 500 मिले</b>” → checked entry → <b>“रमेश owes you ₹300.”</b></p>
+  <div class="note">Raghavendra S Patil · github.com/raghavendrapatil17/mehnatmoney-ai</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>Workers lose money they cannot prove</h2>
+  <div class="grid g2">
+    <div>
+      <ul>
+        <li>Daily-wage workers (construction, loading, domestic, farm) work for <b>several employers</b>, are paid late, in parts, with advances and cuts.</li>
+        <li>Records live in memory or a torn notebook. Disputes end with the employer's word.</li>
+        <li>Existing ledger apps are <b>typing and form-filling</b>, in English, built for shopkeepers — not for someone with low literacy at the end of a 10-hour shift.</li>
+      </ul>
+    </div>
+    <div class="grid" style="gap:16px">
+      <div class="card"><h3>Lost wages</h3><p>Unpaid days and wrong totals are rarely challenged without a dated record.</p></div>
+      <div class="card"><h3>Legal rights unused</h3><p>The Code on Wages sets pay deadlines and caps on cuts, but workers cannot show what is due.</p></div>
+      <div class="card"><h3>Typing is the barrier</h3><p>Speaking in one's own language is natural; filling forms is not.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Our users</div>
+  <h2>Built for the worker, not the employer</h2>
+  <div class="grid g3">
+    <div class="card"><h3>Daily-wage worker</h3><p>Has a basic Android phone, speaks Hindi or a regional language, may read little. Needs: “How much is still owed to me, by whom, since when?”</p></div>
+    <div class="card"><h3>Mistri (team lead)</h3><p>Leads 5–10 workers. Needs: one-tap attendance for the team, what each worker earned and was paid, a record to share on WhatsApp.</p></div>
+    <div class="card"><h3>NGOs and labour helpdesks</h3><p>Help workers claim unpaid wages. Need: a printable, dated statement and complaint pack instead of verbal claims.</p></div>
+  </div>
+  <p style="margin-top:28px"><span class="pill">हिन्दी</span><span class="pill">English</span><span class="pill">ಕನ್ನಡ</span><span class="pill">தமிழ்</span><span class="pill">తెలుగు</span><span class="pill">मराठी</span><span class="pill">বাংলা</span><span class="pill">Speak: ગુજરાતી · ਪੰਜਾਬੀ · ଓଡ଼ିଆ · Bhojpuri · Rajasthani</span></p>
+</section>
+
+<section class="slide">
+  <div class="kicker">The core flow — done by voice</div>
+  <h2>Speak → check → confirm → reply</h2>
+  <div class="flow">
+    <div class="step"><b>1. Speak</b><span>Tap the big mic: “सुरेश ने 500 रुपये दिए” or several employers in one sentence.</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>2. Understand</b><span>On-phone rule parser turns speech into a draft (employer, date, amount). Unclear → it asks.</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>3. Check</b><span>Draft is read aloud. Change employer, date or amount right there. Nothing is saved yet.</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>4. Confirm</b><span>Say “हाँ” or tap Confirm. Saved once, even if retried offline.</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>5. Reply</b><span>Spoken answer: “सुरेश पर ₹300 बाकी है।”</span></div>
+  </div>
+  <p style="margin-top:28px">Also by voice: <b>“मेरे पास कितने पैसे हैं?”</b> (money in hand), <b>“इस हफ्ते कितना कमाया?”</b>, <b>“ओवरटाइम का कितना पैसा मिलना चाहिए?”</b> (wage-rights answer from checked law text), spending (“चाय पर 20 रुपये खर्च”).</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">What is built and working</div>
+  <h2>Android app + web app, one shared core</h2>
+  <div class="grid g4">
+    <div class="card"><h3>Wages</h3><p>Pending per employer, unpaid days, “why is ₹300 pending?”, legal pay deadline, advances and cuts, piece and hourly pay.</p></div>
+    <div class="card"><h3>Proof</h3><p>PDF wage statement and complaint pack, employer comparison, polite letter for unpaid wages, WhatsApp reminders.</p></div>
+    <div class="card"><h3>Money</h3><p>Spending by category, money in hand, savings goal, weekly summary, insights (late payers, wage drops).</p></div>
+    <div class="card"><h3>Reach</h3><p>Offline mode with retry, photo reading of bills and pay slips on the phone, team mode, scheme eligibility check.</p></div>
+  </div>
+  <div class="grid g3" style="margin-top:22px">
+    <div><div class="big">7</div><p>screen languages, 10+ spoken</p></div>
+    <div><div class="big">170+</div><p>automated tests (money, parser, database security, browser flows)</p></div>
+    <div><div class="big">₹0</div><p>AI cost per entry — voice understood on the phone</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Trust by design</div>
+  <h2>Money rules the AI can never break</h2>
+  <div class="grid g2">
+    <ul>
+      <li><b>AI only turns speech into a draft.</b> It never calculates balances or writes to the database.</li>
+      <li><b>Nothing is saved without Confirm.</b> One ID per confirmation, so a retry never saves twice.</li>
+      <li><b>Money is whole paise</b>, never floating point. Balances come from the database.</li>
+      <li><b>No deleting or editing amounts.</b> Undo cancels and keeps the history.</li>
+    </ul>
+    <ul>
+      <li><b>Row-level security:</b> each worker sees only their own records.</li>
+      <li><b>No audio or transcripts stored.</b></li>
+      <li><b>Encrypted on the phone</b>, app lock with PIN and fingerprint, screenshots blocked.</li>
+      <li><b>No login hassle:</b> anonymous diary; a recovery code moves it to a new phone; encrypted backup file.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">What it depends on</div>
+  <h2>Dependencies and risks</h2>
+  <table>
+    <tr><th style="width:26%">Dependency</th><th style="width:38%">Used for</th><th>Risk and plan</th></tr>
+    <tr><td>Phone speech recognition (Android / browser)</td><td>Speech to text, free, on-device where supported</td><td>Accuracy varies by accent and noise → every entry is read back and editable; manual entry always available</td></tr>
+    <tr><td>Supabase (Postgres, Auth, Edge Functions)</td><td>Saved diary, balances, security rules</td><td>Free tier today; standard Postgres, easy to move. Offline outbox keeps working without internet</td></tr>
+    <tr><td>OpenAI (optional)</td><td>Server speech + parser fallback</td><td>Off by default; daily quota per user; app works fully without it</td></tr>
+    <tr><td>Google ML Kit (on device)</td><td>Reading bills and registers from photos</td><td>Bundled in the app, no upload, no cost</td></tr>
+    <tr><td>Expo / EAS, Vercel</td><td>Android builds, over-the-air updates, web hosting</td><td>Replaceable build and hosting providers</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Launch plan</div>
+  <h2>From prototype to 10,000 workers</h2>
+  <div class="grid g3">
+    <div class="card"><h3>Month 1 · Pilot</h3><p>50 construction workers and 5 mistris in one city with a labour NGO. Field-test voice accuracy per dialect; native speakers review words.</p></div>
+    <div class="card"><h3>Months 2–3 · Grow</h3><p>Partner with worker unions, e-Shram camps and BOCW boards; WhatsApp-shared APK; Gujarati, Punjabi and Odia screens.</p></div>
+    <div class="card"><h3>Months 4–6 · Scale</h3><p>Play Store release, helpdesk dashboard for NGOs to print statements, home-screen widget, recovery and backup at scale.</p></div>
+  </div>
+  <p style="margin-top:26px"><b>Measure:</b> entries per active worker per week · % entries confirmed by voice · rupees recovered with a statement or letter · 30-day retention.</p>
+  <p><b>Model:</b> free for workers, always. Sustained by NGO and government programme partnerships and CSR funding for helpdesk tools.</p>
+</section>
+
+<section class="slide dark">
+  <div class="kicker">Try it</div>
+  <h1>Your labour. Your money. Your voice.</h1>
+  <p style="font-size:26px">Code: github.com/raghavendrapatil17/mehnatmoney-ai — runs with <b>npm ci</b> and <b>npm run dev</b>, no keys needed (choose “Continue to demo”).</p>
+  <p style="font-size:26px">Android APK: built with Expo EAS; download link in the submission.</p>
+  <p style="font-size:26px">Raghavendra S Patil</p>
+</section>
+
+</body>
+</html>
