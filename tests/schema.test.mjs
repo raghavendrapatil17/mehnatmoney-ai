@@ -353,3 +353,23 @@ test('TEAM-02 bad team entries are refused; another worker cannot see or use a t
   await signIn(me);
   await assert.rejects(q('delete from crew_entries'), /permission/);
 });
+
+const batchItem = (key, employer_id, work_date) => ({ p_idempotency_key: key, p_intent: 'RECORD_WORK', p_source: 'voice',
+  p_work: { employer_id, work_date, attendance: 'full', daily_rate_paise: 80000 } });
+
+test('BATCH-01 a batch saves all entries or none, and a retried batch saves nothing twice', async () => {
+  await newWorker();
+  const a = await newEmployer('Ramesh');
+  const b = await newEmployer('Suresh');
+  const items = [batchItem(randomUUID(), a, day(1)), batchItem(randomUUID(), b, day(1))];
+  const first = (await q('select save_batch($1) as r', [JSON.stringify(items)]))[0].r;
+  assert.deepEqual(first.map((r) => r.duplicate), [false, false]);
+  const again = (await q('select save_batch($1) as r', [JSON.stringify(items)]))[0].r;
+  assert.deepEqual(again.map((r) => r.duplicate), [true, true]);
+  // The second item is a future date: the whole batch is refused and the first item is not kept.
+  const bad = [batchItem(randomUUID(), a, day(2)), batchItem(randomUUID(), b, '2999-01-01')];
+  await assert.rejects(q('select save_batch($1)', [JSON.stringify(bad)]), /future/);
+  assert.equal((await q('select * from work_logs where work_date = $1', [day(2)])).length, 0);
+  await assert.rejects(q('select save_batch($1)', ['[]']), /non-empty/);
+  assert.equal(Number((await balance(a)).pending_paise), 80000);
+});

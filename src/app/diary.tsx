@@ -8,8 +8,9 @@ import { sampleSpending } from '@core/money';
 import {
   addSampleDiary, checkDiscrepancy, currentUserId, saveEmployerTerms, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, supabase, voidEntry, type EntryDraft,
-  restoreBackup,
+  restoreBackup, saveEntries as storeEntries,
 } from '@/lib/supabaseDiary';
+import { draftEntries } from '@core/insights';
 import { restoreIntoDemo, type BackupPayload } from '@core/backup';
 import { asLanguage, type Language } from '@core/format';
 
@@ -27,6 +28,8 @@ type DiaryContextValue = {
   leave: () => void;
   saveEmployer: (employer: Employer) => Promise<DiaryData | null>;
   saveEntry: (entry: EntryDraft) => Promise<DiaryData | null>;
+  /** Several confirmed drafts, saved together: all or none. */
+  saveEntries: (entries: EntryDraft[]) => Promise<DiaryData | null>;
   undo: (entry: Entry) => Promise<DiaryData | null>;
   addSample: (name: string, month: string) => Promise<DiaryData | null>;
   clearDemo: () => Promise<DiaryData | null>;
@@ -179,6 +182,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         });
       }
       demo.current = { ...demo.current, entries: [...demo.current.entries, ...additions] };
+    }),
+    saveEntries: (entries) => run(async () => {
+      if (mode === 'connected') return storeEntries(entries);
+      const fresh = entries.filter((entry) => !demo.current.entries.some((item) => item.id === entry.id));
+      demo.current = { ...demo.current, entries: [...demo.current.entries, ...fresh.flatMap((entry) => draftEntries(entry))] };
     }),
     undo: (entry) => run(async () => {
       if (!entry.commandId) return;

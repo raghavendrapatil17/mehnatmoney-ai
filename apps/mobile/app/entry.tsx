@@ -38,10 +38,10 @@ const parse = <T,>(value: string | undefined): T | null => {
 
 /** R6 and R7: every record type by hand or from a voice draft, then a confirm sheet. Nothing saves without Confirm. */
 export default function Entry() {
-  const params = useLocalSearchParams<{ prefill?: string; voice?: string; spoken?: string }>();
+  const params = useLocalSearchParams<{ prefill?: string; voice?: string; spoken?: string; replaces?: string }>();
   const voice = useMemo(() => parse<VoiceEntryFields>(params.voice), [params.voice]);
   const prefill = useMemo(() => parse<Prefill>(params.prefill) ?? {}, [params.prefill]);
-  const { data, busy, mode, saveEntry, setFlash } = useDiary();
+  const { data, busy, mode, saveEntry, setFlash, discardFailed } = useDiary();
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const today = todayInKolkata();
@@ -55,11 +55,12 @@ export default function Entry() {
   const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? 'full');
   const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
   const [overtime, setOvertime] = useState(voice?.overtime ?? prefill.overtime ?? '');
-  const [payment, setPayment] = useState(voice?.payment ?? '');
+  const [payment, setPayment] = useState(voice?.payment ?? prefill.payment ?? '');
   const [basis, setBasis] = useState<PayBasis>('day');
   const [units, setUnits] = useState('');
   const [overtimeHours, setOvertimeHours] = useState('');
   const [error, setError] = useState<'invalid' | 'duplicate' | null>(null);
+  const [changing, setChanging] = useState(false);
 
   // A complete voice draft opens straight on the confirm sheet.
   const [initial] = useState(() => voice && data ? buildDraft({
@@ -76,6 +77,8 @@ export default function Entry() {
     const before = data?.balances[current.employerId];
     const saved = await saveEntry(current);
     if (!saved) return;
+    // Editing an upload the server refused: once the corrected entry is saved, the refused one is removed.
+    if (params.replaces) await discardFailed(params.replaces);
     const stored = saved.employers.find((item) => item.id === current.employerId);
     const reply = stored ? withAdvanceCleared(savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }),
       stored.name, before, saved.balances[stored.id]) : undefined;
@@ -154,13 +157,40 @@ export default function Entry() {
         </View>
       </Card>
 
-      {draft.source === 'voice' && <Button variant="secondary" icon={Mic} disabled={busy || answer.listening}
-        label={t(answer.listening ? 'listeningAnswer' : 'confirmByVoice')} onPress={() => { stopSpeaking(); void answer.start(); }} />}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label={t('edit')} icon={PencilLine} variant="secondary" style={{ flex: 1 }} onPress={() => setDraft(null)} />
-        <Button label={t('confirm')} icon={Check} style={{ flex: 2 }} disabled={busy} testID="confirm" onPress={() => void confirm(draft)} />
-      </View>
-      <Button label={t('cancel')} variant="ghost" onPress={cancel} />
+      {changing ? <Card style={{ borderColor: colors.primary, borderWidth: 2 }}>
+        {/* Change the employer, date or amount here. The draft keeps its id: nothing is saved yet (rules 3 and 4). */}
+        <Choice label={t('employer')} value={employerId} onChange={setEmployerId}
+          options={employers.map((item) => ({ value: item.id, label: item.name }))} />
+        {draft.kind !== 'statement' && <View style={{ gap: 6 }}>
+          <Txt variant="bodyStrong">{t('date')}: {formatDay(day, language, today)}</Txt>
+          <DatePickButton value={day} today={today} onChange={setDay} />
+        </View>}
+        {(draft.kind !== 'work' || attendance !== 'absent') && <Field keyboardType="decimal-pad" value={amount} onChangeText={setAmount}
+          label={t(draft.kind === 'work' ? 'rate' : 'amount')} />}
+        {combined && <Field keyboardType="decimal-pad" label={t('paidAmountInput')} value={payment} onChangeText={setPayment} />}
+        {error && <Notice tone="red"><Txt>{t(error)}</Txt></Notice>}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label={t('cancel')} variant="secondary" style={{ flex: 1 }} onPress={() => setChanging(false)} />
+          <Button label={t('review')} style={{ flex: 1 }} onPress={() => {
+            const result = buildDraft({ employerId, kind, day, month, attendance, amount, overtime, payment, basis, units,
+              entries: data.entries, employers, today, voice: draft.source === 'voice', newId: () => draft.id });
+            if (typeof result === 'string') return setError(result);
+            setError(null);
+            setDraft(result);
+            setChanging(false);
+          }} />
+        </View>
+      </Card> : <>
+        <Button variant="secondary" icon={PencilLine} label={t('change') + ': ' + t('employer') + ', ' + t('date').toLowerCase() + ', '
+          + t('amount').replace(' (₹)', '').toLowerCase()} onPress={() => { stopSpeaking(); setChanging(true); }} />
+        {draft.source === 'voice' && <Button variant="secondary" icon={Mic} disabled={busy || answer.listening}
+          label={t(answer.listening ? 'listeningAnswer' : 'confirmByVoice')} onPress={() => { stopSpeaking(); void answer.start(); }} />}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label={t('edit')} icon={PencilLine} variant="secondary" style={{ flex: 1 }} onPress={() => setDraft(null)} />
+          <Button label={t('confirm')} icon={Check} style={{ flex: 2 }} disabled={busy} testID="confirm" onPress={() => void confirm(draft)} />
+        </View>
+        <Button label={t('cancel')} variant="ghost" onPress={cancel} />
+      </>}
       <Txt variant="small" style={{ textAlign: 'center' }}>{t('nothingSavedYet')}</Txt>
     </Screen>;
   }

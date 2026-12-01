@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Mic, UserPlus, Volume2 } from 'lucide-react';
+import { Mic, Pencil, UserPlus, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { AmountRow, Avatar, Chip, ConfirmActions, EmployerPicker, type Flash } from '@/components/diary';
@@ -64,6 +64,7 @@ export function EntryPage() {
   const [units, setUnits] = useState('');
   const [overtimeHours, setOvertimeHours] = useState('');
   const fields = () => ({ employerId, kind, day, month, attendance, amount, overtime, payment, basis, units });
+  const [changing, setChanging] = useState(false);
   // A complete voice draft skips the form and goes straight to the read-aloud confirm screen.
   const [initial] = useState(() => voice && data ? buildDraft({
     employerId: voice.employerId, kind: voice.kind, day: voice.day, month: voice.month, // no spoken month: ask
@@ -158,12 +159,36 @@ export function EntryPage() {
             value={money(after.advance || after.pending)} />}
         </div>
       </div>
-      {draft.source === 'voice' && <VoiceAnswer language={language} busy={busy} onAnswer={(answer) => {
+      {changing
+        ? <form className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-card p-4" noValidate onSubmit={(event) => {
+          event.preventDefault();
+          // The same draft id is kept: nothing has been saved yet, and the confirmation still has one UUID (rule 4).
+          const result = buildDraft({ ...fields(), entries: data.entries, employers, today, voice: draft.source === 'voice', newId: () => draft.id });
+          if (typeof result === 'string') return setError(result);
+          setError(null);
+          setDraft(result);
+          setChanging(false);
+        }}>
+          <EmployerPicker employers={employers} value={employerId} onChange={setEmployerId} />
+          {draft.kind !== 'statement' && <Label>{t('date')}
+            <Input type="date" max={today} value={day} onChange={(event) => setDay(event.target.value)} className="text-base" /></Label>}
+          {(!includesWork || attendance !== 'absent') && <Label>{t(includesWork ? 'rate' : 'amount')}
+            <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} className="tabular text-xl font-bold" /></Label>}
+          {includesPayment && <Label>{t('paidAmountInput')}
+            <Input inputMode="decimal" value={payment} onChange={(event) => setPayment(event.target.value)} className="tabular text-xl font-bold" /></Label>}
+          {error && <Alert variant="destructive">{t(error)}</Alert>}
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" onClick={() => setChanging(false)}>{t('cancel')}</Button>
+            <Button type="submit">{t('review')}</Button>
+          </div>
+        </form>
+        : <Button variant="outline" onClick={() => setChanging(true)}><Pencil />{t('change')}: {t('employer')}, {t('date').toLowerCase()}, {t('amount').replace(' (₹)', '').toLowerCase()}</Button>}
+      {draft.source === 'voice' && !changing && <VoiceAnswer language={language} busy={busy} onAnswer={(answer) => {
         if (answer === 'yes') void confirm();
         else if (answer === 'no') cancel();
-        else setDraft(null);
+        else setChanging(true);
       }} />}
-      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />
+      {!changing && <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />}
       <Button variant="ghost" className="text-primary" onClick={() =>
         setVoiceUnavailable(!speak(items.map(([label, value]) => label + ' ' + value).join('. '), language))}>
         <Volume2 />{t('read')}

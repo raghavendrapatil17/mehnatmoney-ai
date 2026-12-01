@@ -55,7 +55,7 @@ export function FlashToast() {
   </Animated.View>;
 }
 
-export type Prefill = { kind?: EntryFormKind; employerId?: string; attendance?: Attendance; amount?: string; overtime?: string; day?: string };
+export type Prefill = { kind?: EntryFormKind; employerId?: string; attendance?: Attendance; amount?: string; overtime?: string; day?: string; payment?: string };
 
 /** Opens the entry form with some fields filled in; it is still reviewed and confirmed. */
 export function openEntry(prefill: Prefill = {}) {

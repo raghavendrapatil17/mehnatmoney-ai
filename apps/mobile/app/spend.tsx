@@ -24,11 +24,11 @@ import { colors, fonts, radius } from '@/theme';
 
 /** The worker's own spending: what it was for and how much, always confirmed before saving (rule 3). */
 export default function Spend() {
-  const params = useLocalSearchParams<{ voice?: string; prefill?: string }>();
+  const params = useLocalSearchParams<{ voice?: string; prefill?: string; replaces?: string }>();
   const spoken: SpendFields | undefined = params.voice ? JSON.parse(params.voice) : undefined;
   // From a photo of a bill: fills the form only; the worker still reviews and confirms.
   const filled: SpendFields | undefined = params.prefill ? JSON.parse(params.prefill) : undefined;
-  const { data, busy, saveEntry, setFlash } = useDiary();
+  const { data, busy, saveEntry, setFlash, discardFailed } = useDiary();
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const today = todayInKolkata();
@@ -50,6 +50,7 @@ export default function Spend() {
     stopSpeaking();
     const saved = await saveEntry(current);
     if (!saved) return;
+    if (params.replaces) await discardFailed(params.replaces);
     const reply = t('replySaved') + ' ' + cashReply(language, cashInHand(saved.entries));
     speak(reply, language);
     setFlash({ reply });

@@ -19,7 +19,7 @@ import { colors } from '@/theme';
 export default function Batch() {
   const params = useLocalSearchParams<{ drafts?: string }>();
   const drafts = useMemo(() => (params.drafts ? JSON.parse(params.drafts) : []) as EntryDraft[], [params.drafts]);
-  const { data, busy, mode, saveEntry, setFlash } = useDiary();
+  const { data, busy, mode, saveEntries, setFlash } = useDiary();
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const [saved, setSaved] = useState(0);
@@ -37,14 +37,11 @@ export default function Batch() {
 
   async function confirm() {
     stopSpeaking();
-    let latest = data;
-    // One at a time, each with its own UUID, so a retry after a failure never saves twice (rule 4).
-    for (const draft of drafts.slice(saved)) {
-      const result = await saveEntry(draft);
-      if (!result) return;
-      latest = result;
-      setSaved((count) => count + 1);
-    }
+    // All together in one transaction: every entry is saved or none is. Each keeps its own UUID, so retrying
+    // after a failure never saves anything twice (rule 4).
+    const latest = await saveEntries(drafts);
+    if (!latest) return;
+    setSaved(drafts.length);
     const reply = [t('batchSaved', { count: drafts.length }), ...[...new Set(drafts.map((draft) => draft.employerId))].map((id) => {
       const employer = latest?.employers.find((item) => item.id === id);
       return employer ? balanceReply(language, employer.name, latest!.balances[id] ?? { pending: 0, advance: 0 }) : '';

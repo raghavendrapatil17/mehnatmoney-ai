@@ -49,6 +49,8 @@ export type Entry = {
   commandId?: string | null;
   /** Confirmed on the phone while offline; waiting to upload. */
   pending?: boolean;
+  /** The server refused this upload; it waits on the phone for Retry, Edit or Discard. */
+  failed?: boolean;
   /** For spending: what it was for. Spending entries have an empty employerId. */
   category?: ExpenseCategory;
   /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */

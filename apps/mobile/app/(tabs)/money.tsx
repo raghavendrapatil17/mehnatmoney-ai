@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
+import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
 import { advancePlan } from '@core/wages.ts';
 import { InsightsCard } from '@/components/insights';
 import { t } from '@core/i18n.ts';
@@ -75,6 +75,7 @@ export default function Money() {
       <Button stacked variant="quick" icon={Camera} label={t('scanPhoto')} style={{ flex: 1 }} onPress={() => router.push('/scan')} />
       <Button stacked variant="quick" icon={DatabaseBackup} label={t('backup')} style={{ flex: 1 }} onPress={() => router.push('/backup')} />
     </View>
+    <Button variant="quick" icon={Search} label={t('historyTitle')} onPress={() => router.push('/history')} />
 
     <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}>
       <Card>

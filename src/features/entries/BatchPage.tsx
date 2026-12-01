@@ -17,7 +17,7 @@ export type BatchState = { drafts?: EntryDraft[] };
 
 /** Several entries from one sentence: each is shown, read aloud, and saved only after one Confirm (rule 3). */
 export function BatchPage() {
-  const { data, busy, mode, saveEntry } = useDiary();
+  const { data, busy, mode, saveEntries } = useDiary();
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
@@ -37,14 +37,11 @@ export function BatchPage() {
   if (!drafts.length) return <p>{t('noEntries')}</p>;
 
   async function confirm() {
-    let latest = data;
-    // One at a time, each with its own UUID, so a retry after a failure never saves twice (rule 4).
-    for (const draft of drafts.slice(saved)) {
-      const result = await saveEntry(draft);
-      if (!result) return;
-      latest = result;
-      setSaved((count) => count + 1);
-    }
+    // All together in one transaction: every entry is saved or none is. Each keeps its own UUID, so retrying
+    // after a failure never saves anything twice (rule 4).
+    const latest = await saveEntries(drafts);
+    if (!latest) return;
+    setSaved(drafts.length);
     const employers = [...new Set(drafts.map((draft) => draft.employerId))];
     const reply = [t('batchSaved', { count: drafts.length }), ...employers.map((id) => {
       const employer = latest!.employers.find((item) => item.id === id);

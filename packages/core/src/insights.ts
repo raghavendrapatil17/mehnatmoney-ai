@@ -142,20 +142,36 @@ ${lawSection}
 // ---------- Offline outbox ----------
 
 /** A confirmed write waiting for the internet. Each draft keeps its UUID, so a retry never saves twice (rule 4). */
-export type OutboxItem =
+// `failed` marks an upload the server refused. It is never dropped silently: it stays on the phone, shown to the
+// worker with Retry, Edit and Discard, and later uploads carry on without it.
+export type OutboxItem = (
   | { type: 'entry'; draft: EntryDraft }
+  | { type: 'batch'; drafts: EntryDraft[] }
   | { type: 'employer'; employer: Employer }
-  | { type: 'void'; commandId: string };
+  | { type: 'void'; commandId: string }
+) & { failed?: boolean };
+
+/** A stable id for an outbox item, for Retry and Discard. */
+export function outboxKey(item: OutboxItem) {
+  if (item.type === 'entry') return item.draft.id;
+  if (item.type === 'batch') return item.drafts[0]?.id ?? 'batch';
+  if (item.type === 'employer') return item.employer.id;
+  return 'void-' + item.commandId;
+}
+
+/** Outbox items waiting to upload (not the refused ones). */
+export const waitingItems = (outbox: OutboxItem[]) => outbox.filter((item) => !item.failed);
+export const failedItems = (outbox: OutboxItem[]) => outbox.filter((item) => item.failed);
 
 /** The ledger rows a confirmed draft creates, the same way save_entry splits work and payment. */
-export function draftEntries(draft: EntryDraft, pending = false): Entry[] {
+export function draftEntries(draft: EntryDraft, pending = false, failed = false): Entry[] {
   const rows: Entry[] = [{
     id: draft.id, employerId: draft.employerId, kind: draft.kind, day: draft.day, amount: draft.amount, commandId: draft.id,
-    work: draft.work, category: draft.category, pending: pending || undefined,
+    work: draft.work, category: draft.category, pending: pending || undefined, failed: failed || undefined,
   }];
   if (draft.paymentAmount !== undefined) {
     rows.push({ id: draft.id + '-payment', commandId: draft.id, employerId: draft.employerId, kind: 'payment',
-      day: draft.day, amount: draft.paymentAmount, pending: pending || undefined });
+      day: draft.day, amount: draft.paymentAmount, pending: pending || undefined, failed: failed || undefined });
   }
   return rows;
 }
@@ -173,10 +189,15 @@ export function applyOutbox(saved: DiaryData, outbox: OutboxItem[]): DiaryData {
     if (item.type === 'employer' && !employers.some((employer) => employer.id === item.employer.id)) {
       employers = [...employers, item.employer];
     } else if (item.type === 'entry' && !entries.some((entry) => entry.id === item.draft.id)) {
-      entries = [...entries, ...draftEntries(item.draft, true)];
+      entries = [...entries, ...draftEntries(item.draft, true, item.failed)];
+    } else if (item.type === 'batch') {
+      for (const draft of item.drafts) {
+        if (!entries.some((entry) => entry.id === draft.id)) entries = [...entries, ...draftEntries(draft, true, item.failed)];
+      }
     } else if (item.type === 'void') {
       entries = entries.map((entry) => entry.commandId === item.commandId ? { ...entry, voided: true } : entry);
     }
   }
-  return demoDiaryData(employers, entries, saved.profile);
+  // Refused uploads are left out of the diary and every total; the app lists them from the outbox instead.
+  return demoDiaryData(employers, entries.filter((entry) => !entry.failed), saved.profile);
 }

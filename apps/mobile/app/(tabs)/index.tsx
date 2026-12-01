@@ -16,6 +16,7 @@ import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
 import { t } from '@core/i18n.ts';
 import { LanguagePicker } from '@/components/language-picker';
+import { FailedUploads } from '@/components/failed-uploads';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
 } from '@core/demoLedger.ts';
@@ -97,6 +98,7 @@ export default function Home() {
       </View>
     </View>
 
+    <FailedUploads employers={data.employers} language={language} today={today} />
     {(offline || waiting > 0) && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 10, alignItems: 'center',
       backgroundColor: colors.marigoldSoft, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 }}>
       <CloudOff color={colors.onMarigoldSoft} size={20} />

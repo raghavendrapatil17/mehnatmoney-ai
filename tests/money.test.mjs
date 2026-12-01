@@ -135,3 +135,60 @@ test('VAULT-UTF8 every script survives the round trip used to seal data on the p
   assert.equal(utf8Decode(utf8Encode(text)), text);
   assert.equal(utf8Decode(new TextEncoder().encode(text)), text);
 });
+
+test('OUTBOX-01 a refused upload stays on the phone but out of every balance; a batch counts once it is queued', async () => {
+  const { applyOutbox, failedItems, waitingItems, outboxKey } = await import('../packages/core/src/insights.ts');
+  const { demoDiaryData, sampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const draft = (id, amount) => ({ id, employerId: 'suresh', kind: 'work', day: '2026-11-20', amount, work: { attendance: 'full', rate: amount, overtime: 0 } });
+  const outbox = [
+    { type: 'entry', draft: draft('a', 80000), failed: true },
+    { type: 'batch', drafts: [draft('b', 50000), draft('c', 30000)] },
+  ];
+  const data = applyOutbox(demoDiaryData(sampleEmployers, []), outbox);
+  assert.equal(data.balances.suresh.pending, 80000);
+  assert.deepEqual(data.entries.map((entry) => entry.id), ['b', 'c']);
+  assert.deepEqual(failedItems(outbox).map(outboxKey), ['a']);
+  assert.deepEqual(waitingItems(outbox).map(outboxKey), ['b']);
+});
+
+test('BREAKDOWN-01 the parts behind a balance add up to exactly what is pending or held', async () => {
+  const { balanceBreakdown } = await import('../packages/core/src/money.ts');
+  const { demoDiaryData } = await import('../packages/core/src/demoLedger.ts');
+  const employers = [{ id: 'r', name: 'Ramesh', rate: 80000, opening: 20000 }];
+  const entries = [
+    { id: 'w1', employerId: 'r', kind: 'work', day: '2026-11-01', amount: 80000 },
+    { id: 'w2', employerId: 'r', kind: 'work', day: '2026-11-02', amount: 40000 },
+    { id: 'p1', employerId: 'r', kind: 'payment', day: '2026-11-03', amount: 50000 },
+    { id: 'a1', employerId: 'r', kind: 'advance', day: '2026-11-03', amount: 10000 },
+    { id: 'd1', employerId: 'r', kind: 'deduction', day: '2026-11-04', amount: 5000 },
+    { id: 'x', employerId: 'r', kind: 'payment', day: '2026-11-05', amount: 99999, voided: true },
+    { id: 's', employerId: 'r', kind: 'statement', day: '2026-11-01', amount: 500000 },
+  ];
+  const data = demoDiaryData(employers, entries);
+  const parts = balanceBreakdown(data, 'r');
+  assert.deepEqual(parts, { opening: 20000, earned: 120000, workDays: 2, paid: 50000, payments: 1, advances: 10000, advanceCount: 1,
+    deducted: 5000, deductions: 1, balance: 75000, pending: 75000, advanceHeld: 0 });
+  assert.equal(parts.pending, data.balances.r.pending);
+  const held = demoDiaryData(employers, [...entries, { id: 'p2', employerId: 'r', kind: 'payment', day: '2026-11-06', amount: 100000 }]);
+  assert.equal(balanceBreakdown(held, 'r').advanceHeld, held.balances.r.advance);
+});
+
+test('HISTORY-01 history filters by employer, type, dates and text; cancelled entries only when asked', async () => {
+  const { filterHistory } = await import('../packages/core/src/money.ts');
+  const { demoDiaryData, sampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const entries = [
+    { id: '1', employerId: 'suresh', kind: 'work', day: '2026-11-01', amount: 80000 },
+    { id: '2', employerId: 'ramesh', kind: 'payment', day: '2026-11-05', amount: 50000 },
+    { id: '3', employerId: 'suresh', kind: 'payment', day: '2026-11-10', amount: 30000 },
+    { id: '4', employerId: 'suresh', kind: 'payment', day: '2026-11-11', amount: 70000, voided: true },
+  ];
+  const data = demoDiaryData(sampleEmployers, entries);
+  const ids = (filter) => filterHistory(data, filter).entries.map((entry) => entry.id);
+  assert.deepEqual(ids({}), ['3', '2', '1']);
+  assert.deepEqual(ids({ employerId: 'suresh', kind: 'payment' }), ['3']);
+  assert.deepEqual(ids({ from: '2026-11-02', to: '2026-11-09' }), ['2']);
+  assert.deepEqual(ids({ text: 'रमेश' }), ['2']);
+  assert.deepEqual(ids({ text: '₹800' }), ['1']);
+  assert.deepEqual(ids({ showCancelled: true, kind: 'payment' }), ['4', '3', '2']);
+  assert.equal(filterHistory(data, { showCancelled: true }).total, 160000);
+});

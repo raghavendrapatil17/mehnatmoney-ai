@@ -167,7 +167,8 @@ export async function saveEmployerTerms(employerId: string, period: 'day' | 'wee
   if (error) throw error;
 }
 
-export async function saveEntry(entry: EntryDraft) {
+/** The save_entry arguments for one confirmed draft. */
+function entryArgs(entry: EntryDraft) {
   const employer_id = entry.employerId;
   const amount_paise = entry.amount;
   const args = { p_idempotency_key: entry.id, p_source: entry.source ?? 'tap' };
@@ -211,7 +212,19 @@ export async function saveEntry(entry: EntryDraft) {
       break;
     }
   }
-  const { error } = await client().rpc('save_entry', { ...args, ...data });
+  return { ...args, ...data };
+}
+
+export async function saveEntry(entry: EntryDraft) {
+  const { error } = await client().rpc('save_entry', entryArgs(entry));
+  if (error) throw error;
+}
+
+/** Several confirmed drafts in one transaction: all are saved or none (save_batch). Each keeps its own key. */
+export async function saveEntries(entries: EntryDraft[]) {
+  if (!entries.length) return;
+  if (entries.length === 1) return saveEntry(entries[0]);
+  const { error } = await client().rpc('save_batch', { p_items: entries.map(entryArgs) });
   if (error) throw error;
 }
 

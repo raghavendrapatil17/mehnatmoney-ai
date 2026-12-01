@@ -23,6 +23,7 @@ import type { EntryState } from '@/features/entries/EntryPage';
 import { formatMoney, formatMonth } from '@core/format';
 import { t } from '@/locales/i18n';
 import { LetterPanel } from './LetterPanel';
+import { Breakdown } from '@/components/Breakdown';
 
 /** PRD screen 5 (detail): balance, unpaid days, history and cancelling an entry. */
 export function EmployerDetailPage() {
@@ -93,6 +94,7 @@ export function EmployerDetailPage() {
       <Button variant="quick" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today, undefined, true))}>
         <Gavel />{t('complaintPack')}</Button>
     </div>
+    <Breakdown data={data} employerId={employerId} language={language} />
     {balance.pending > 0 && <LetterPanel data={data} employer={employer} language={language} today={today} />}
 
     {lawLate.amount > 0 && <div className="flex flex-col gap-1 rounded-xl border border-destructive/25 bg-destructive-soft p-3">

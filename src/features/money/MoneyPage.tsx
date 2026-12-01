@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
+import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
 import { InsightsCard } from '@/components/Insights';
 import { advancePlan } from '@core/wages';
 import { useDiary } from '@/app/diary';
@@ -68,6 +68,7 @@ export function MoneyPage() {
         <Button asChild variant="quick" className={quick}><Link to="/rights"><Scale />{t('rightsTitle')}</Link></Button>
         <Button asChild variant="quick" className={quick}><Link to="/scan"><Camera />{t('scanPhoto')}</Link></Button>
         <Button asChild variant="quick" className={quick}><Link to="/backup"><DatabaseBackup />{t('backup')}</Link></Button>
+        <Button asChild variant="quick" className={cn(quick, 'col-span-2')}><Link to="/history"><Search />{t('historyTitle')}</Link></Button>
       </div>
     </section>
 

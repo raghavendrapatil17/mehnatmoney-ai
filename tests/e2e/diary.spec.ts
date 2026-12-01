@@ -624,3 +624,33 @@ test('RIGHTS and SCHEME-CHECK fixed answers about wage rights; yes/no questions 
   await expect(page.getByText('Likely to fit')).toHaveCount(3);
   await expect(page.getByText('Check with your mobile number', { exact: true })).toHaveCount(1);
 });
+
+test('REVIEW-EDIT the amount and date can be changed on the review screen before Confirm', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: /^Change:/ }).click();
+  await page.getByLabel('Daily rate (₹)').fill('900');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('₹900').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. रमेश owes you ₹900.')).toBeVisible();
+});
+
+test('BREAKDOWN and HISTORY why a balance is pending; history filters by employer and type', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
+  await page.getByRole('link', { name: /सुरेश/ }).first().click();
+  await page.getByRole('button', { name: /^Why is ₹[\d,]+ pending\?/ }).click();
+  await expect(page.getByText('Work earned (25 days)')).toBeVisible();
+  await expect(page.getByText('Wages paid (1)')).toBeVisible();
+  await expect(page.getByText('= ₹4,000')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await page.getByRole('link', { name: 'Search history' }).click();
+  await page.getByRole('combobox', { name: 'Employer' }).selectOption({ label: 'सुरेश' });
+  await page.getByRole('combobox', { name: 'Entry type' }).selectOption('payment');
+  await expect(page.getByText(/^1 entries · ₹16,000$/)).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search by name or amount' }).fill('99999');
+  await expect(page.getByText('No entries match.')).toBeVisible();
+});

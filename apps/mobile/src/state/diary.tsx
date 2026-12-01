@@ -10,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sealedStorage } from '@/lib/vault';
 import { AppState } from 'react-native';
 import * as Network from 'expo-network';
-import { applyOutbox, type OutboxItem } from '@core/insights.ts';
+import { applyOutbox, draftEntries, failedItems, outboxKey, waitingItems, type OutboxItem } from '@core/insights.ts';
 
 // Offline mode: confirmed writes wait in an outbox on the phone, and the last loaded diary is cached,
 // so the worker can keep recording without internet. Each draft keeps its UUID, so an upload retried
@@ -28,12 +28,14 @@ const isNetworkError = (cause: unknown) =>
 
 function send(item: OutboxItem) {
   if (item.type === 'entry') return storeEntry(item.draft);
+  if (item.type === 'batch') return storeEntries(item.drafts);
   if (item.type === 'employer') return storeEmployer(item.employer);
   return voidEntry(item.commandId);
 }
 import {
   addSampleDiary, checkDiscrepancy, currentUserId, saveEmployerTerms, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, voidEntry, type EntryDraft, restoreBackup,
+  saveEntries as storeEntries,
 } from '@core/diaryApi.ts';
 import { restoreIntoDemo, type BackupPayload } from '@core/backup.ts';
 import { asLanguage, type Language } from '@core/format.ts';
@@ -62,6 +64,8 @@ type DiaryContextValue = {
   leave: () => void;
   saveEmployer: (employer: Employer) => Promise<DiaryData | null>;
   saveEntry: (entry: EntryDraft) => Promise<DiaryData | null>;
+  /** Several confirmed drafts, saved together: all or none. */
+  saveEntries: (entries: EntryDraft[]) => Promise<DiaryData | null>;
   undo: (entry: Entry) => Promise<DiaryData | null>;
   addSample: (name: string, month: string) => Promise<DiaryData | null>;
   clearDemo: () => Promise<DiaryData | null>;
@@ -75,6 +79,10 @@ type DiaryContextValue = {
   /** Confirmed entries waiting to upload. */
   waiting: number;
   uploadNow: () => void;
+  /** Uploads the server refused, kept on the phone for Retry, Edit or Discard. */
+  failed: OutboxItem[];
+  retryFailed: (key: string) => Promise<void>;
+  discardFailed: (key: string) => Promise<void>;
   deleteEverything: () => Promise<boolean>;
   /** Brings a checked backup into this diary; returns how many records were saved and skipped. Needs internet. */
   restore: (backup: BackupPayload) => Promise<{ employers: number; entries: number; skipped: number } | null>;
@@ -144,7 +152,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   /** Sends a confirmed write now, or keeps it in the outbox when there is no internet. */
   const sendOrQueue = useCallback(async (item: OutboxItem) => {
-    if (!outboxRef.current.length && await online()) {
+    if (!waitingItems(outboxRef.current).length && await online()) {
       try {
         return await send(item);
       } catch (cause) {
@@ -207,27 +215,33 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient, queryKey, queryFn]);
 
-  /** Uploads waiting entries in order. A write the server refuses is dropped and the worker is told. */
+  /**
+   * Uploads waiting entries in order. A write the server refuses is not dropped: it is marked as failed and kept on
+   * the phone, where the worker can Retry, Edit or Discard it. The rest carry on uploading.
+   */
   const flush = useCallback(async () => {
-    if (flushing.current || mode !== 'connected' || !outboxRef.current.length || !await online()) return;
+    if (flushing.current || mode !== 'connected' || !waitingItems(outboxRef.current).length || !await online()) return;
     flushing.current = true;
     let refused = false;
     try {
-      while (outboxRef.current.length) {
-        const [item, ...rest] = outboxRef.current;
+      for (;;) {
+        const item = outboxRef.current.find((next) => !next.failed);
+        if (!item) break;
+        const key = outboxKey(item);
         try {
           await send(item);
+          await setOutbox(outboxRef.current.filter((next) => next !== item));
         } catch (cause) {
           if (isNetworkError(cause)) break;
           refused = true;
+          await setOutbox(outboxRef.current.map((next) => outboxKey(next) === key && next === item ? { ...next, failed: true } : next));
         }
-        await setOutbox(rest);
       }
     } finally {
       flushing.current = false;
     }
     if (refused) setFlash({ notice: 'syncFailed' });
-    else if (!outboxRef.current.length) setFlash({ notice: 'synced' });
+    else if (!waitingItems(outboxRef.current).length) setFlash({ notice: 'synced' });
     await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 }).catch(() => undefined);
   }, [mode, queryClient, queryKey, queryFn, setOutbox]);
 
@@ -306,11 +320,18 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       }
       demo.current = { ...demo.current, entries: [...demo.current.entries, ...additions] };
     }),
+    saveEntries: (entries) => run(async () => {
+      if (mode === 'connected') return sendOrQueue({ type: 'batch', drafts: entries });
+      const fresh = entries.filter((entry) => !demo.current.entries.some((item) => item.id === entry.id));
+      demo.current = { ...demo.current, entries: [...demo.current.entries, ...fresh.flatMap((entry) => draftEntries(entry))] };
+    }),
     undo: (entry) => run(async () => {
       if (!entry.commandId) return;
       // Not uploaded yet: it simply leaves the outbox.
       if (mode === 'connected' && entry.pending) {
-        return setOutbox(outboxRef.current.filter((item) => !(item.type === 'entry' && item.draft.id === entry.commandId)));
+        return setOutbox(outboxRef.current.filter((item) => !(item.type === 'entry' && item.draft.id === entry.commandId))
+          .map((item) => item.type === 'batch' ? { ...item, drafts: item.drafts.filter((draft) => draft.id !== entry.commandId) } : item)
+          .filter((item) => item.type !== 'batch' || item.drafts.length > 0));
       }
       if (mode === 'connected') return sendOrQueue({ type: 'void', commandId: entry.commandId });
       demo.current = {
@@ -333,7 +354,16 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     }),
     profileSkipped,
     offline,
-    waiting: outbox.length,
+    waiting: waitingItems(outbox).length,
+    failed: failedItems(outbox),
+    retryFailed: async (key) => {
+      await setOutbox(outboxRef.current.map((item) => outboxKey(item) === key ? { ...item, failed: false } : item));
+      await flush();
+    },
+    discardFailed: async (key) => {
+      await setOutbox(outboxRef.current.filter((item) => outboxKey(item) !== key));
+      await queryClient.invalidateQueries({ queryKey: ['diary'] });
+    },
     uploadNow: () => void flush(),
     skipProfile: () => {
       setProfileSkipped(true);
@@ -377,7 +407,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       }
     },
   }), [flash, mode, checking, query.data, busy, error, connect, startDemo, leave, run, queryClient, profileSkipped,
-    offline, outbox.length, flush, sendOrQueue, setOutbox]);
+    offline, outbox, flush, sendOrQueue, setOutbox]);
 
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

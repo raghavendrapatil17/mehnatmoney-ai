@@ -19,6 +19,7 @@ import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
 import { colors, fonts, radius } from '@/theme';
 import { LetterCard } from '@/components/letter';
+import { Breakdown } from '@/components/breakdown';
 
 /** PRD screen 5 (detail): balance, overdue note, unpaid days, history and cancelling an entry (R9). */
 export default function EmployerDetail() {
@@ -107,6 +108,7 @@ export default function EmployerDetail() {
           })} />
       </View>
     </Card>
+    <Breakdown data={data} employerId={employer.id} language={language} />
     {balance.pending > 0 && <LetterCard data={data} employer={employer} language={language} today={today} />}
 
     {cancelling && <Card>

@@ -94,3 +94,45 @@ export function sampleSpending(month: string): Entry[] {
     id: 'spend-' + index, employerId: '', kind: 'expense', day: `${month}-${date}`, amount, category, sample: true,
   }));
 }
+
+/**
+ * "Why is this pending?": the parts behind one employer's balance, from live records, the same sum the database
+ * view uses: opening + work earned − wages paid − advances − cuts. Integer paise (rule 1).
+ */
+export function balanceBreakdown(data: DiaryData, employerId: string) {
+  const employer = data.employers.find((item) => item.id === employerId);
+  const live = data.entries.filter((entry) => entry.employerId === employerId && !entry.voided);
+  const sum = (kind: Entry['kind']) => live.filter((entry) => entry.kind === kind).reduce((total, entry) => total + entry.amount, 0);
+  const count = (kind: Entry['kind']) => live.filter((entry) => entry.kind === kind && entry.amount > 0).length;
+  const opening = employer?.opening ?? 0;
+  const earned = sum('work');
+  const paid = sum('payment');
+  const advances = sum('advance');
+  const deducted = sum('deduction');
+  const balance = opening + earned - paid - advances - deducted;
+  return {
+    opening, earned, workDays: count('work'), paid, payments: count('payment'), advances, advanceCount: count('advance'),
+    deducted, deductions: count('deduction'), balance, pending: Math.max(balance, 0), advanceHeld: Math.max(-balance, 0),
+  };
+}
+
+export type HistoryFilter = { employerId?: string; kind?: Entry['kind'] | ''; from?: string; to?: string; text?: string; showCancelled?: boolean };
+
+/** Searchable history: entries matching every filter, newest first. Text matches an employer's name or an amount in rupees. */
+export function filterHistory(data: DiaryData, filter: HistoryFilter) {
+  const names = new Map(data.employers.map((employer) => [employer.id, employer.name.toLowerCase()]));
+  const text = filter.text?.trim().toLowerCase().replace(/[₹,\s]/g, '') ?? '';
+  const entries = data.entries.filter((entry) => {
+    if (entry.voided && !filter.showCancelled) return false;
+    if (filter.employerId && entry.employerId !== filter.employerId) return false;
+    if (filter.kind && entry.kind !== filter.kind) return false;
+    if (filter.from && entry.day < filter.from) return false;
+    if (filter.to && entry.day > filter.to) return false;
+    if (text) {
+      const rupees = String(Math.floor(entry.amount / 100));
+      if (!(names.get(entry.employerId) ?? '').replace(/\s/g, '').includes(text) && !rupees.includes(text)) return false;
+    }
+    return true;
+  }).sort((a, b) => b.day.localeCompare(a.day));
+  return { entries, total: entries.filter((entry) => !entry.voided).reduce((sum, entry) => sum + entry.amount, 0) };
+}

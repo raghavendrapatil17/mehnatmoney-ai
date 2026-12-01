@@ -19,6 +19,7 @@ import { PrivacyPage } from '@/features/privacy/PrivacyPage';
 import { MoneyPage } from '@/features/money/MoneyPage';
 import { GuidePage } from '@/features/guide/GuidePage';
 import { TeamPage } from '@/features/team/TeamPage';
+import { HistoryPage } from '@/features/history/HistoryPage';
 import { BackupPage } from '@/features/backup/BackupPage';
 import { RightsPage } from '@/features/rights/RightsPage';
 import { ScanPage } from '@/features/scan/ScanPage';
@@ -63,6 +64,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="money" element={<MoneyPage />} />
               <Route path="guide" element={<GuidePage />} />
               <Route path="team" element={<TeamPage />} />
+              <Route path="history" element={<HistoryPage />} />
               <Route path="backup" element={<BackupPage />} />
               <Route path="rights" element={<RightsPage />} />
               <Route path="scan" element={<ScanPage />} />
