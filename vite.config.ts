@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Screens load lazily in the app; the dev server prepares them up front so the first visit is not slow.
+  server: { warmup: { clientFiles: ['./src/features/**/*.tsx'] } },
   plugins: [
     react(),
     tailwindcss(),

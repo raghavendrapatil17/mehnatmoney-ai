@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Banknote, BriefcaseBusiness, CalendarDays, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Scale, Undo2 } from 'lucide-react';
+import { Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Undo2 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
-import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights';
+import { overdueEmployers, reminderMessage } from '@core/insights';
 import { whatsappLink } from '@core/share';
-import { AlarmClock, BookOpenText, Landmark, MessageCircle, Settings, Volume2 } from 'lucide-react';
-import { speak } from '@/lib/speech';
+import { AlarmClock, MessageCircle, Settings } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Avatar, Chip, ConfirmActions, Facts, Stat, type Flash } from '@/components/diary';
@@ -48,7 +47,6 @@ export function HomePage() {
   const received = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month)
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
-  const week = weekSummary(data.entries, today);
   const late = overdueEmployers(data, today);
   const repeat = repeatableYesterday(data.entries, today, yesterday)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
@@ -82,8 +80,6 @@ export function HomePage() {
       </div>
     </header>
 
-    <Guide />
-
     <section className="flex flex-col gap-3.5 rounded-2xl bg-primary p-5 text-white">
       <div>
         <p className="m-0 text-[15px] font-medium text-on-primary-soft">{t('totalPending')}</p>
@@ -100,7 +96,7 @@ export function HomePage() {
     <Button asChild variant="mic" size="lg" className="min-h-16 text-xl"><Link to="/voice"><Mic className="size-6!" />{t('speakEntry')}</Link></Button>
     <Button asChild variant="outline"><Link to="/entries/new"><PencilLine />{t('manualEntry')}</Link></Button>
 
-    {late.map((item) => <section key={item.employer.id} aria-label={t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}
+    {late.slice(0, 1).map((item) => <section key={item.employer.id} aria-label={t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}
       className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive-soft p-4">
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-brand"><AlarmClock className="size-6" /></span>
@@ -114,31 +110,6 @@ export function HomePage() {
           <MessageCircle />{t('sendReminder')}</a>
       </Button>
     </section>)}
-
-    <section aria-labelledby="week-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="week-title" className="m-0 text-lg font-bold">{t('thisWeek')}</h2>
-        <Button variant="ghost" size="sm" className="text-primary" onClick={() => speak(weekReply(language, week), language)}>
-          <Volume2 />{t('hearWeek')}</Button>
-      </div>
-      <div className="grid grid-cols-4 gap-2">
-        {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
-          .map(([key, value]) => <div key={key} className="flex min-w-0 flex-col rounded-xl bg-background px-2 py-2">
-            <span className="truncate text-xs font-semibold text-muted-foreground">{t(key)}</span>
-            <span className="tabular truncate text-[15px] font-bold">{value}</span>
-          </div>)}
-      </div>
-    </section>
-
-
-    <nav aria-label={t('quickLinks')} className="grid grid-cols-2 gap-2">
-      {([['/calendar', CalendarDays, 'calendar'], ['/guide', BookOpenText, 'featureGuide'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
-        .map(([to, Icon, key]) => <Link key={to} to={to}
-          className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 text-center text-sm leading-tight font-semibold text-foreground no-underline shadow-sm">
-          <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-secondary text-primary"><Icon className="size-5" /></span>
-          {t(key)}
-        </Link>)}
-    </nav>
 
     {repeat.map((entry) => {
       const employer = employers.find((item) => item.id === entry.employerId)!;
@@ -176,6 +147,7 @@ export function HomePage() {
     </ul>
 
     {last && !confirmUndo && <Button variant="outline" onClick={() => setConfirmUndo(true)}><Undo2 />{t('undo')}</Button>}
+    <Guide />
   </>;
 }
 

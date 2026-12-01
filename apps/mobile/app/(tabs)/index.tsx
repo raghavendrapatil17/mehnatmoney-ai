@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  Banknote, BriefcaseBusiness, CalendarDays, Check, Clock, HandCoins, Mic, PencilLine,
-  Repeat, Scale, Undo2,
+  Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine,
+  Repeat, Undo2,
 } from 'lucide-react-native';
 import { overdueEmployers, reminderMessage, weekReply, weekSummary } from '@core/insights.ts';
 import { whatsappLink } from '@core/share.ts';
 import { Linking } from 'react-native';
-import { AlarmClock, BookOpenText, CloudOff, Landmark, MessageCircle, Settings, Volume2 } from 'lucide-react-native';
+import { AlarmClock, CloudOff, MessageCircle, Settings } from 'lucide-react-native';
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { scheduleUnpaid } from '@/lib/reminder';
@@ -65,7 +65,6 @@ export default function Home() {
   const received = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month)
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
-  const week = weekSummary(data.entries, today);
   const late = overdueEmployers(data, today);
   const repeat = repeatableYesterday(data.entries, today, diaryDate('yesterday', today)!)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
@@ -127,7 +126,7 @@ export default function Home() {
     <Button label={t('speakEntry')} icon={Mic} variant="mic" onPress={() => router.push('/voice')} style={styles.speak} />
     <Button label={t('manualEntry')} icon={PencilLine} variant="secondary" onPress={() => openEntry()} />
 
-    {late.map((item) => <Card key={item.employer.id} style={{ backgroundColor: colors.dangerSoft, borderColor: '#F3C5C0' }}>
+    {late.slice(0, 1).map((item) => <Card key={item.employer.id} style={{ backgroundColor: colors.dangerSoft, borderColor: '#F3C5C0' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={[styles.squareIcon, { backgroundColor: '#FFFFFF', width: 48, height: 48 }]}><AlarmClock color={colors.brand} size={24} /></View>
         <View style={{ flex: 1 }}>
@@ -138,29 +137,6 @@ export default function Home() {
       <Button label={t('sendReminder')} icon={MessageCircle} variant="whatsapp"
         onPress={() => void Linking.openURL(whatsappLink(reminderMessage(language, item, data.profile.name, today)))} />
     </Card>)}
-
-    <Card>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Txt variant="heading">{t('thisWeek')}</Txt>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => speak(weekReply(language, week), language)}
-          style={{ flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 40 }}>
-          <Volume2 color={colors.primary} size={20} /><Txt variant="bodyStrong" style={{ color: colors.primary }}>{t('hearWeek')}</Txt>
-        </Pressable>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
-          .map(([key, value]) => <Stat key={key} label={t(key)} value={value} style={{ flexBasis: '47%' }} />)}
-      </View>
-    </Card>
-
-
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {([['/calendar', CalendarDays, 'calendar'], ['/guide', BookOpenText, 'featureGuide'], ['/compare', Scale, 'compare'], ['/schemes', Landmark, 'schemes']] as const)
-        .map(([to, Icon, key]) => <Pressable key={to} accessibilityRole="button" onPress={() => router.push(to)} style={styles.quickLink}>
-          <View style={styles.quickIcon}><Icon color={colors.primary} size={20} /></View>
-          <Txt variant="label" style={{ color: colors.ink, textAlign: 'center' }}>{t(key)}</Txt>
-        </Pressable>)}
-    </View>
 
     {repeat.map((entry) => {
       const employer = employers.find((item) => item.id === entry.employerId)!;
@@ -239,11 +215,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   track: { height: 12, borderRadius: 6, backgroundColor: colors.ground, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6 },
-  quickLink: {
-    flexBasis: '47%', flexGrow: 1, minHeight: 92, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card,
-    alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6,
-  },
-  quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   gear: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   hero: { backgroundColor: colors.primary, borderRadius: radius.hero, padding: 20, gap: 14 },
   speak: { minHeight: 64 },

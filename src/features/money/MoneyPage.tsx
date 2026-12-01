@@ -1,6 +1,8 @@
 import { Link } from 'react-router';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
 import { InsightsCard } from '@/components/Insights';
+import { weekReply, weekSummary } from '@core/insights';
+import { Volume2 } from 'lucide-react';
 import { advancePlan } from '@core/wages';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
@@ -30,6 +32,7 @@ export function MoneyPage() {
   const spending = spendingSummary(data.entries, month);
   const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
+  const week = weekSummary(data.entries, today);
   const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
 
   return <>
@@ -48,6 +51,21 @@ export function MoneyPage() {
         <Button asChild variant="quick" className={quick}><Link to="/spend"><Wallet />{t('spendButton')}</Link></Button>
         <Button variant="quick" className={quick} onClick={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)}>
           <MessageCircleQuestion />{t('askMoney')}</Button>
+      </div>
+    </section>
+
+    <section aria-labelledby="week-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="week-title" className="m-0 text-lg font-bold">{t('thisWeek')}</h2>
+        <Button variant="ghost" size="sm" className="text-primary" onClick={() => speak(weekReply(language, week), language)}>
+          <Volume2 />{t('hearWeek')}</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
+          .map(([key, value]) => <div key={key} className="flex min-w-0 flex-col rounded-xl bg-background px-3 py-2">
+            <span className="truncate text-xs font-semibold text-muted-foreground">{t(key)}</span>
+            <span className="tabular truncate text-lg font-bold">{value}</span>
+          </div>)}
       </div>
     </section>
 

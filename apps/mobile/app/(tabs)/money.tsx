@@ -3,6 +3,9 @@ import { router } from 'expo-router';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
 import { advancePlan } from '@core/wages.ts';
 import { InsightsCard } from '@/components/insights';
+import { weekReply, weekSummary } from '@core/insights.ts';
+import { Volume2 } from 'lucide-react-native';
+import { Stat } from '@/components/ui';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { formatDay } from '@core/dates.ts';
@@ -29,6 +32,7 @@ export default function Money() {
   const spending = spendingSummary(data.entries, month);
   const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
+  const week = weekSummary(data.entries, today);
   const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
 
   return <Screen>
@@ -47,6 +51,20 @@ export default function Money() {
         <Button stacked variant="quick" icon={Wallet} label={t('spendButton')} style={{ flex: 1 }} onPress={() => router.push('/spend')} />
         <Button stacked variant="quick" icon={MessageCircleQuestion} label={t('askMoney')} style={{ flex: 1 }}
           onPress={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)} />
+      </View>
+    </Card>
+
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Txt variant="heading">{t('thisWeek')}</Txt>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => speak(weekReply(language, week), language)}
+          style={{ flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 40 }}>
+          <Volume2 color={colors.primary} size={20} /><Txt variant="bodyStrong" style={{ color: colors.primary }}>{t('hearWeek')}</Txt>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
+          .map(([key, value]) => <Stat key={key} label={t(key)} value={value} style={{ flexBasis: '47%' }} />)}
       </View>
     </Card>
 

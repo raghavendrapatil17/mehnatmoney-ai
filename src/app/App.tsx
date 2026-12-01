@@ -1,32 +1,36 @@
-import { useMemo, useState } from 'react';
+import { lazy, useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale, type Language } from '@/locales/i18n';
-import { ComparePage } from '@/features/compare/ComparePage';
-import { EmployerDetailPage } from '@/features/employers/EmployerDetailPage';
-import { EmployersPage } from '@/features/employers/EmployersPage';
-import { EntryPage } from '@/features/entries/EntryPage';
 import { HomePage } from '@/features/home/HomePage';
-import { SettingsPage } from '@/features/settings/SettingsPage';
-import { SummaryPage } from '@/features/summary/SummaryPage';
-import { VoicePage } from '@/features/voice/VoicePage';
-import { SpendPage } from '@/features/spend/SpendPage';
-import { CalendarPage } from '@/features/calendar/CalendarPage';
-import { ProfilePage } from '@/features/profile/ProfilePage';
-import { BatchPage } from '@/features/entries/BatchPage';
-import { SchemesPage } from '@/features/schemes/SchemesPage';
-import { PrivacyPage } from '@/features/privacy/PrivacyPage';
-import { MoneyPage } from '@/features/money/MoneyPage';
-import { GuidePage } from '@/features/guide/GuidePage';
-import { TeamPage } from '@/features/team/TeamPage';
-import { HistoryPage } from '@/features/history/HistoryPage';
-import { BackupPage } from '@/features/backup/BackupPage';
-import { RightsPage } from '@/features/rights/RightsPage';
-import { ScanPage } from '@/features/scan/ScanPage';
 import { DiaryProvider } from './diary';
 import { SnackbarProvider } from '@/components/Snackbar';
 import { LanguageContext } from './language';
 import { Layout } from './Layout';
+
+// Screens load when first opened; Home is in the first download. Speak and Enter are fetched quietly after start.
+const ComparePage = lazy(() => import('@/features/compare/ComparePage').then((module) => ({ default: module.ComparePage })));
+const EmployerDetailPage = lazy(() => import('@/features/employers/EmployerDetailPage').then((module) => ({ default: module.EmployerDetailPage })));
+const EmployersPage = lazy(() => import('@/features/employers/EmployersPage').then((module) => ({ default: module.EmployersPage })));
+const EntryPage = lazy(() => import('@/features/entries/EntryPage').then((module) => ({ default: module.EntryPage })));
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
+const SummaryPage = lazy(() => import('@/features/summary/SummaryPage').then((module) => ({ default: module.SummaryPage })));
+const VoicePage = lazy(() => import('@/features/voice/VoicePage').then((module) => ({ default: module.VoicePage })));
+const SpendPage = lazy(() => import('@/features/spend/SpendPage').then((module) => ({ default: module.SpendPage })));
+const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage').then((module) => ({ default: module.CalendarPage })));
+const ProfilePage = lazy(() => import('@/features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const BatchPage = lazy(() => import('@/features/entries/BatchPage').then((module) => ({ default: module.BatchPage })));
+const SchemesPage = lazy(() => import('@/features/schemes/SchemesPage').then((module) => ({ default: module.SchemesPage })));
+const PrivacyPage = lazy(() => import('@/features/privacy/PrivacyPage').then((module) => ({ default: module.PrivacyPage })));
+const MoneyPage = lazy(() => import('@/features/money/MoneyPage').then((module) => ({ default: module.MoneyPage })));
+const GuidePage = lazy(() => import('@/features/guide/GuidePage').then((module) => ({ default: module.GuidePage })));
+const TeamPage = lazy(() => import('@/features/team/TeamPage').then((module) => ({ default: module.TeamPage })));
+const HistoryPage = lazy(() => import('@/features/history/HistoryPage').then((module) => ({ default: module.HistoryPage })));
+const BackupPage = lazy(() => import('@/features/backup/BackupPage').then((module) => ({ default: module.BackupPage })));
+const RightsPage = lazy(() => import('@/features/rights/RightsPage').then((module) => ({ default: module.RightsPage })));
+const ScanPage = lazy(() => import('@/features/scan/ScanPage').then((module) => ({ default: module.ScanPage })));
+void import('@/features/voice/VoicePage');
+void import('@/features/entries/EntryPage');
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 

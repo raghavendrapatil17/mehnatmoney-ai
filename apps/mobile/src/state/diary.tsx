@@ -161,7 +161,18 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     }
     await setOutbox([...outboxRef.current, item]);
   }, [setOutbox]);
-  const query = useQuery({ queryKey, queryFn, enabled: mode !== null, staleTime: Infinity });
+  // Speed: the diary saved on the phone (sealed) is shown at once while the fresh copy loads, so Home opens without
+  // waiting for the internet. Writes and replies still use the stored values once they arrive.
+  const [savedCopy, setSavedCopy] = useState<DiaryData | null>(null);
+  useEffect(() => {
+    void sealedStorage.getItem(CACHE).then((stored) => {
+      if (stored) setSavedCopy(JSON.parse(stored) as DiaryData);
+    }).catch(() => undefined);
+  }, []);
+  const query = useQuery({
+    queryKey, queryFn, enabled: mode !== null, staleTime: Infinity,
+    placeholderData: mode === 'connected' && savedCopy ? applyOutbox(savedCopy, outboxRef.current) : undefined,
+  });
 
   useEffect(() => {
     if (query.isError) setError('loadFailed');
@@ -393,6 +404,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         await deleteAccount();
         await setOutbox([]);
         await AsyncStorage.removeItem(CACHE);
+        setSavedCopy(null);
         queryClient.removeQueries({ queryKey: ['diary'] });
         queryClient.removeQueries({ queryKey: ['discrepancy'] });
         setGeneration((value) => value + 1);
