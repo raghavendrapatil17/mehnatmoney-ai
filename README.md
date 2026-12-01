@@ -32,7 +32,10 @@ It does not move money, give loans, give legal advice or guarantee wage recovery
 ## Stack
 
 React 19, TypeScript (strict), Vite, Tailwind v4, shadcn/ui, React Router, TanStack Query, Zod, i18next,
-vite-plugin-pwa, Supabase (Auth, Postgres, Edge Functions on Deno), Vitest, Playwright, Node.js 24, Vercel.
+vite-plugin-pwa, Supabase (Auth, Postgres, Edge Functions on Deno), Vitest, PGlite, Playwright, and Node.js 24.
+The Android app uses Expo, React Native, Expo Router, and Metro. The web release targets Vercel and Android builds use Expo EAS.
+
+See the [architecture diagrams and stack breakdown](docs/ARCHITECTURE.md).
 
 ## Files
 

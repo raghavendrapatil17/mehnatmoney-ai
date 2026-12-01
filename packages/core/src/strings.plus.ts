@@ -48,6 +48,7 @@ export const plusStrings = {
     scanReading: 'Reading the photo…', scanNothing: 'No dates or amounts were found. Try a clearer photo, or enter it by hand.',
     scanFound: 'Found {{count}}. Check each one before saving.', scanWeb: 'Photo reading works in the Android app.', scanText: 'Text found',
     printLetter: 'Print / PDF', moreTools: 'More tools', scanPick: 'Tap a line to fill the form with it.', speechLanguage: 'Language I speak', speechSame: 'Same as the app',
+    calendarTap: 'Tap a day to record work for that date.',
   },
   hi: {
     insightsTitle: 'आपके लिए',
@@ -96,6 +97,7 @@ export const plusStrings = {
     scanReading: 'फ़ोटो पढ़ रहा है…', scanNothing: 'कोई तारीख़ या रकम नहीं मिली। साफ़ फ़ोटो लें, या हाथ से लिखें।',
     scanFound: '{{count}} मिले। सहेजने से पहले हर एक जाँचें।', scanWeb: 'फ़ोटो से पढ़ना Android ऐप में चलता है।', scanText: 'मिला हुआ लिखा',
     printLetter: 'प्रिंट / PDF', moreTools: 'और सुविधाएँ', scanPick: 'फ़ॉर्म भरने के लिए किसी लाइन पर टैप करें।', speechLanguage: 'बोलने की भाषा', speechSame: 'ऐप वाली भाषा',
+    calendarTap: 'उस तारीख़ का काम लिखने के लिए दिन पर टैप करें।',
   },
   kn: {
     insightsTitle: 'ನಿಮಗಾಗಿ',
@@ -144,5 +146,6 @@ export const plusStrings = {
     scanReading: 'ಫೋಟೋ ಓದುತ್ತಿದೆ…', scanNothing: 'ಯಾವುದೇ ದಿನಾಂಕ ಅಥವಾ ಮೊತ್ತ ಸಿಗಲಿಲ್ಲ. ಸ್ಪಷ್ಟ ಫೋಟೋ ತೆಗೆಯಿರಿ, ಅಥವಾ ಕೈಯಿಂದ ಬರೆಯಿರಿ.',
     scanFound: '{{count}} ಸಿಕ್ಕಿವೆ. ಉಳಿಸುವ ಮೊದಲು ಪ್ರತಿಯೊಂದನ್ನೂ ಪರಿಶೀಲಿಸಿ.', scanWeb: 'ಫೋಟೋದಿಂದ ಓದುವುದು Android ಆಪ್‌ನಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ.', scanText: 'ಸಿಕ್ಕ ಬರಹ',
     printLetter: 'ಪ್ರಿಂಟ್ / PDF', moreTools: 'ಇನ್ನಷ್ಟು ಸೌಲಭ್ಯಗಳು', scanPick: 'ಫಾರ್ಮ್ ತುಂಬಲು ಒಂದು ಸಾಲನ್ನು ಒತ್ತಿ.', speechLanguage: 'ಮಾತನಾಡುವ ಭಾಷೆ', speechSame: 'ಆಪ್‌ನ ಭಾಷೆಯೇ',
+    calendarTap: 'ಆ ದಿನದ ಕೆಲಸ ಬರೆಯಲು ದಿನಾಂಕವನ್ನು ಒತ್ತಿ.',
   },
 };

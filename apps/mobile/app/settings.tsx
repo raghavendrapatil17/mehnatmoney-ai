@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSnackbar } from '@/components/snackbar';
-import { Pressable, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { Bell, BookOpenText, DatabaseBackup, Landmark, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
@@ -12,14 +12,15 @@ import { useLock } from '@/state/lock';
 import { screenshotsBlocked, setScreenshotsBlocked } from '@/lib/screenshots';
 import { Lock } from 'lucide-react-native';
 import { SpeakingLanguageChoice } from '@/components/speaking-language';
-import { languageNames, languages, t } from '@core/i18n.ts';
+import { LanguagePicker } from '@/components/language-picker';
+import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
 import { Avatar, Button, Card, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
-import { colors, fonts, radius } from '@/theme';
+import { colors } from '@/theme';
 
 /** PRD screen 7: language, sample data, and Delete my data (R12). */
 export default function Settings() {
@@ -54,7 +55,7 @@ export default function Settings() {
       snackbar.show(t('goalSaved'));
     }
   }
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const [confirming, setConfirming] = useState(false);
   const sampleName = t('sampleEmployerName');
   const hasSample = data?.employers.some((employer) => employer.name === sampleName) ?? false;
@@ -167,15 +168,7 @@ export default function Settings() {
 
     <Card>
       <Txt variant="heading">{t('language')}</Txt>
-      <View style={{ flexDirection: 'row', gap: 10 }} accessibilityRole="radiogroup">
-        {languages.map((item) => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected: language === item }}
-          onPress={() => setLanguage(item)} style={{
-            flex: 1, minHeight: 56, borderRadius: radius.control, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-            borderColor: language === item ? colors.primary : colors.lineStrong, backgroundColor: language === item ? colors.primarySoft : colors.card,
-          }}>
-          <Txt style={{ fontFamily: fonts.bold, fontSize: 18, color: language === item ? colors.primary : colors.ink }}>{languageNames[item]}</Txt>
-        </Pressable>)}
-      </View>
+      <LanguagePicker variant="field" />
       <SpeakingLanguageChoice />
       <Txt variant="small">{t(connected ? 'connectedNotice' : 'privacy')}</Txt>
       {!connected && supabase && <Button label={t('startDiaryShort')} variant="secondary" onPress={() => { leave(); router.replace('/consent'); }} />}

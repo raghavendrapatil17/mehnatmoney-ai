@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HandCoins, Mic, PiggyBank, ShieldCheck, type LucideIcon } from 'lucide-react-native';
-import { languageNames, languages, t } from '@core/i18n.ts';
+import { t } from '@core/i18n.ts';
+import { LanguagePicker } from '@/components/language-picker';
 import { Logo } from '@/components/logo';
 import { Button, Txt } from '@/components/ui';
 import { useLanguage } from '@/state/language';
@@ -21,20 +22,17 @@ const slides: { icon: LucideIcon; title: string; text: string; accent?: boolean 
 /** What the app is, in four short screens, on first launch. White ground, green for actions, marigold and red as accents. */
 export function Intro({ onDone }: { onDone: () => void }) {
   const [index, setIndex] = useState(0);
-  const { language, setLanguage } = useLanguage();
+  useLanguage(); // re-render when the language changes
   const slide = slides[index];
   const last = index === slides.length - 1;
   const finish = () => void AsyncStorage.setItem(INTRO_KEY, '1').then(onDone);
-  const nextLanguage = languages[(languages.indexOf(language) + 1) % languages.length];
 
   return <SafeAreaView style={styles.screen}>
     <View style={styles.header}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Logo size={36} /><Txt variant="heading" style={{ color: colors.primary }}>{t('brand')}</Txt>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('language')} onPress={() => setLanguage(nextLanguage)} style={styles.pill}>
-        <Txt variant="bodyStrong">{languageNames[language]}</Txt>
-      </Pressable>
+      <LanguagePicker />
     </View>
 
     <View style={styles.body} accessibilityLiveRegion="polite">

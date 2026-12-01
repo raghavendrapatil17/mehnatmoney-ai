@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import type { EntryState } from '@/features/entries/EntryPage';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
@@ -26,6 +28,7 @@ export function CalendarPage() {
     .reduce((max, entry) => entry.day.slice(0, 7) > max ? entry.day.slice(0, 7) : max, '') || today.slice(0, 7);
   const [month, setMonth] = useState(latest);
   const [employerId, setEmployerId] = useState('');
+  const navigate = useNavigate();
   if (!data) return <p>{t('loading')}</p>;
 
   const days = workCalendar(data, month, employerId || undefined);
@@ -51,16 +54,19 @@ export function CalendarPage() {
         {days.map((day) => {
           const label = [String(Number(day.day.slice(8))), day.attendance ? t(day.attendance) : t('notRecorded'),
             day.unpaid ? t('unpaidDay') : '', day.paid ? t('paidDay') : ''].filter(Boolean).join(', ');
-          return <span key={day.day} role="listitem" aria-label={label} title={label}
-            className={cn('relative grid aspect-square place-items-center rounded-lg text-[15px] font-bold',
+          // Tapping a day opens the entry form for that date; it is still reviewed and confirmed.
+          return <button key={day.day} type="button" role="listitem" aria-label={label} title={label} disabled={day.day > today}
+            onClick={() => navigate('/entries/new', { state: { prefill: { day: day.day, employerId: employerId || undefined } } satisfies EntryState })}
+            className={cn('relative grid aspect-square place-items-center rounded-lg text-[15px] font-bold disabled:opacity-40',
               day.attendance ? cellTone[day.attendance] : 'bg-background text-foreground/70',
               day.day === today && 'ring-2 ring-brand ring-offset-1')}>
             {Number(day.day.slice(8))}
             {day.unpaid && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-brand ring-1 ring-white" />}
             {day.paid && <span aria-hidden="true" className="absolute bottom-0.5 text-[10px] leading-none">₹</span>}
-          </span>;
+          </button>;
         })}
       </div>
+      <p className="m-0 text-sm text-muted-foreground">{t('calendarTap')}</p>
       <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-sm">
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-3.5 rounded bg-primary" />{t('full')}</li>
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-3.5 rounded bg-marigold" />{t('half')}</li>

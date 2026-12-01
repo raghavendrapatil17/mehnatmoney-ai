@@ -584,7 +584,7 @@ test('SNACKBAR saving an entry offers Undo at the bottom; changing language says
   await page.getByRole('button', { name: 'Confirm' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cancel this entry?' })).toBeVisible();
-  await page.getByRole('button', { name: /^Interface language/ }).click();
+  await page.getByRole('combobox', { name: /Choose language/ }).selectOption('hi');
   await expect(page.getByText('भाषा: हिन्दी')).toBeVisible();
 });
 

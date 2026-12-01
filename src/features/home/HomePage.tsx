@@ -17,7 +17,8 @@ import {
 import { formatDay, waitingFor } from '@core/dates';
 import { formatMoney, paiseToInput, type Language } from '@core/format';
 import { cn } from '@/lib/utils';
-import { languageNames, languages, t } from '@/locales/i18n';
+import { t } from '@/locales/i18n';
+import { LanguageSwitch } from '@/app/LanguageSwitch';
 import type { EntryState } from '@/features/entries/EntryPage';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';
 import { Guide } from './Guide';
@@ -25,7 +26,7 @@ import { Guide } from './Guide';
 /** PRD screen 2: total pending as the hero, the microphone, and one-tap shortcuts per employer. */
 export function HomePage() {
   const { mode, data, busy, undo } = useDiary();
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [confirmUndo, setConfirmUndo] = useState(Boolean((location.state as { undo?: boolean } | null)?.undo));
@@ -60,7 +61,6 @@ export function HomePage() {
   }
 
   const open = (prefill: EntryState['prefill']) => ({ to: '/entries/new', state: { prefill } satisfies EntryState });
-  const next = languages[(languages.indexOf(language) + 1) % languages.length];
 
   return <>
     <header className="flex items-center justify-between gap-3">
@@ -76,8 +76,7 @@ export function HomePage() {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <button type="button" onClick={() => setLanguage(next)} aria-label={t('language') + ': ' + languageNames[next]}
-          className="h-11 rounded-full border bg-card px-3 text-base font-semibold">{languageNames[language]}</button>
+        <LanguageSwitch compact />
         <Link to="/settings" aria-label={t('settings')} className="grid size-11 place-items-center rounded-full border bg-card text-foreground">
           <Settings aria-hidden="true" className="size-5" /></Link>
       </div>

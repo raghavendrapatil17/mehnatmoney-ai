@@ -6,7 +6,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react-native';
-import { languageNames, languages, t } from '@core/i18n.ts';
+import { t } from '@core/i18n.ts';
+import { LanguagePicker } from '@/components/language-picker';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useDiary } from '@/state/diary';
@@ -22,7 +23,7 @@ const promises: { icon: LucideIcon; title: string; text: string; tone: string; f
 /** PRD screen 1: language and consent (R1). Nothing is saved before the worker agrees. */
 export default function Consent() {
   const { busy, checking, error, connect, startDemo } = useDiary();
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const [agreed, setAgreed] = useState(false);
   const [introSeen, setIntroSeen] = useState<boolean | null>(null);
   useEffect(() => {
@@ -48,17 +49,9 @@ export default function Consent() {
       </SafeAreaView>
 
       <View style={{ padding: 20, gap: 18 }}>
-        <View style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel={t('chooseLanguage')}>
+        <View style={{ gap: 10 }}>
           <Txt variant="label">{t('chooseLanguage')}</Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {languages.map((item) => {
-              const selected = item === language;
-              return <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setLanguage(item)}
-                style={[styles.language, selected && styles.languageSelected]}>
-                <Text style={[styles.languageText, selected && { color: colors.primary }]}>{languageNames[item]}</Text>
-              </Pressable>;
-            })}
-          </View>
+          <LanguagePicker variant="field" />
         </View>
 
         {promises.map(({ icon: Icon, title, text, tone, fg }) => <View key={title} style={{ flexDirection: 'row', gap: 12 }}>
@@ -88,9 +81,6 @@ const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 },
   logo: { width: 56, height: 56, borderRadius: 16, backgroundColor: colors.marigold, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   logoText: { fontFamily: fonts.bold, fontSize: 30, color: colors.ink, lineHeight: 36 },
-  language: { width: '31.5%', height: 56, borderRadius: radius.button, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  languageSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  languageText: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink },
   promiseIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   agree: { minHeight: 60, borderRadius: radius.button, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

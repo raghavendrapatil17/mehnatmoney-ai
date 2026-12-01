@@ -8,6 +8,7 @@ import { formatMoney, formatMonth, locale, shiftMonth } from '@core/format.ts';
 import { workCalendar } from '@core/money.ts';
 import { Card, Choice, Screen, Stat, TopBar, Txt } from '@/components/ui';
 import { useDiary } from '@/state/diary';
+import { openEntry } from '@/components/flash';
 import { useLanguage } from '@/state/language';
 import { colors, fonts } from '@/theme';
 
@@ -33,6 +34,8 @@ export default function CalendarScreen() {
   const weekdays = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(locale(language), { weekday: 'narrow', timeZone: 'UTC' })
     .format(new Date(Date.UTC(2026, 10, 2 + index))));
   const cells = [...Array.from({ length: lead }, () => null), ...days];
+  while (cells.length % 7) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, row) => cells.slice(row * 7, row * 7 + 7));
   const employers = data.employers.filter((employer) => !employer.archived);
 
   return <Screen edges={['top', 'bottom']} bottomSpace={32}>
@@ -46,22 +49,29 @@ export default function CalendarScreen() {
           onPress={() => setMonth(shiftMonth(month, 1))} style={[styles.arrow, month >= today.slice(0, 7) && { opacity: 0.4 }]}>
           <ChevronRight color={colors.primary} size={24} /></Pressable>
       </View>
-      <View style={styles.grid}>
+      <View style={styles.week}>
         {weekdays.map((name, index) => <Text key={'w' + index} style={[styles.cellBox, styles.weekday]}>{name}</Text>)}
-        {cells.map((day, index) => {
-          if (!day) return <View key={'lead' + index} style={styles.cellBox} />;
+      </View>
+      {weeks.map((week, row) => <View key={'r' + row} style={styles.week}>
+        {week.map((day, index) => {
+          if (!day) return <View key={'blank' + index} style={styles.cellBox} />;
           const tone = day.attendance ? cell[day.attendance] : { bg: colors.ground, fg: colors.inkSoft };
           const label = [String(Number(day.day.slice(8))), day.attendance ? t(day.attendance) : t('notRecorded'),
             day.unpaid ? t('unpaidDay') : '', day.paid ? t('paidDay') : ''].filter(Boolean).join(', ');
-          return <View key={day.day} accessible accessibilityLabel={label} style={styles.cellBox}>
-            <View style={[styles.cell, { backgroundColor: tone.bg }, day.day === today && { borderWidth: 2, borderColor: colors.brand }]}>
+          const future = day.day > today;
+          // Tapping a day opens the entry form for that date; it is still reviewed and confirmed.
+          return <Pressable key={day.day} accessibilityRole="button" accessibilityLabel={label} disabled={future} style={styles.cellBox}
+            onPress={() => openEntry({ day: day.day, employerId: employerId === 'all' ? undefined : employerId })}>
+            {({ pressed }) => <View style={[styles.cell, { backgroundColor: tone.bg }, day.day === today && { borderWidth: 2, borderColor: colors.brand },
+              (pressed || future) && { opacity: future ? 0.4 : 0.7 }]}>
               <Text style={[styles.dayText, { color: tone.fg }]}>{Number(day.day.slice(8))}</Text>
               {day.unpaid && <View style={styles.dot} />}
               {day.paid && <Text style={[styles.rupee, { color: tone.fg }]}>₹</Text>}
-            </View>
-          </View>;
+            </View>}
+          </Pressable>;
         })}
-      </View>
+      </View>)}
+      <Txt variant="small">{t('calendarTap')}</Txt>
       <View style={styles.legend}>
         {([['full', colors.primary], ['half', colors.marigold], ['absent', '#E6EAE7']] as const).map(([key, color]) =>
           <View key={key} style={styles.legendItem}><View style={[styles.swatch, { backgroundColor: color }]} /><Txt variant="small">{t(key)}</Txt></View>)}
@@ -83,8 +93,8 @@ export default function CalendarScreen() {
 const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cellBox: { width: `${100 / 7}%`, padding: 3 },
+  week: { flexDirection: 'row' },
+  cellBox: { flex: 1, padding: 3 },
   weekday: { textAlign: 'center', fontFamily: fonts.bold, fontSize: 12, color: colors.muted },
   cell: { aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontFamily: fonts.bold, fontSize: 15 },

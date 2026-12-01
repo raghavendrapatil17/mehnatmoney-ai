@@ -14,7 +14,8 @@ import * as Notifications from 'expo-notifications';
 import { scheduleUnpaid } from '@/lib/reminder';
 import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
-import { languageNames, languages, t } from '@core/i18n.ts';
+import { t } from '@core/i18n.ts';
+import { LanguagePicker } from '@/components/language-picker';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
 } from '@core/demoLedger.ts';
@@ -30,7 +31,7 @@ import { colors, radius } from '@/theme';
 /** PRD screen 2: total pending as the hero, the microphone, and one-tap shortcuts per employer. */
 export default function Home() {
   const { data, mode, busy, undo, setFlash, offline, waiting, uploadNow } = useDiary();
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   // A spoken "undo" opens this screen with the confirmation already showing.
   const { undo: undoRequested } = useLocalSearchParams<{ undo?: string }>();
   const [confirmUndo, setConfirmUndo] = useState(undoRequested === '1');
@@ -89,9 +90,7 @@ export default function Home() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('language')} onPress={() => setLanguage(languages[(languages.indexOf(language) + 1) % languages.length])} style={styles.langPill}>
-        <Txt variant="bodyStrong">{languageNames[language]}</Txt>
-      </Pressable>
+      <LanguagePicker />
       <Pressable accessibilityRole="button" accessibilityLabel={t('settings')} onPress={() => router.push('/settings')} style={styles.gear}>
         <Settings color={colors.ink} size={22} />
       </Pressable>
@@ -244,7 +243,6 @@ const styles = StyleSheet.create({
   },
   quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   gear: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  langPill: { minHeight: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, justifyContent: 'center' },
   hero: { backgroundColor: colors.primary, borderRadius: radius.hero, padding: 20, gap: 14 },
   speak: { minHeight: 64 },
   squareIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

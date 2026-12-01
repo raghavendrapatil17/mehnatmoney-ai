@@ -36,7 +36,7 @@ export type EntryState = {
   voice?: VoiceEntryFields;
   spokenName?: string;
   /** Quick actions and "Same as yesterday": fields filled in, still reviewed and confirmed. */
-  prefill?: { kind?: EntryFormKind; employerId?: string; attendance?: Attendance; amount?: string; overtime?: string };
+  prefill?: { kind?: EntryFormKind; employerId?: string; attendance?: Attendance; amount?: string; overtime?: string; day?: string };
 };
 
 /** R6 and R7: every record type by hand or from a voice draft, always confirmed before saving. */
@@ -54,7 +54,7 @@ export function EntryPage() {
   const prefill = state.prefill ?? {};
   const [employerId, setEmployerId] = useState(voice ? voice.employerId : prefill.employerId || employers[0]?.id || '');
   const [kind, setKind] = useState<EntryFormKind>(voice?.kind ?? prefill.kind ?? 'work');
-  const [day, setDay] = useState(voice?.day ?? today);
+  const [day, setDay] = useState(voice?.day ?? (prefill.day && prefill.day <= today ? prefill.day : today));
   const [month, setMonth] = useState(voice?.month ?? today.slice(0, 7));
   const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? 'full');
   const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');

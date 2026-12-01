@@ -48,6 +48,7 @@ export const plusStrings2 = {
     scanReading: 'புகைப்படத்தைப் படிக்கிறது…', scanNothing: 'தேதியோ தொகையோ கிடைக்கவில்லை. தெளிவான புகைப்படம் எடுங்கள், அல்லது கையால் எழுதுங்கள்.',
     scanFound: '{{count}} கிடைத்தன. சேமிக்கும் முன் ஒவ்வொன்றையும் சரிபாருங்கள்.', scanWeb: 'புகைப்படத்திலிருந்து படித்தல் Android ஆப்பில் வேலை செய்யும்.', scanText: 'கிடைத்த எழுத்து',
     printLetter: 'அச்சு / PDF', moreTools: 'மேலும் வசதிகள்', scanPick: 'படிவத்தை நிரப்ப ஒரு வரியைத் தொடவும்.', speechLanguage: 'பேசும் மொழி', speechSame: 'ஆப்பின் மொழியே',
+    calendarTap: 'அந்த நாளின் வேலையைப் பதிவுசெய்ய நாளைத் தொடவும்.',
   },
   te: {
     insightsTitle: 'మీ కోసం',
@@ -96,6 +97,7 @@ export const plusStrings2 = {
     scanReading: 'ఫోటో చదువుతోంది…', scanNothing: 'తేదీ లేదా మొత్తం దొరకలేదు. స్పష్టమైన ఫోటో తీయండి, లేదా చేత్తో రాయండి.',
     scanFound: '{{count}} దొరికాయి. సేవ్ చేసే ముందు ప్రతిదీ సరిచూడండి.', scanWeb: 'ఫోటో నుండి చదవడం Android యాప్‌లో పనిచేస్తుంది.', scanText: 'దొరికిన రాత',
     printLetter: 'ప్రింట్ / PDF', moreTools: 'మరిన్ని సదుపాయాలు', scanPick: 'ఫారం నింపడానికి ఒక లైన్‌ను నొక్కండి.', speechLanguage: 'మాట్లాడే భాష', speechSame: 'యాప్ భాషే',
+    calendarTap: 'ఆ రోజు పని రాయడానికి తేదీని నొక్కండి.',
   },
   mr: {
     insightsTitle: 'तुमच्यासाठी',
@@ -144,6 +146,7 @@ export const plusStrings2 = {
     scanReading: 'फोटो वाचत आहे…', scanNothing: 'कोणतीही तारीख किंवा रक्कम सापडली नाही. स्पष्ट फोटो काढा, किंवा हाताने लिहा.',
     scanFound: '{{count}} सापडले. जतन करण्यापूर्वी प्रत्येक तपासा.', scanWeb: 'फोटोवरून वाचणे Android ॲपमध्ये चालते.', scanText: 'सापडलेला मजकूर',
     printLetter: 'प्रिंट / PDF', moreTools: 'आणखी सुविधा', scanPick: 'फॉर्म भरण्यासाठी एका ओळीवर टॅप करा.', speechLanguage: 'बोलण्याची भाषा', speechSame: 'ॲपचीच भाषा',
+    calendarTap: 'त्या दिवसाचे काम लिहिण्यासाठी तारखेवर टॅप करा.',
   },
   bn: {
     insightsTitle: 'আপনার জন্য',
@@ -192,5 +195,6 @@ export const plusStrings2 = {
     scanReading: 'ছবি পড়ছে…', scanNothing: 'কোনো তারিখ বা টাকা পাওয়া যায়নি। পরিষ্কার ছবি তুলুন, অথবা হাতে লিখুন।',
     scanFound: '{{count}}টি পাওয়া গেছে। সেভ করার আগে প্রতিটি দেখে নিন।', scanWeb: 'ছবি থেকে পড়া Android অ্যাপে কাজ করে।', scanText: 'পাওয়া লেখা',
     printLetter: 'প্রিন্ট / PDF', moreTools: 'আরও সুবিধা', scanPick: 'ফর্ম ভরতে একটি লাইনে ট্যাপ করুন।', speechLanguage: 'কথা বলার ভাষা', speechSame: 'অ্যাপের ভাষাই',
+    calendarTap: 'সেই দিনের কাজ লিখতে তারিখে ট্যাপ করুন।',
   },
 };
