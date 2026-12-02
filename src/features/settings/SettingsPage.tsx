@@ -23,6 +23,7 @@ import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates';
 import { resetGuide } from '@/features/home/Guide';
 import { SpeakingLanguageChoice } from '@/components/SpeakingLanguage';
 import { RecoveryEnter, RecoveryMake } from '@/components/Recovery';
+import { MinWageSetting } from '@/components/MinWage';
 
 /** PRD screen 7: language and delete my data (R12). */
 export function SettingsPage() {
@@ -98,6 +99,7 @@ export function SettingsPage() {
         {profile.goal > 0 && <p className="tabular m-0 font-semibold">{t('savingsGoal')}: {formatMoney(profile.goal, language)}</p>}
       </form>
     </Card>}
+    <MinWageSetting />
     <RecoveryMake />
     {supabase && <RecoveryEnter warning={mode === 'connected'} />}
     <Button asChild variant="outline"><Link to="/guide"><BookOpen />{t('featureGuide')}</Link></Button>

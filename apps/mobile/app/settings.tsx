@@ -14,6 +14,7 @@ import { Lock } from 'lucide-react-native';
 import { SpeakingLanguageChoice } from '@/components/speaking-language';
 import { LanguagePicker } from '@/components/language-picker';
 import { RecoveryEnter, RecoveryMake } from '@/components/recovery';
+import { MinWageSetting } from '@/components/min-wage';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -160,6 +161,7 @@ export default function Settings() {
       </View>}
     </Card>
 
+    <MinWageSetting />
     <RecoveryMake />
     {supabase && <RecoveryEnter warning={connected} />}
     <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />

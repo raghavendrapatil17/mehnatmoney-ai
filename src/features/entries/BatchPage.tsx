@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Check, Volume2 } from 'lucide-react';
+import { Check, Volume2, X } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Avatar, Chip, type Flash } from '@/components/diary';
@@ -21,7 +21,9 @@ export function BatchPage() {
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
-  const drafts = (useLocation().state as BatchState | null)?.drafts ?? [];
+  const given = (useLocation().state as BatchState | null)?.drafts ?? [];
+  // The worker can take out any day before confirming (for example a day they did not work).
+  const [drafts, setDrafts] = useState(given);
   const [saved, setSaved] = useState(0);
   const name = (draft: EntryDraft) => data?.employers.find((employer) => employer.id === draft.employerId)?.name ?? '';
   const read = () => speak(t('batchTitle', { count: drafts.length }) + '. ' + drafts.map((draft) =>
@@ -62,6 +64,8 @@ export function BatchPage() {
           <span className="flex-1 text-lg font-bold">{name(draft)}</span>
           {index < saved ? <Chip tone="settled" icon={Check} label={t('saved')} />
             : <Chip label={t(draft.paymentAmount !== undefined ? 'workAndPayment' : draft.kind)} />}
+          {!saved && drafts.length > 1 && <Button variant="ghost" size="sm" aria-label={t('removeThis') + ': ' + (draft.day)}
+            onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))}><X /></Button>}
         </div>
         <dl className="m-0 grid grid-cols-2 gap-2">
           {draftFacts(draft, name(draft), language).filter(([label]) => label !== t('employer') && label !== t('type'))

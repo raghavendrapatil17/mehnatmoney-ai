@@ -43,7 +43,7 @@ export async function setNotify(kind: Kind, on: boolean): Promise<'on' | 'off' |
   await AsyncStorage.setItem(key(kind), '1');
   if (kind === 'daily') {
     await Notifications.scheduleNotificationAsync({ identifier: 'daily',
-      content: { title: t('reminderTitle'), body: t('reminderBody') },
+      content: { title: t('reminderTitle'), body: t('reminderBody'), data: { open: 'checkin' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 20, minute: 0, channelId: 'reminders' } });
   } else if (kind === 'weekly') {
     await Notifications.scheduleNotificationAsync({ identifier: 'weekly',

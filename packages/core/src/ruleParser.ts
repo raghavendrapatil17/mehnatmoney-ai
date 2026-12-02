@@ -623,7 +623,88 @@ function namedEmployer(text: string, employers: { name: string; archived?: boole
  * command per employer, each confirmed by the worker. Anything less clear stays a single command.
  * A date said once applies to every part.
  */
+// ---------- Several work days in one sentence ----------
+
+const weekdayNames: [number, string][] = [
+  ...'रविवार सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार'.split(' ').map((word, index): [number, string] => [index, word]),
+  [2, 'मंगळवार'], [4, 'बृहस्पतिवार'], [4, 'वीरवार'],
+  ...'sunday monday tuesday wednesday thursday friday saturday'.split(' ').map((word, index): [number, string] => [index, word]),
+  ...'ravivar somvar mangalvar budhvar guruvar shukravar shanivar'.split(' ').map((word, index): [number, string] => [index, word]),
+  ...'ಭಾನುವಾರ ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ'.split(' ').map((word, index): [number, string] => [index, word]),
+];
+const rangeJoin = new Set(['से', 'se', 'to', 'till', 'तक', 'tak', 'ते', '-', '–']);
+const dayWords = new Set(['दिन', 'din', 'days', 'ದಿನ', 'दिवस']);
+const agoWords = new Set(['पहले', 'pehle', 'pahle', 'ago', 'before', 'back', 'ಹಿಂದೆ', 'आधी', 'पूर्वी', 'আগে', 'முன்பு', 'క్రితం']);
+const dateWords = new Set(['तारीख', 'तारीख़', 'tarikh', 'tareekh', 'date', 'ತಾರೀಖು', 'तारखेपर्यंत', 'तारीखेपासून']);
+
+function shiftDate(day: string, delta: number) {
+  const date = new Date(day + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+const weekdayOf = (word: string) => weekdayNames.find(([, name]) => word.startsWith(normalizeWord(name)))?.[0];
+
+/**
+ * "सोमवार से शनिवार", "1 से 6 तारीख", "6 दिन काम किया": the work days a sentence covers (oldest first), never in the
+ * future, at most 31, and the sentence without those words. Null when the sentence names one day.
+ */
+export function workDayRange(text: string, today: string): { days: string[]; rest: string } | null {
+  const raw = text.slice(0, 4096).split(/\s+/).filter(Boolean);
+  const words = raw.map((word) => normalizeWord(word.replace(/[,.।!?]/g, '')));
+  const drop = (from: number, to: number) => raw.filter((_, index) => index < from || index > to).join(' ');
+  // Weekday to weekday, in the most recent such week.
+  for (let i = 0; i < words.length; i++) {
+    const start = weekdayOf(words[i]);
+    if (start === undefined) continue;
+    for (let j = i + 1; j <= Math.min(i + 3, words.length - 1); j++) {
+      const end = weekdayOf(words[j]);
+      if (end === undefined) continue;
+      if (j > i + 1 && !words.slice(i + 1, j).every((word) => rangeJoin.has(word))) break;
+      const todayIndex = new Date(today + 'T00:00:00Z').getUTCDay();
+      const last = shiftDate(today, -((todayIndex - end + 7) % 7));
+      const length = (end - start + 7) % 7 + 1;
+      const days = Array.from({ length }, (_, k) => shiftDate(last, k - length + 1));
+      const tail = words[j + 1] && rangeJoin.has(words[j + 1]) ? j + 1 : j;
+      return length >= 2 ? { days, rest: drop(i, tail) } : null;
+    }
+  }
+  // Date to date of this month (or last month when that is still ahead), with a date word nearby.
+  for (let i = 0; i + 2 < words.length; i++) {
+    if (!/^\d{1,2}$/.test(words[i]) || !rangeJoin.has(words[i + 1]) || !/^\d{1,2}$/.test(words[i + 2])) continue;
+    const near = [words[i - 1], words[i + 3], words[i + 4]].some((word) => word && dateWords.has(word));
+    if (!near) continue;
+    const from = Number(words[i]);
+    const to = Number(words[i + 2]);
+    if (from < 1 || to > 31 || from >= to) return null;
+    let month = today.slice(0, 7);
+    if (to > Number(today.slice(8, 10))) month = shiftDate(month + '-01', -1).slice(0, 7);
+    const days = Array.from({ length: to - from + 1 }, (_, k) => `${month}-${String(from + k).padStart(2, '0')}`)
+      .filter((day) => !Number.isNaN(Date.parse(day + 'T00:00:00Z')) && new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) === day);
+    const first = words[i - 1] && dateWords.has(words[i - 1]) ? i - 1 : i;
+    let last = i + 2;
+    while (last + 1 < words.length && (dateWords.has(words[last + 1]) || rangeJoin.has(words[last + 1]))) last++;
+    return days.length >= 2 ? { days, rest: drop(first, last) } : null;
+  }
+  // "N days" of work: the last N days up to today.
+  if (!has(words, kw.work)) return null;
+  for (let i = 0; i + 1 < words.length; i++) {
+    // "2 दिन पहले" is a day two days ago, not two days of work.
+    if (!dayWords.has(words[i + 1]) || agoWords.has(words[i + 2] ?? '')) continue;
+    const count = /^\d{1,2}$/.test(words[i]) ? Number(words[i]) : smallNumbers.get(words[i]);
+    if (!count || count < 2 || count > 31) continue;
+    return { days: Array.from({ length: count }, (_, k) => shiftDate(today, k - count + 1)), rest: drop(i, i + 1) };
+  }
+  return null;
+}
+
 export function understandAll(text: string, options: Options & { today: string }): VoiceCommand[] {
+  // Several days of work for one employer: one entry per day, all shown together before one Confirm.
+  const range = workDayRange(text, options.today);
+  if (range) {
+    const each = understand(range.rest, options);
+    if (each.intent === 'RECORD_WORK') return range.days.map((day) => ({ ...each, date_ref: day }));
+  }
   const single = understand(text, options);
   const employers = options.employers ?? [];
   const limited = text.slice(0, 4096);

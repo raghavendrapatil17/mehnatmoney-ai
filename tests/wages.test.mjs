@@ -112,3 +112,28 @@ test('PAYDAY-01 next legal pay day for weekly and monthly employers, with what i
     [['w', '2026-11-28', 120000, 2], ['m', '2026-12-07', 80000, 1]]);
   assert.deepEqual(upcomingPayDays(data, '2026-11-29').map((item) => item.employer.id), ['m']);
 });
+
+test('MINWAGE-01 a rate below the worker\'s minimum, or below the national floor wage, is flagged', async () => {
+  const { minWageWarning } = await import('../packages/core/src/wages.ts');
+  assert.deepEqual(minWageWarning(40000, 45000), { kind: 'below', minimum: 45000 });
+  assert.equal(minWageWarning(45000, 45000), null);
+  assert.deepEqual(minWageWarning(15000), { kind: 'floor', minimum: 17800 });
+  assert.equal(minWageWarning(17800), null);
+  assert.equal(minWageWarning(0, 45000), null);
+});
+
+test('CHECKIN-01 evening check-in offers the last day with each employer this week, then today\'s drafts like it', async () => {
+  const { checkinChoices, checkinDrafts } = await import('../packages/core/src/draft.ts');
+  const { sampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const day = (id, employerId, date, attendance = 'full', rate = 80000) =>
+    ({ id, employerId, kind: 'work', day: date, amount: attendance === 'half' ? rate / 2 : rate, work: { attendance, rate, overtime: 0 } });
+  const entries = [day('a', 'suresh', '2026-11-20'), day('b', 'suresh', '2026-11-24', 'half', 90000), day('c', 'ramesh', '2026-11-10'),
+    day('d', 'ramesh', '2026-11-25', 'absent')];
+  const choices = checkinChoices(entries, sampleEmployers, '2026-11-26');
+  assert.deepEqual(choices.map((entry) => entry.id), ['b']);
+  let next = 0;
+  const drafts = checkinDrafts(choices, entries, sampleEmployers, '2026-11-26', () => 'id' + next++);
+  assert.deepEqual(drafts.map((draft) => [draft.employerId, draft.day, draft.work.attendance, draft.amount]), [['suresh', '2026-11-26', 'half', 45000]]);
+  // Once today is recorded for that employer, there is nothing to offer.
+  assert.equal(checkinChoices([...entries, day('e', 'suresh', '2026-11-26')], sampleEmployers, '2026-11-26').length, 0);
+});

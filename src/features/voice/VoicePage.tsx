@@ -49,9 +49,12 @@ export function VoicePage() {
         const fields = voiceEntryFields(item, employers, today);
         const built: ReturnType<typeof buildDraft> | null = fields && buildDraft({ ...fields, entries: [...data.entries, ...drafts], employers, today, voice: true,
           newId: () => crypto.randomUUID() });
+        // A day already recorded for that employer is left out (several days in one sentence often overlap).
+        if (built === 'duplicate') continue;
         if (!built || typeof built === 'string') return 'voiceClarify';
         drafts.push(built);
       }
+      if (!drafts.length) return 'voiceClarify';
       navigate('/entries/batch', { state: { drafts } satisfies BatchState });
       return null;
     }

@@ -234,12 +234,13 @@ export async function saveEntries(entries: EntryDraft[]) {
 /** The worker's own details, or empty ones before the profile is filled in. */
 export async function loadProfile(): Promise<Profile> {
   const { data, error } = await client().from('profiles')
-    .select('display_name,phone,occupation,voice,savings_goal_paise').maybeSingle();
+    .select('display_name,phone,occupation,voice,savings_goal_paise,min_wage_paise').maybeSingle();
   if (error) throw error;
   if (!data) return emptyProfile;
   return {
     name: data.display_name ?? '', phone: data.phone ?? '', occupation: data.occupation ?? '',
     voice: (data.voice as VoicePreference | null) ?? 'female', goal: Number(data.savings_goal_paise ?? 0),
+    minWage: Number(data.min_wage_paise ?? 0),
   };
 }
 
@@ -247,6 +248,7 @@ export async function saveProfile(userId: string, profile: Profile) {
   const { error } = await client().from('profiles').update({
     display_name: profile.name.trim().slice(0, 80) || null, phone: profile.phone || null,
     occupation: profile.occupation || null, voice: profile.voice, savings_goal_paise: profile.goal || null,
+    min_wage_paise: profile.minWage || null,
   }).eq('id', userId);
   if (error) throw error;
 }
@@ -370,4 +372,50 @@ export async function signInWithRecoveryCode(typed: string) {
     return false;
   }
   return true;
+}
+
+// ---------- Employer confirms by link ----------
+
+export type EmployerCheckRow = { date: string; kind: 'work' | 'payment' | 'advance' | 'deduction'; attendance?: 'full' | 'half' | 'absent'; amount: number };
+export type EmployerCheckView = {
+  worker_name: string | null; employer_name: string; period_from: string; period_to: string; rows: EmployerCheckRow[];
+  days: number; earned_paise: number; paid_paise: number; deducted_paise: number; pending_paise: number;
+  expires_at: string; answer: 'correct' | 'not_correct' | null; answered_at: string | null;
+};
+export type EmployerCheck = { id: string; createdAt: string; from: string; to: string; answer: 'correct' | 'not_correct' | null; note: string | null; answeredAt: string | null };
+
+/** Freezes a copy of the records with one employer for the dates and returns the secret token for the link. */
+export async function createEmployerCheck(employerId: string, from: string, to: string): Promise<string> {
+  const { data, error } = await client().rpc('create_employer_check', { p_employer_id: employerId, p_from: from, p_to: to });
+  if (error) throw error;
+  return String(data);
+}
+
+/** The worker's checks with one employer and the employer's answers, newest first. */
+export async function loadEmployerChecks(employerId: string): Promise<EmployerCheck[]> {
+  const { data, error } = await client().from('employer_checks')
+    .select('id,created_at,period_from,period_to,answer,answer_note,answered_at').eq('employer_id', employerId)
+    .order('created_at', { ascending: false }).limit(20);
+  if (error) throw error;
+  return (data ?? []).map((row) => ({ id: row.id, createdAt: row.created_at, from: row.period_from, to: row.period_to,
+    answer: row.answer, note: row.answer_note, answeredAt: row.answered_at }));
+}
+
+/** For the employer's page (no login): the frozen copy, or null when the link is wrong or expired. */
+export async function getEmployerCheck(token: string): Promise<EmployerCheckView | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const { data, error } = await client().rpc('get_employer_check', { p_token: token });
+  if (error) throw error;
+  if (!data) return null;
+  const view = data as EmployerCheckView;
+  return { ...view, days: Number(view.days), earned_paise: Number(view.earned_paise), paid_paise: Number(view.paid_paise),
+    deducted_paise: Number(view.deducted_paise), pending_paise: Number(view.pending_paise),
+    rows: view.rows.map((row) => ({ ...row, amount: Number(row.amount) })) };
+}
+
+/** The employer's one answer. Returns false when it was already answered or the link expired. */
+export async function answerEmployerCheck(token: string, answer: 'correct' | 'not_correct', note: string) {
+  const { data, error } = await client().rpc('answer_employer_check', { p_token: token, p_answer: answer, p_note: note.trim().slice(0, 300) || null });
+  if (error) throw error;
+  return Boolean(data);
 }

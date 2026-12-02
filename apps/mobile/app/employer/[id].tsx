@@ -20,6 +20,8 @@ import { useLanguage } from '@/state/language';
 import { colors, fonts, radius } from '@/theme';
 import { LetterCard } from '@/components/letter';
 import { Breakdown } from '@/components/breakdown';
+import { MinWageNote } from '@/components/min-wage';
+import { AskConfirm } from '@/components/ask-confirm';
 
 /** PRD screen 5 (detail): balance, overdue note, unpaid days, history and cancelling an entry (R9). */
 export default function EmployerDetail() {
@@ -113,7 +115,10 @@ export default function EmployerDetail() {
       return payday ? <Notice tone="green"><Txt variant="bodyStrong">{t('paydayNext', {
         date: formatDay(payday.dueBy, language, today), amount: formatMoney(payday.amount, language) })}</Txt></Notice> : null;
     })()}
+    <MinWageNote rate={employer.rate} minimum={data.profile.minWage} language={language} />
     <Breakdown data={data} employerId={employer.id} language={language} />
+    <AskConfirm employer={employer} language={language} today={today}
+      defaultFrom={oldestUnpaid(data.dues, employer.id)?.day ?? today.slice(0, 8) + '01'} />
     {balance.pending > 0 && <LetterCard data={data} employer={employer} language={language} today={today} />}
 
     {cancelling && <Card>

@@ -16,6 +16,7 @@ import type { EntryDraft } from '@core/diaryApi.ts';
 import { formatMoney, formatMonth, shiftMonth } from '@core/format.ts';
 import { savedReply } from '@core/reply.ts';
 import { withAdvanceCleared } from '@core/advice.ts';
+import { MinWageNote } from '@/components/min-wage';
 import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry.ts';
 import { readAnswer } from '@core/yesNo.ts';
 import type { Prefill } from '@/components/flash';
@@ -157,6 +158,8 @@ export default function Entry() {
         </View>
       </Card>
 
+      {draft.work && (!draft.work.basis || draft.work.basis === 'day') && draft.work.attendance !== 'absent' &&
+        <MinWageNote rate={draft.work.rate} minimum={data.profile.minWage} language={language} />}
       {changing ? <Card style={{ borderColor: colors.primary, borderWidth: 2 }}>
         {/* Change the employer, date or amount here. The draft keeps its id: nothing is saved yet (rules 3 and 4). */}
         <Choice label={t('employer')} value={employerId} onChange={setEmployerId}

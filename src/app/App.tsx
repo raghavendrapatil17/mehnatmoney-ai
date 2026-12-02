@@ -1,4 +1,4 @@
-import { lazy, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale, type Language } from '@/locales/i18n';
@@ -29,6 +29,7 @@ const HistoryPage = lazy(() => import('@/features/history/HistoryPage').then((mo
 const BackupPage = lazy(() => import('@/features/backup/BackupPage').then((module) => ({ default: module.BackupPage })));
 const RightsPage = lazy(() => import('@/features/rights/RightsPage').then((module) => ({ default: module.RightsPage })));
 const ScanPage = lazy(() => import('@/features/scan/ScanPage').then((module) => ({ default: module.ScanPage })));
+const ConfirmPage = lazy(() => import('@/features/confirm/ConfirmPage').then((module) => ({ default: module.ConfirmPage })));
 void import('@/features/voice/VoicePage');
 void import('@/features/entries/EntryPage');
 
@@ -50,6 +51,8 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
         <DiaryProvider>
           {/* key re-renders every screen in the new language */}
           <Routes key={language}>
+            {/* The employer's confirmation page: no login, no consent screen, no app chrome. */}
+            <Route path="confirm/:token" element={<Suspense fallback={null}><ConfirmPage /></Suspense>} />
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="voice" element={<VoicePage />} />

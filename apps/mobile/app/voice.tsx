@@ -74,9 +74,12 @@ export default function Voice() {
     for (const command of commands) {
       const fields = voiceEntryFields(command, employers, today);
       const built = fields ? buildDraft({ ...fields, entries: [...data.entries, ...drafts], employers, today, voice: true, newId }) : 'invalid';
+      // A day already recorded for that employer is left out (several days in one sentence often overlap).
+      if (built === 'duplicate') continue;
       if (typeof built === 'string') return 'voiceClarify';
       drafts.push(built);
     }
+    if (!drafts.length) return 'voiceClarify';
     router.replace({ pathname: '/batch', params: { drafts: JSON.stringify(drafts) } });
     return null;
   }

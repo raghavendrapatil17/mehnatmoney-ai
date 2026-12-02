@@ -26,6 +26,7 @@ import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import { withAdvanceCleared } from '@core/advice';
+import { MinWageNote } from '@/components/MinWage';
 
 /** One id per draft: the idempotency key for save_entry, reused on retries (rule 4). */
 const newId = () => crypto.randomUUID();
@@ -159,6 +160,8 @@ export function EntryPage() {
             value={money(after.advance || after.pending)} />}
         </div>
       </div>
+      {draft.work && (!draft.work.basis || draft.work.basis === 'day') && draft.work.attendance !== 'absent' &&
+        <MinWageNote rate={draft.work.rate} minimum={data.profile.minWage} language={language} />}
       {changing
         ? <form className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-card p-4" noValidate onSubmit={(event) => {
           event.preventDefault();

@@ -373,3 +373,42 @@ test('BATCH-01 a batch saves all entries or none, and a retried batch saves noth
   await assert.rejects(q('select save_batch($1)', ['[]']), /non-empty/);
   assert.equal(Number((await balance(a)).pending_paise), 80000);
 });
+
+test('CHECK-01 an employer check is a frozen copy the employer can read by token and answer once', async () => {
+  const me = await newWorker();
+  const e = await newEmployer('Ramesh');
+  await save('RECORD_WORK_AND_PAYMENT', { work: work(e, day(3)), payment: pay(e, day(3), 30000) });
+  await save('RECORD_WORK', { work: work(e, day(4)) });
+  const [{ token }] = await q('select create_employer_check($1, $2, $3) as token', [e, day(1), day(10)]);
+  assert.match(token, /^[0-9a-f]{64}$/);
+  // A later entry does not change the copy already sent.
+  await save('RECORD_WORK', { work: work(e, day(5)) });
+  await db.exec('reset role');
+  await db.exec('set role anon');
+  const [{ c }] = await q('select get_employer_check($1) as c', [token]);
+  assert.deepEqual([c.days, Number(c.earned_paise), Number(c.paid_paise), c.rows.length, c.employer_name], [2, 160000, 30000, 3, 'Ramesh']);
+  assert.equal((await q('select get_employer_check($1) as c', ['0'.repeat(64)]))[0].c, null);
+  await assert.rejects(q('select * from employer_checks'), /permission/);
+  assert.equal((await q('select answer_employer_check($1, $2, $3) as ok', [token, 'not_correct', 'Paid 500 on 4th']))[0].ok, true);
+  assert.equal((await q('select answer_employer_check($1, $2) as ok', [token, 'correct']))[0].ok, false);
+  await signIn(me);
+  const [row] = await q('select answer, answer_note from employer_checks');
+  assert.deepEqual([row.answer, row.answer_note], ['not_correct', 'Paid 500 on 4th']);
+  // Balances are untouched by the employer's answer.
+  assert.equal(Number((await balance(e)).pending_paise), 210000);
+  await assert.rejects(q("update employer_checks set answer = 'correct'"), /permission/);
+});
+
+test('CHECK-02 checks cannot be made for another worker\'s employer, an empty period, or with a bad answer', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await assert.rejects(q('select create_employer_check($1, $2, $3)', [e, day(1), day(2)]), /no records/);
+  await save('RECORD_WORK', { work: work(e, day(1)) });
+  await assert.rejects(q('select create_employer_check($1, $2, $3)', [e, day(5), day(1)]), /period/);
+  const [{ token }] = await q('select create_employer_check($1, $2, $3) as token', [e, day(1), day(2)]);
+  await assert.rejects(q('select answer_employer_check($1, $2)', [token, 'maybe']), /invalid/);
+  await newWorker();
+  await assert.rejects(q('select create_employer_check($1, $2, $3)', [e, day(1), day(2)]), /not found/);
+  await q('update profiles set min_wage_paise = 45000');
+  await assert.rejects(q('update profiles set min_wage_paise = 0'), /check/);
+});

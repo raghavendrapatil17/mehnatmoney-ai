@@ -18,6 +18,8 @@ export type Profile = {
   voice: VoicePreference;
   /** Monthly savings goal in paise; 0 means none. */
   goal: number;
+  /** Minimum daily wage the worker entered from their state's notice, in paise; 0 means none. */
+  minWage?: number;
 };
 export const emptyProfile: Profile = { name: '', phone: '', occupation: '', voice: 'female', goal: 0 };
 /** What a mobile field should show while typing or pasting: digits only, a +91 or 0 in front removed, at most 10. */

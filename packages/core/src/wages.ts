@@ -97,3 +97,17 @@ export function upcomingPayDays(data: DiaryData, today: string) {
   }
   return out.sort((a, b) => a.dueBy.localeCompare(b.dueBy));
 }
+
+/** The national floor wage, ₹178 a day (notified in 2019). States must not fix minimum wages below it. */
+export const NATIONAL_FLOOR_WAGE = 17_800;
+
+/**
+ * A warning when a full day's rate is below the minimum wage the worker entered (from their state's notice), or
+ * below the national floor wage when they have not entered one. Null when the rate is fine or unknown.
+ */
+export function minWageWarning(dailyRate: number, workerMinimum?: number) {
+  if (!dailyRate) return null;
+  if (workerMinimum && dailyRate < workerMinimum) return { kind: 'below' as const, minimum: workerMinimum };
+  if (dailyRate < NATIONAL_FLOOR_WAGE) return { kind: 'floor' as const, minimum: NATIONAL_FLOOR_WAGE };
+  return null;
+}

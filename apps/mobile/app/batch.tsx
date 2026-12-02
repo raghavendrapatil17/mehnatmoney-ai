@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSnackbar } from '@/components/snackbar';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Mic, Volume2 } from 'lucide-react-native';
+import { Check, Mic, Volume2, X } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
 import { draftFacts } from '@core/draft.ts';
 import { balanceReply } from '@core/reply.ts';
@@ -18,7 +18,9 @@ import { colors } from '@/theme';
 /** Several entries from one sentence: each is shown, read aloud, and saved only after one Confirm (rule 3). */
 export default function Batch() {
   const params = useLocalSearchParams<{ drafts?: string }>();
-  const drafts = useMemo(() => (params.drafts ? JSON.parse(params.drafts) : []) as EntryDraft[], [params.drafts]);
+  const given = useMemo(() => (params.drafts ? JSON.parse(params.drafts) : []) as EntryDraft[], [params.drafts]);
+  // The worker can take out any day before confirming (for example a day they did not work).
+  const [drafts, setDrafts] = useState(given);
   const { data, busy, mode, saveEntries, setFlash } = useDiary();
   const snackbar = useSnackbar();
   const { language } = useLanguage();
@@ -74,6 +76,9 @@ export default function Batch() {
         <Avatar name={name(draft)} />
         <Txt variant="heading" style={{ flex: 1 }}>{name(draft)}</Txt>
         {index < saved ? <Chip tone="settled" icon={Check} label={t('saved')} /> : null}
+        {!saved && drafts.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={t('removeThis')} hitSlop={10}
+          onPress={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))}
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X color={colors.muted} size={22} /></Pressable>}
       </View>
       {facts(draft).map(([label, value]) => <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Txt variant="small">{label}</Txt><Txt variant="bodyStrong">{value}</Txt>

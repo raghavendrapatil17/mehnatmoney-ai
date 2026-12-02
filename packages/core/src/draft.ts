@@ -4,7 +4,7 @@ import { diaryDate } from '../../../supabase/functions/_shared/diaryDates.ts';
 import { formatDay } from './dates.ts';
 import type { EntryDraft } from './diaryApi.ts';
 import { parsePaise, workAmount, type Attendance, type Employer, type Entry, type EntryKind } from './demoLedger.ts';
-import { formatMoney, formatMonth, type Language } from './format.ts';
+import { formatMoney, formatMonth, paiseToInput, type Language } from './format.ts';
 import { t } from './i18n.ts';
 import { dailyRateForEntry, type EntryFormKind } from './voiceEntry.ts';
 import { parseUnits, unitWage, type PayBasis } from './wages.ts';
@@ -100,4 +100,42 @@ export function balanceAfter(balance: { pending: number; advance: number }, draf
 /** Tenths as a plain number for display: 75 → "7.5", 120 → "12". */
 export function formatUnits(unitsX10: number) {
   return unitsX10 % 10 ? (unitsX10 / 10).toFixed(1) : String(unitsX10 / 10);
+}
+
+// ---------- Evening check-in ----------
+
+/**
+ * "Did you work today?": the latest full or half day with each employer in the last 7 days, for employers not yet
+ * recorded today. Newest first. Used for one-tap "same as last time" entries.
+ */
+export function checkinChoices(entries: Entry[], employers: Employer[], today: string) {
+  const weekAgo = new Date(today + 'T00:00:00Z');
+  weekAgo.setUTCDate(weekAgo.getUTCDate() - 7);
+  const from = weekAgo.toISOString().slice(0, 10);
+  const doneToday = new Set(entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === today).map((entry) => entry.employerId));
+  const latest = new Map<string, Entry>();
+  for (const entry of entries) {
+    if (entry.kind !== 'work' || entry.voided || !entry.work || entry.work.attendance === 'absent') continue;
+    if (entry.day < from || entry.day >= today || doneToday.has(entry.employerId)) continue;
+    const before = latest.get(entry.employerId);
+    if (!before || entry.day > before.day) latest.set(entry.employerId, entry);
+  }
+  return [...latest.values()].filter((entry) => employers.some((employer) => employer.id === entry.employerId && !employer.archived))
+    .sort((a, b) => b.day.localeCompare(a.day));
+}
+
+/** Today's drafts for the chosen employers, like their last day (rate, attendance, overtime). Each still needs Confirm. */
+export function checkinDrafts(chosen: Entry[], entries: Entry[], employers: Employer[], today: string, newId: () => string) {
+  const drafts: EntryDraft[] = [];
+  for (const entry of chosen) {
+    const work = entry.work!;
+    const built = buildDraft({
+      employerId: entry.employerId, kind: 'work', day: today, month: today.slice(0, 7), attendance: work.attendance,
+      amount: paiseToInput(work.basis && work.basis !== 'day' ? work.unitRate ?? 0 : work.rate), overtime: work.overtime ? paiseToInput(work.overtime) : '',
+      payment: '', basis: work.basis ?? 'day', units: work.basis && work.basis !== 'day' && work.units ? String(work.units / 10) : undefined,
+      entries: [...entries, ...drafts], employers, today, voice: false, newId,
+    });
+    if (typeof built !== 'string') drafts.push(built);
+  }
+  return drafts;
 }

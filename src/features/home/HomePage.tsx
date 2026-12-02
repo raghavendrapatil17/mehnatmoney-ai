@@ -21,6 +21,7 @@ import { LanguageSwitch } from '@/app/LanguageSwitch';
 import type { EntryState } from '@/features/entries/EntryPage';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';
 import { Guide } from './Guide';
+import { CheckinCard, checkinDue } from '@/components/Checkin';
 
 /** PRD screen 2: total pending as the hero, the microphone, and one-tap shortcuts per employer. */
 export function HomePage() {
@@ -29,6 +30,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [confirmUndo, setConfirmUndo] = useState(Boolean((location.state as { undo?: boolean } | null)?.undo));
+  const [checkinHidden, setCheckinHidden] = useState(false);
   // "Undo" in the snackbar can arrive while Home is already open.
   const undoAsked = Boolean((location.state as { undo?: boolean } | null)?.undo);
   useEffect(() => {
@@ -48,6 +50,7 @@ export function HomePage() {
     && (entry.kind === 'payment' || entry.kind === 'advance')).reduce((sum, entry) => sum + entry.amount, 0);
   const last = lastUndoable(data.entries);
   const late = overdueEmployers(data, today);
+  const showCheckin = !checkinHidden && checkinDue(data, today);
   const repeat = repeatableYesterday(data.entries, today, yesterday)
     .filter((entry) => entry.work!.attendance !== 'absent' && employers.some((employer) => employer.id === entry.employerId));
   const workedToday = new Set(data.entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === today)
@@ -111,7 +114,8 @@ export function HomePage() {
       </Button>
     </section>)}
 
-    {repeat.map((entry) => {
+    {showCheckin && <CheckinCard data={data} today={today} language={language} onDone={() => setCheckinHidden(true)} />}
+    {!showCheckin && repeat.map((entry) => {
       const employer = employers.find((item) => item.id === entry.employerId)!;
       const work = entry.work!;
       return <Link key={entry.id} {...open({ kind: 'work', employerId: employer.id, attendance: work.attendance,

@@ -16,8 +16,9 @@ import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
 import { t } from '@core/i18n.ts';
 import { LanguagePicker } from '@/components/language-picker';
+import { CheckinCard, useCheckinDue } from '@/components/checkin';
 import { upcomingPayDays } from '@core/wages.ts';
-import { schedulePayDays } from '@/lib/reminder';
+import { isOn, schedulePayDays, setNotify } from '@/lib/reminder';
 import { FailedUploads } from '@/components/failed-uploads';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
@@ -54,9 +55,19 @@ export default function Home() {
     void schedulePayDays(paydays.map((item) => ({ dueBy: item.dueBy,
       body: t('paydayBody', { employer: item.employer.name, amount: formatMoney(item.amount, language) }) }))).catch(() => undefined);
   }, [paydayKey, language]);
-  // The Sunday note opens the app and reads the week aloud.
+  // The Sunday note opens the app and reads the week aloud; the 8 pm note opens the check-in and asks.
   const opened = Notifications.useLastNotificationResponse();
+  const [checkinForced, setCheckinForced] = useState(false);
   useEffect(() => {
+    void isOn('daily').then(async (on) => { if (on) await setNotify('daily', true); }).catch(() => undefined);
+  }, []);
+  const checkin = useCheckinDue(data, today0, checkinForced);
+  useEffect(() => {
+    if (data && opened?.notification.request.content.data?.open === 'checkin') {
+      setCheckinForced(true);
+      speak(t('checkinTitle'), language);
+      void Notifications.clearLastNotificationResponseAsync?.();
+    }
     if (data && opened?.notification.request.content.data?.open === 'week') {
       speak(weekReply(language, weekSummary(data.entries, todayInKolkata())), language);
       void Notifications.clearLastNotificationResponseAsync?.();
@@ -147,7 +158,8 @@ export default function Home() {
         onPress={() => void Linking.openURL(whatsappLink(reminderMessage(language, item, data.profile.name, today)))} />
     </Card>)}
 
-    {repeat.map((entry) => {
+    {checkin.due && <CheckinCard data={data} today={today} language={language} onNone={() => { checkin.hide(); speak(t('checkinNoneDone'), language); }} />}
+    {!checkin.due && repeat.map((entry) => {
       const employer = employers.find((item) => item.id === entry.employerId)!;
       const work = entry.work!;
       return <Card key={entry.id} style={{ flexDirection: 'row', alignItems: 'center' }}>

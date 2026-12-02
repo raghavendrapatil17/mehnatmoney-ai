@@ -682,3 +682,21 @@ test('REPORT the Money tab prints a monthly report for a chosen month', async ({
   expect(printed).toContain('By employer');
   expect(printed).toContain('₹20,000');
 });
+
+test('MINWAGE a rate below the worker\'s minimum wage is flagged before Confirm', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Minimum daily wage (₹)').fill('900');
+  await page.getByRole('button', { name: 'Save minimum wage' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('₹800 a day is below your minimum wage of ₹900.')).toBeVisible();
+});
+
+test('CONFIRM-LINK a wrong or expired employer link shows a clear message, without the app or login', async ({ page }) => {
+  await page.goto('/confirm/' + 'a'.repeat(64) + '?lang=en');
+  await expect(page.getByText('This link has expired or is not valid.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue to demo' })).toHaveCount(0);
+});
