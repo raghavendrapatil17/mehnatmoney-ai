@@ -49,6 +49,10 @@ export const plusStrings = {
     scanFound: 'Found {{count}}. Check each one before saving.', scanWeb: 'Photo reading works in the Android app.', scanText: 'Text found',
     printLetter: 'Print / PDF', moreTools: 'More tools', scanPick: 'Tap a line to fill the form with it.', speechLanguage: 'Language I speak', speechSame: 'Same as the app',
     calendarTap: 'Tap a day to record work for that date.',
+    micDenied: 'The app needs the microphone to hear you. Tap the mic again and choose Allow.',
+    micSettings: 'Microphone is turned off for this app. Tap Open settings, then Permissions → Microphone → Allow.',
+    speechService: 'The phone\'s speech service is off or not allowed. Tap Open settings, or turn on Google voice typing, then try again. You can always enter by hand.',
+    openSettings: 'Open settings',
     // Onboarding and consent wording (revised 2026-12-02); these override the earlier text.
     tagline: 'Your work. Your wages. Your voice.', intro1Title: 'Record your work by speaking',
     intro1Text: 'Tell the app about your day in your own language. It prepares the entry, reads it back, and saves only after you confirm.', intro2Title: 'See exactly what you are owed',
@@ -143,6 +147,10 @@ export const plusStrings = {
     scanFound: '{{count}} मिले। सहेजने से पहले हर एक जाँचें।', scanWeb: 'फ़ोटो से पढ़ना Android ऐप में चलता है।', scanText: 'मिला हुआ लिखा',
     printLetter: 'प्रिंट / PDF', moreTools: 'और सुविधाएँ', scanPick: 'फ़ॉर्म भरने के लिए किसी लाइन पर टैप करें।', speechLanguage: 'बोलने की भाषा', speechSame: 'ऐप वाली भाषा',
     calendarTap: 'उस तारीख़ का काम लिखने के लिए दिन पर टैप करें।',
+    micDenied: 'आपकी बात सुनने के लिए ऐप को माइक्रोफ़ोन चाहिए। माइक फिर दबाएँ और "अनुमति दें" चुनें।',
+    micSettings: 'इस ऐप के लिए माइक्रोफ़ोन बंद है। "सेटिंग खोलें" दबाएँ, फिर अनुमतियाँ → माइक्रोफ़ोन → अनुमति दें।',
+    speechService: 'फ़ोन की आवाज़ सेवा बंद है या उसे अनुमति नहीं है। "सेटिंग खोलें" दबाएँ, या Google वॉइस टाइपिंग चालू करें, फिर कोशिश करें। आप हाथ से भी लिख सकते हैं।',
+    openSettings: 'सेटिंग खोलें',
     // Onboarding and consent wording (revised 2026-12-02); these override the earlier text.
     tagline: 'आपकी मेहनत। आपकी मज़दूरी। आपकी आवाज़।', intro1Title: 'बोलकर अपना काम लिखें',
     intro1Text: 'अपनी भाषा में दिन का काम बताइए। ऐप एंट्री तैयार करके पढ़कर सुनाता है, और आपकी पुष्टि के बाद ही सहेजता है।', intro2Title: 'पता करें किसका कितना बकाया है',
@@ -237,6 +245,10 @@ export const plusStrings = {
     scanFound: '{{count}} ಸಿಕ್ಕಿವೆ. ಉಳಿಸುವ ಮೊದಲು ಪ್ರತಿಯೊಂದನ್ನೂ ಪರಿಶೀಲಿಸಿ.', scanWeb: 'ಫೋಟೋದಿಂದ ಓದುವುದು Android ಆಪ್‌ನಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ.', scanText: 'ಸಿಕ್ಕ ಬರಹ',
     printLetter: 'ಪ್ರಿಂಟ್ / PDF', moreTools: 'ಇನ್ನಷ್ಟು ಸೌಲಭ್ಯಗಳು', scanPick: 'ಫಾರ್ಮ್ ತುಂಬಲು ಒಂದು ಸಾಲನ್ನು ಒತ್ತಿ.', speechLanguage: 'ಮಾತನಾಡುವ ಭಾಷೆ', speechSame: 'ಆಪ್‌ನ ಭಾಷೆಯೇ',
     calendarTap: 'ಆ ದಿನದ ಕೆಲಸ ಬರೆಯಲು ದಿನಾಂಕವನ್ನು ಒತ್ತಿ.',
+    micDenied: 'ನಿಮ್ಮ ಮಾತು ಕೇಳಲು ಆಪ್‌ಗೆ ಮೈಕ್ರೋಫೋನ್ ಬೇಕು. ಮೈಕ್ ಮತ್ತೆ ಒತ್ತಿ "ಅನುಮತಿಸಿ" ಆಯ್ಕೆಮಾಡಿ.',
+    micSettings: 'ಈ ಆಪ್‌ಗೆ ಮೈಕ್ರೋಫೋನ್ ಆಫ್ ಆಗಿದೆ. "ಸೆಟ್ಟಿಂಗ್ ತೆರೆಯಿರಿ" ಒತ್ತಿ, ನಂತರ ಅನುಮತಿಗಳು → ಮೈಕ್ರೋಫೋನ್ → ಅನುಮತಿಸಿ.',
+    speechService: 'ಫೋನಿನ ಧ್ವನಿ ಸೇವೆ ಆಫ್ ಆಗಿದೆ ಅಥವಾ ಅನುಮತಿ ಇಲ್ಲ. "ಸೆಟ್ಟಿಂಗ್ ತೆರೆಯಿರಿ" ಒತ್ತಿ, ಅಥವಾ Google ಧ್ವನಿ ಟೈಪಿಂಗ್ ಆನ್ ಮಾಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ಕೈಯಿಂದಲೂ ಬರೆಯಬಹುದು.',
+    openSettings: 'ಸೆಟ್ಟಿಂಗ್ ತೆರೆಯಿರಿ',
     // Onboarding and consent wording (revised 2026-12-02); these override the earlier text.
     tagline: 'ನಿಮ್ಮ ದುಡಿಮೆ. ನಿಮ್ಮ ಕೂಲಿ. ನಿಮ್ಮ ಧ್ವನಿ.', intro1Title: 'ಮಾತನಾಡಿ ನಿಮ್ಮ ಕೆಲಸ ದಾಖಲಿಸಿ',
     intro1Text: 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ದಿನದ ಕೆಲಸ ಹೇಳಿ. ಆಪ್ ನಮೂದು ಸಿದ್ಧಪಡಿಸಿ ಓದಿ ಹೇಳುತ್ತದೆ, ನೀವು ದೃಢೀಕರಿಸಿದ ನಂತರವೇ ಉಳಿಸುತ್ತದೆ.', intro2Title: 'ಯಾರು ಎಷ್ಟು ಕೊಡಬೇಕು ತಿಳಿಯಿರಿ',

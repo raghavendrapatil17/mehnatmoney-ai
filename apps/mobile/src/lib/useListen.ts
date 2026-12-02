@@ -11,8 +11,9 @@ export const SILENCE_MS = 2500;
 
 function errorKey(code: string): VoiceError {
   switch (code) {
-    case 'not-allowed':
-    case 'service-not-allowed': return 'permission';
+    // On a phone, "not allowed" is about the app's microphone permission or the phone's speech service, not a browser.
+    case 'not-allowed': return 'micDenied';
+    case 'service-not-allowed': return 'speechService';
     case 'audio-capture': return 'microphone';
     case 'network': return 'connection';
     case 'no-speech':
@@ -74,7 +75,8 @@ export function useListen(language: Language, onHeard: (text: string) => void) {
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) return setError('unsupported');
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) return setError('permission');
+      // Refused for good ("Don't ask again"): only the phone's settings can turn it back on.
+      if (!permission.granted) return setError(permission.canAskAgain === false ? 'micSettings' : 'micDenied');
       active.current = true;
       ExpoSpeechRecognitionModule.start({
         lang: listenLocale(language), interimResults: true, continuous: true, maxAlternatives: 1, addsPunctuation: false,

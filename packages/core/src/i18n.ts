@@ -22,6 +22,8 @@ export const errors = [
   'signInRequired', 'quota', 'audio', 'limit', 'upstream', 'emptyTranscript', 'connection',
   'parserConfiguration', 'parserFailed', 'transcriptLimit',
   'providerAuthentication', 'providerAccess', 'providerModel', 'providerBilling', 'providerRate',
+  // Android: microphone refused once, refused for good (phone settings), or the phone's speech service not allowed.
+  'micDenied', 'micSettings', 'speechService',
 ] as const;
 export type VoiceError = typeof errors[number];
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mic, PencilLine, Square, X } from 'lucide-react-native';
@@ -210,6 +210,10 @@ export default function Voice() {
       </View> : null}
       {message && <View accessibilityLiveRegion="assertive" style={[styles.transcript, { backgroundColor: 'rgba(254,243,242,0.95)' }]}>
         <Txt variant="bodyStrong" style={{ color: colors.dangerInk }}>{t(message)}</Txt>
+        {(message === 'micSettings' || message === 'speechService') && <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()}
+          style={{ marginTop: 10, minHeight: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Txt variant="bodyStrong" style={{ color: '#FFFFFF' }}>{t('openSettings')}</Txt>
+        </Pressable>}
       </View>}
     </View>
 
