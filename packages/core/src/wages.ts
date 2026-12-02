@@ -77,3 +77,23 @@ export function lateSummary(data: DiaryData, employer: Employer, today: string) 
   const late = lateDues(data, employer, today);
   return { amount: late.reduce((sum, due) => sum + due.due, 0), days: late[0]?.late ?? 0, count: late.length };
 }
+
+/**
+ * Pay-day reminders: for employers paid weekly or monthly, the next legal pay date that is today or later, and what
+ * is unpaid by then. Daily-paid employers are covered by the unpaid-wages alert instead. Soonest first.
+ */
+export function upcomingPayDays(data: DiaryData, today: string) {
+  const out: { employer: Employer; dueBy: string; amount: number; days: number }[] = [];
+  for (const employer of data.employers) {
+    const period = employer.period ?? 'day';
+    if (employer.archived || period === 'day') continue;
+    const due = data.dues.filter((item) => item.employerId === employer.id && item.due > 0)
+      .map((item) => ({ ...item, dueBy: lawDueDate(item.day, period) }))
+      .filter((item) => item.dueBy >= today);
+    if (!due.length) continue;
+    const dueBy = due.map((item) => item.dueBy).sort()[0];
+    const owed = due.filter((item) => item.dueBy === dueBy);
+    out.push({ employer, dueBy, amount: owed.reduce((sum, item) => sum + item.due, 0), days: owed.length });
+  }
+  return out.sort((a, b) => a.dueBy.localeCompare(b.dueBy));
+}

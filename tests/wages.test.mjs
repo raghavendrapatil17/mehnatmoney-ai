@@ -95,3 +95,20 @@ test('MULTI-02 one employer, or anything unclear, stays a single command', () =>
   assert.equal(understandAll('रमेश और सुरेश', options).length, 1);
   assert.equal(understandAll('रमेश ने 500 दिए और सुरेश ने शायद 300 दिए', options).length, 1);
 });
+
+test('PAYDAY-01 next legal pay day for weekly and monthly employers, with what is unpaid by then', async () => {
+  const { upcomingPayDays } = await import('../packages/core/src/wages.ts');
+  const { demoDiaryData } = await import('../packages/core/src/demoLedger.ts');
+  const employers = [
+    { id: 'w', name: 'Weekly', rate: 80000, opening: 0, period: 'week' },
+    { id: 'm', name: 'Monthly', rate: 80000, opening: 0, period: 'month' },
+    { id: 'd', name: 'Daily', rate: 80000, opening: 0 },
+  ];
+  const work = (id, employerId, day) => ({ id, employerId, kind: 'work', day, amount: 80000 });
+  // Tue 25 Nov 2026 and Wed 26 Nov are due by Sat 28 Nov; November monthly wages by 7 Dec.
+  const data = demoDiaryData(employers, [work('1', 'w', '2026-11-24'), work('2', 'w', '2026-11-25'), work('3', 'm', '2026-11-10'),
+    work('4', 'd', '2026-11-25'), { id: 'p', employerId: 'w', kind: 'payment', day: '2026-11-25', amount: 40000 }]);
+  assert.deepEqual(upcomingPayDays(data, '2026-11-26').map((item) => [item.employer.id, item.dueBy, item.amount, item.days]),
+    [['w', '2026-11-28', 120000, 2], ['m', '2026-12-07', 80000, 1]]);
+  assert.deepEqual(upcomingPayDays(data, '2026-11-29').map((item) => item.employer.id), ['m']);
+});

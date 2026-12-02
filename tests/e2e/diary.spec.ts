@@ -659,3 +659,26 @@ test('BREAKDOWN and HISTORY why a balance is pending; history filters by employe
   await page.getByRole('searchbox', { name: 'Search by name or amount' }).fill('99999');
   await expect(page.getByText('No entries match.')).toBeVisible();
 });
+
+test('REPORT the Money tab prints a monthly report for a chosen month', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await page.evaluate(() => {
+    const scope = window as unknown as { printed: string[] };
+    scope.printed = [];
+    const add = document.body.appendChild.bind(document.body);
+    document.body.appendChild = <T extends Node>(node: T): T => {
+      const result = add(node);
+      if (node instanceof HTMLIFrameElement && node.contentWindow) {
+        node.contentWindow.print = () => { scope.printed.push(node.contentDocument?.body.innerText ?? ''); };
+      }
+      return result;
+    };
+  });
+  await page.getByRole('combobox', { name: 'Monthly report' }).selectOption('2026-10');
+  await page.getByRole('button', { name: 'Monthly report (PDF)' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: string[] }).printed.join('\n'))).toContain('Monthly report · October 2026');
+  const printed = await page.evaluate(() => (window as unknown as { printed: string[] }).printed.join('\n'));
+  expect(printed).toContain('By employer');
+  expect(printed).toContain('₹20,000');
+});

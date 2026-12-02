@@ -1,7 +1,11 @@
 import { Link } from 'react-router';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
 import { InsightsCard } from '@/components/Insights';
-import { weekReply, weekSummary } from '@core/insights';
+import { monthlyReportHtml, weekReply, weekSummary } from '@core/insights';
+import { printHtml } from '@/lib/print';
+import { formatMonth, shiftMonth } from '@core/format';
+import { FileText } from 'lucide-react';
+import { useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { advancePlan } from '@core/wages';
 import { useDiary } from '@/app/diary';
@@ -33,6 +37,7 @@ export function MoneyPage() {
   const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const week = weekSummary(data.entries, today);
+  const reportMonths = [0, 1, 2, 3, 4, 5].map((back) => shiftMonth(month, -back));
   const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
 
   return <>
@@ -70,6 +75,7 @@ export function MoneyPage() {
     </section>
 
     <InsightsCard data={data} today={today} language={language} />
+    <MonthlyReportButton months={reportMonths} onPrint={(chosen) => printHtml(monthlyReportHtml(data, chosen, language, data.profile, today))} />
     {advances.length > 0 && <section aria-labelledby="advances-title" className="flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm">
       <h2 id="advances-title" className="m-0 flex items-center gap-2 text-lg font-bold"><HandCoins aria-hidden="true" className="size-5 text-primary" />{t('advanceRepaying')}</h2>
       {advances.map(({ employer, advance, plan }) => <Link key={employer.id} to={'/employers/' + employer.id}
@@ -145,4 +151,18 @@ export function MoneyPage() {
 
     <Button asChild variant="outline"><Link to="/calendar"><CalendarDays />{t('calendar')}</Link></Button>
   </>;
+}
+
+/** Monthly report (PDF): pick a month, then print or save it as a PDF. */
+function MonthlyReportButton({ months, onPrint }: { months: string[]; onPrint: (month: string) => void }) {
+  const { language } = useLanguage();
+  const [chosen, setChosen] = useState(months[0]);
+  return <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm">
+    <label className="flex flex-col gap-1 font-semibold">{t('reportTitle')}
+      <select value={chosen} onChange={(event) => setChosen(event.target.value)} className="h-12 rounded-xl border-2 border-input bg-background px-3 text-base">
+        {months.map((value) => <option key={value} value={value}>{formatMonth(value, language)}</option>)}
+      </select>
+    </label>
+    <Button variant="outline" onClick={() => onPrint(chosen)}><FileText />{t('monthlyReport')}</Button>
+  </section>;
 }

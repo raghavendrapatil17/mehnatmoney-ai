@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChevronLeft, Clock, FileText, PencilLine, Scale } from 'lucide-react';
 import { statementHtml } from '@core/insights';
-import { advancePlan, lateSummary, wagePeriods, type WagePeriod } from '@core/wages';
+import { advancePlan, lateSummary, upcomingPayDays, wagePeriods, type WagePeriod } from '@core/wages';
 import { parsePaise } from '@core/demoLedger';
 import { paiseToInput } from '@core/format';
 import { Gavel, Save } from 'lucide-react';
@@ -94,6 +94,11 @@ export function EmployerDetailPage() {
       <Button variant="quick" onClick={() => printHtml(statementHtml(data, employerId, language, data.profile, today, undefined, true))}>
         <Gavel />{t('complaintPack')}</Button>
     </div>
+    {(() => {
+      const payday = upcomingPayDays(data, today).find((item) => item.employer.id === employerId);
+      return payday ? <p className="m-0 rounded-xl bg-secondary p-3 font-semibold text-primary">{t('paydayNext', {
+        date: formatDay(payday.dueBy, language, today), amount: formatMoney(payday.amount, language) })}</p> : null;
+    })()}
     <Breakdown data={data} employerId={employerId} language={language} />
     {balance.pending > 0 && <LetterPanel data={data} employer={employer} language={language} today={today} />}
 

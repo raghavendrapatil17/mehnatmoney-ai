@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FileText, Gavel } from 'lucide-react-native';
-import { advancePlan, lateSummary, wagePeriods, type WagePeriod } from '@core/wages.ts';
+import { advancePlan, lateSummary, upcomingPayDays, wagePeriods, type WagePeriod } from '@core/wages.ts';
 import { parsePaise } from '@core/demoLedger.ts';
 import { paiseToInput } from '@core/format.ts';
 import { Choice, Field } from '@/components/ui';
@@ -108,6 +108,11 @@ export default function EmployerDetail() {
           })} />
       </View>
     </Card>
+    {(() => {
+      const payday = upcomingPayDays(data, today).find((item) => item.employer.id === employer.id);
+      return payday ? <Notice tone="green"><Txt variant="bodyStrong">{t('paydayNext', {
+        date: formatDay(payday.dueBy, language, today), amount: formatMoney(payday.amount, language) })}</Txt></Notice> : null;
+    })()}
     <Breakdown data={data} employerId={employer.id} language={language} />
     {balance.pending > 0 && <LetterCard data={data} employer={employer} language={language} today={today} />}
 

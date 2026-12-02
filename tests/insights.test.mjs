@@ -66,3 +66,27 @@ test('OFFLINE-01 queued entries show at once, marked pending, with balances by t
   assert.equal(applyOutbox(applyOutbox(saved, [{ type: 'entry', draft }]), [{ type: 'entry', draft }]).entries.length, 3);
   assert.deepEqual(draftEntries(draft).map((entry) => entry.commandId), ['d1', 'd1']);
 });
+
+test('REPORT-01 the monthly report adds up wages, payments, cuts, spending and savings for the month only', async () => {
+  const { monthlyReport, monthlyReportHtml } = await import('../packages/core/src/insights.ts');
+  const { demoDiaryData, sampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const { setupI18n } = await import('../packages/core/src/i18n.ts');
+  await setupI18n('en');
+  const entries = [
+    { id: '1', employerId: 'suresh', kind: 'work', day: '2026-11-03', amount: 80000 },
+    { id: '2', employerId: 'suresh', kind: 'work', day: '2026-11-04', amount: 40000 },
+    { id: '3', employerId: 'suresh', kind: 'payment', day: '2026-11-05', amount: 100000 },
+    { id: '4', employerId: 'ramesh', kind: 'advance', day: '2026-11-06', amount: 20000 },
+    { id: '5', employerId: 'suresh', kind: 'deduction', day: '2026-11-07', amount: 5000 },
+    { id: '6', employerId: '', kind: 'expense', day: '2026-11-08', amount: 30000, category: 'food' },
+    { id: '7', employerId: 'suresh', kind: 'work', day: '2026-10-30', amount: 80000 },
+    { id: '8', employerId: 'suresh', kind: 'payment', day: '2026-11-09', amount: 999, voided: true },
+  ];
+  const r = monthlyReport(demoDiaryData(sampleEmployers, entries), '2026-11');
+  assert.deepEqual(r.employers.map((row) => [row.employer.id, row.days, row.earned, row.received, row.deducted]),
+    [['suresh', 2, 120000, 100000, 5000], ['ramesh', 0, 0, 20000, 0]]);
+  assert.deepEqual([r.earned, r.received, r.spent, r.saved], [120000, 120000, 30000, 90000]);
+  const html = monthlyReportHtml(demoDiaryData(sampleEmployers, entries), '2026-11', 'en', { name: 'Ravi', phone: '', occupation: '', voice: 'female', goal: 0 }, '2026-11-26');
+  assert.match(html, /Monthly report · November 2026/);
+  assert.match(html, /Saved \(received − spent\): ₹900/);
+});

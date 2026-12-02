@@ -2,20 +2,24 @@
 // - daily: 8 pm "Did you record today's work?"
 // - weekly: Sunday 7 pm "Tap to hear your week" (opens the app and reads the week aloud)
 // - unpaid: next morning at 9, when an employer has not paid for 7 days (worked out each time the diary loads)
+// - payday: 9 am on the legal pay day of each employer paid weekly or monthly (Code on Wages, section 17)
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { t } from '@core/i18n.ts';
 
-export type Kind = 'daily' | 'weekly' | 'unpaid';
+export type Kind = 'daily' | 'weekly' | 'unpaid' | 'payday';
 const key = (kind: Kind) => 'notify-' + kind;
+const PAYDAY_SLOTS = 5;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
 });
 
 export async function isOn(kind: Kind) {
-  return await AsyncStorage.getItem(key(kind)) === '1';
+  const stored = await AsyncStorage.getItem(key(kind));
+  // Pay-day notes are on unless the worker turned them off.
+  return kind === 'payday' ? stored !== '0' : stored === '1';
 }
 
 async function permitted() {
@@ -30,6 +34,8 @@ async function permitted() {
 /** Turns one notification on (asking permission first) or off. Returns the resulting state. */
 export async function setNotify(kind: Kind, on: boolean): Promise<'on' | 'off' | 'denied'> {
   await Notifications.cancelScheduledNotificationAsync(kind).catch(() => undefined);
+  if (kind === 'payday') await Promise.all(Array.from({ length: PAYDAY_SLOTS }, (_, index) =>
+    Notifications.cancelScheduledNotificationAsync('payday-' + index).catch(() => undefined)));
   if (!on || !await permitted()) {
     await AsyncStorage.setItem(key(kind), '0');
     return on ? 'denied' : 'off';
@@ -58,4 +64,23 @@ export async function scheduleUnpaid(lines: string[]) {
   await Notifications.scheduleNotificationAsync({ identifier: 'unpaid',
     content: { title: t('unpaidAlerts'), body: lines.join('\n') },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: morning, channelId: 'reminders' } });
+}
+
+
+/** Replaces the pay-day notes: one at 9 am on each upcoming legal pay day (soonest five), none when off. */
+export async function schedulePayDays(items: { dueBy: string; body: string }[]) {
+  await Promise.all(Array.from({ length: PAYDAY_SLOTS }, (_, index) =>
+    Notifications.cancelScheduledNotificationAsync('payday-' + index).catch(() => undefined)));
+  if (!items.length || !await isOn('payday')) return;
+  const now = Date.now();
+  let slot = 0;
+  for (const item of items) {
+    if (slot >= PAYDAY_SLOTS) break;
+    const [year, month, day] = item.dueBy.split('-').map(Number);
+    const at = new Date(year, month - 1, day, 9, 0, 0, 0);
+    if (at.getTime() <= now) continue;
+    await Notifications.scheduleNotificationAsync({ identifier: 'payday-' + slot++,
+      content: { title: t('paydayTitle'), body: item.body },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'reminders' } });
+  }
 }

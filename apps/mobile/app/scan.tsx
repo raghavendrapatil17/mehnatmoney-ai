@@ -8,9 +8,9 @@ import { todayInKolkata } from '@core/demoLedger.ts';
 import { formatDay } from '@core/dates.ts';
 import { formatMoney } from '@core/format.ts';
 import { t } from '@core/i18n.ts';
-import { paiseToField, readScan, type ScanKind, type ScanLine } from '@core/scan.ts';
+import { paiseToField, readScan, westernDigits, type ScanKind, type ScanLine } from '@core/scan.ts';
 import { openEntry } from '@/components/flash';
-import { Button, Card, Choice, Notice, Screen, TopBar, Txt } from '@/components/ui';
+import { Button, Card, Chip, Choice, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { useLanguage } from '@/state/language';
 import { colors } from '@/theme';
 import { canReadText, readLines } from '../modules/text-reader';
@@ -24,6 +24,8 @@ export default function Scan() {
   const [kind, setKind] = useState<ScanKind>('bill');
   const [reading, setReading] = useState(false);
   const [found, setFound] = useState<ScanLine[] | null>(null);
+  const [allText, setAllText] = useState<string[]>([]);
+  const [showText, setShowText] = useState(false);
   const [failed, setFailed] = useState(false);
   const today = todayInKolkata();
   const money = (paise: number) => formatMoney(paise, language);
@@ -31,6 +33,8 @@ export default function Scan() {
   async function pick(camera: boolean) {
     setFailed(false);
     setFound(null);
+    setAllText([]);
+    setShowText(false);
     const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true };
     if (!permission.granted) return setFailed(true);
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
@@ -41,7 +45,9 @@ export default function Scan() {
     try {
       // Hindi and Marathi registers are often in Devanagari; that reader also reads English letters and digits.
       const script = language === 'hi' || language === 'mr' ? 'devanagari' : 'latin';
-      setFound(readScan(await readLines(uri, script), kind, today));
+      const lines = await readLines(uri, script);
+      setAllText(lines.map((line) => line.trim()).filter(Boolean));
+      setFound(readScan(lines, kind, today));
     } catch {
       setFailed(true);
     } finally {
@@ -90,5 +96,17 @@ export default function Scan() {
         <ChevronRight color={colors.muted} size={20} />
       </Pressable>)}
     </Card>}
+    {allText.length > 0 && (showText ? <Card>
+      <Txt variant="bodyStrong">{t('scanAllText')}</Txt>
+      {/* Every line the phone read, so the worker can see where each suggestion came from. */}
+      {allText.map((line, index) => {
+        const used = found?.some((item) => item.text.trim() === westernDigits(line).trim());
+        return <View key={index} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8,
+          backgroundColor: used ? colors.primarySoft : 'transparent' }}>
+          <Txt style={{ flex: 1, color: used ? colors.primary : colors.inkSoft }}>{line}</Txt>
+          {used && <Chip label={t('scanUsed')} />}
+        </View>;
+      })}
+    </Card> : <Button variant="ghost" label={t('scanAllText')} onPress={() => setShowText(true)} />)}
   </Screen>;
 }

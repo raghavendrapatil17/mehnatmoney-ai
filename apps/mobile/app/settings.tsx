@@ -30,7 +30,7 @@ export default function Settings() {
   const snackbar = useSnackbar();
   const [goal, setGoal] = useState(profile?.goal ? paiseToInput(profile.goal) : '');
   const [goalError, setGoalError] = useState(false);
-  const [notify, setNotifyState] = useState<Record<Kind, 'on' | 'off' | 'denied'>>({ daily: 'off', weekly: 'off', unpaid: 'off' });
+  const [notify, setNotifyState] = useState<Record<Kind, 'on' | 'off' | 'denied'>>({ daily: 'off', weekly: 'off', unpaid: 'off', payday: 'off' });
   const lock = useLock();
   const [canFingerprint, setCanFingerprint] = useState(false);
   const [blockShots, setBlockShots] = useState(true);
@@ -39,7 +39,7 @@ export default function Settings() {
   }, []);
   const [fingerprint, setFingerprintState] = useState(false);
   useEffect(() => {
-    void Promise.all((['daily', 'weekly', 'unpaid'] as const).map(async (kind) => [kind, await isOn(kind) ? 'on' : 'off'] as const))
+    void Promise.all((['daily', 'weekly', 'unpaid', 'payday'] as const).map(async (kind) => [kind, await isOn(kind) ? 'on' : 'off'] as const))
       .then((pairs) => setNotifyState(Object.fromEntries(pairs) as Record<Kind, 'on' | 'off'>));
     void fingerprintAvailable().then(setCanFingerprint);
     void fingerprintOn().then(setFingerprintState);
@@ -118,7 +118,7 @@ export default function Settings() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Bell color={colors.primary} size={24} /><Txt variant="heading">{t('notifications')}</Txt>
       </View>
-      {([['daily', 'reminder', 'reminderNote'], ['weekly', 'weeklySummary', 'weeklyNote'], ['unpaid', 'unpaidAlerts', 'unpaidAlertsNote']] as const)
+      {([['daily', 'reminder', 'reminderNote'], ['weekly', 'weeklySummary', 'weeklyNote'], ['unpaid', 'unpaidAlerts', 'unpaidAlertsNote'], ['payday', 'paydayReminders', 'paydayNote']] as const)
         .map(([kind, title, note]) => <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <Txt variant="bodyStrong">{t(title)}</Txt>

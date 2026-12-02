@@ -6,6 +6,7 @@ import { formatDay } from './dates.ts';
 import { formatMoney, formatMonth, type Language } from './format.ts';
 import { t } from './i18n.ts';
 import { lawDueDate } from './wages.ts';
+import { spendingSummary } from './money.ts';
 
 const live = (entry: Entry) => !entry.voided;
 
@@ -77,6 +78,25 @@ export function statementData(data: DiaryData, employerId: string, month?: strin
 }
 
 /** A one-page statement as HTML, printed to PDF by the phone or browser. Every value is escaped. */
+/** The print styling shared by the wage statement and the monthly report (A4, readable in every script). */
+const printCss = `@page{size:A4;margin:14mm 12mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:'Hind','Noto Sans Devanagari','Noto Sans Kannada','Noto Sans Tamil','Noto Sans Telugu','Noto Sans Bengali',sans-serif;color:#14231B;margin:0;font-size:13px;line-height:1.45}
+header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #C62828;padding-bottom:10px}
+.logo{flex:none;width:42px;height:42px;border-radius:10px;background:#C62828;color:#fff;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 0}.muted{color:#56665D}
+.meta{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+table{width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed}
+thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+th{font-weight:700;background:#F4F6F3}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #E1E8E3;vertical-align:top;overflow-wrap:anywhere}
+.n{text-align:right;white-space:nowrap}
+.totals td{border:1px solid #E1E8E3;background:#F9FBF9}
+.owed{margin-top:12px;padding:10px 12px;border-radius:8px;background:#E3F1E8;font-size:18px;font-weight:700;color:#0E5A3A;break-inside:avoid}
+.law{break-inside:avoid}
+footer{margin-top:18px;padding-top:8px;border-top:1px solid #E1E8E3;font-size:11px;color:#56665D}
+`;
+
 export function statementHtml(data: DiaryData, employerId: string, language: Language, profile: Profile, today: string, month?: string,
   complaint = false) {
   const employer = data.employers.find((item) => item.id === employerId);
@@ -104,23 +124,7 @@ export function statementHtml(data: DiaryData, employerId: string, language: Lan
   const worker = [profile.name, profile.phone && '+91 ' + profile.phone].filter(Boolean).map((part) => escape(part)).join(' · ');
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${title}</title>
 <style>
-@page{size:A4;margin:14mm 12mm}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font-family:'Hind','Noto Sans Devanagari','Noto Sans Kannada','Noto Sans Tamil','Noto Sans Telugu','Noto Sans Bengali',sans-serif;color:#14231B;margin:0;font-size:13px;line-height:1.45}
-header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #C62828;padding-bottom:10px}
-.logo{flex:none;width:42px;height:42px;border-radius:10px;background:#C62828;color:#fff;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center}
-h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 0}.muted{color:#56665D}
-.meta{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
-table{width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed}
-thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
-th{font-weight:700;background:#F4F6F3}
-th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #E1E8E3;vertical-align:top;overflow-wrap:anywhere}
-.n{text-align:right;white-space:nowrap}
-.totals td{border:1px solid #E1E8E3;background:#F9FBF9}
-.owed{margin-top:12px;padding:10px 12px;border-radius:8px;background:#E3F1E8;font-size:18px;font-weight:700;color:#0E5A3A;break-inside:avoid}
-.law{break-inside:avoid}
-footer{margin-top:18px;padding-top:8px;border-top:1px solid #E1E8E3;font-size:11px;color:#56665D}
-</style></head><body>
+${printCss}</style></head><body>
 <header><div class="logo">₹</div><div><h1>${title}</h1>
 <div class="muted">${escape(t('brand'))}${worker ? ' · ' + worker : ''}</div></div></header>
 ${complaint ? `<p style="margin:12px 0 0"><em>${escape(t('complaintIntro'))}</em></p>` : ''}
@@ -200,4 +204,60 @@ export function applyOutbox(saved: DiaryData, outbox: OutboxItem[]): DiaryData {
   }
   // Refused uploads are left out of the diary and every total; the app lists them from the outbox instead.
   return demoDiaryData(employers, entries.filter((entry) => !entry.failed), saved.profile);
+}
+
+/**
+ * Monthly report (PDF): days, wages, payments and cuts per employer, spending by category and what was saved, from the
+ * worker's own records, for bank or loan paperwork. Fixed text (rule 9); money is integer paise (rule 1).
+ */
+export function monthlyReport(data: DiaryData, month: string) {
+  const live = data.entries.filter((entry) => !entry.voided && entry.day.startsWith(month));
+  const sum = (list: Entry[]) => list.reduce((total, entry) => total + entry.amount, 0);
+  const employers = data.employers.map((employer) => {
+    const mine = live.filter((entry) => entry.employerId === employer.id);
+    const work = mine.filter((entry) => entry.kind === 'work');
+    return {
+      employer, days: work.filter((entry) => entry.amount > 0).length, earned: sum(work),
+      received: sum(mine.filter((entry) => entry.kind === 'payment' || entry.kind === 'advance')),
+      deducted: sum(mine.filter((entry) => entry.kind === 'deduction')),
+      pending: data.balances[employer.id]?.pending ?? 0,
+    };
+  }).filter((row) => row.days || row.earned || row.received || row.deducted);
+  const spending = spendingSummary(data.entries, month);
+  const received = employers.reduce((total, row) => total + row.received, 0);
+  return {
+    employers, spending, received, spent: spending.total, saved: received - spending.total,
+    earned: employers.reduce((total, row) => total + row.earned, 0), days: employers.reduce((total, row) => total + row.days, 0),
+    pendingAll: Object.values(data.balances).reduce((total, balance) => total + balance.pending, 0),
+  };
+}
+
+export function monthlyReportHtml(data: DiaryData, month: string, language: Language, profile: Profile, today: string) {
+  const money = (paise: number) => escape(formatMoney(paise, language));
+  const r = monthlyReport(data, month);
+  const title = escape(t('reportTitle')) + ' · ' + escape(formatMonth(month, language));
+  const worker = [profile.name, profile.phone && '+91 ' + profile.phone].filter(Boolean).map((part) => escape(part)).join(' · ');
+  const rows = r.employers.map((row) => `<tr><td>${escape(row.employer.name)}</td><td class="n">${row.days}</td>
+    <td class="n">${money(row.earned)}</td><td class="n">${money(row.received)}</td><td class="n">${row.deducted ? '−' + money(row.deducted) : '—'}</td></tr>`).join('');
+  const spend = r.spending.byCategory.map(([category, amount]) => `<tr><td>${escape(t('cat_' + category))}</td><td class="n">${money(amount)}</td></tr>`).join('');
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${title}</title>
+<style>
+${printCss}</style></head><body>
+<header><div class="logo">₹</div><div><h1>${title}</h1>
+<div class="muted">${escape(t('brand'))}${worker ? ' · ' + worker : ''}</div></div></header>
+<p class="muted" style="margin:10px 0 0">${escape(t('reportIntro', { month: formatMonth(month, language) }))}</p>
+<p class="muted" style="margin:2px 0 0">${escape(t('statementMade', { date: formatDay(today, language, '0001-01-01') }))}</p>
+<h2>${escape(t('reportByEmployer'))}</h2>
+<table><colgroup><col><col style="width:12%"><col style="width:20%"><col style="width:20%"><col style="width:18%"></colgroup>
+<thead><tr><th>${escape(t('employer'))}</th><th class="n">${escape(t('daysWorked'))}</th><th class="n">${escape(t('earnedAmount'))}</th>
+<th class="n">${escape(t('received'))}</th><th class="n">${escape(t('deductions'))}</th></tr></thead>
+<tbody>${rows || `<tr><td colspan="5">${escape(t('noEntries'))}</td></tr>`}</tbody></table>
+<table class="totals"><tr><td>${escape(t('daysWorked'))}: <strong>${r.days}</strong></td><td>${escape(t('earnedAmount'))}: <strong>${money(r.earned)}</strong></td>
+<td>${escape(t('received'))}: <strong>${money(r.received)}</strong></td></tr></table>
+<h2>${escape(t('reportSpending'))}</h2>
+<table><colgroup><col><col style="width:24%"></colgroup><tbody>${spend || `<tr><td colspan="2">${escape(t('noEntries'))}</td></tr>`}
+<tr><td><strong>${escape(t('expense'))}</strong></td><td class="n"><strong>${money(r.spent)}</strong></td></tr></tbody></table>
+<div class="owed">${escape(t('reportSaved'))}: ${r.saved < 0 ? '−' : ''}${money(Math.abs(r.saved))}</div>
+<p style="margin:10px 0 0"><b>${escape(t('reportPending'))}:</b> ${money(r.pendingAll)}</p>
+<footer>${escape(t('statementFooter'))}</footer></body></html>`;
 }

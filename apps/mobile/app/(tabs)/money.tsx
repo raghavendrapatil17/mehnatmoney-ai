@@ -3,7 +3,12 @@ import { router } from 'expo-router';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
 import { advancePlan } from '@core/wages.ts';
 import { InsightsCard } from '@/components/insights';
-import { weekReply, weekSummary } from '@core/insights.ts';
+import { monthlyReportHtml, weekReply, weekSummary } from '@core/insights.ts';
+import { shareStatement } from '@/lib/statement';
+import { formatMonth, shiftMonth } from '@core/format.ts';
+import { FileText } from 'lucide-react-native';
+import { useState } from 'react';
+import { Choice } from '@/components/ui';
 import { Volume2 } from 'lucide-react-native';
 import { Stat } from '@/components/ui';
 import { t } from '@core/i18n.ts';
@@ -33,6 +38,7 @@ export default function Money() {
   const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const week = weekSummary(data.entries, today);
+  const reportMonths = [0, 1, 2].map((back) => shiftMonth(month, -back));
   const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
 
   return <Screen>
@@ -69,6 +75,7 @@ export default function Money() {
     </Card>
 
     <InsightsCard data={data} today={today} language={language} />
+    <MonthlyReport months={reportMonths} onShare={(chosen) => void shareStatement(monthlyReportHtml(data, chosen, language, data.profile, today))} />
     {advances.length > 0 && <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <HandCoins color={colors.primary} size={20} />
@@ -160,3 +167,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
 });
+
+/** Monthly report (PDF), shared to WhatsApp, Files or print. */
+function MonthlyReport({ months, onShare }: { months: string[]; onShare: (month: string) => void }) {
+  const { language } = useLanguage();
+  const [chosen, setChosen] = useState(months[0]);
+  return <Card>
+    <Choice label={t('reportTitle')} columns={3} value={chosen} onChange={setChosen}
+      options={months.map((value) => ({ value, label: formatMonth(value, language) }))} />
+    <Button variant="quick" icon={FileText} label={t('monthlyReport')} onPress={() => onShare(chosen)} />
+  </Card>;
+}

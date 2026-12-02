@@ -16,6 +16,8 @@ import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
 import { t } from '@core/i18n.ts';
 import { LanguagePicker } from '@/components/language-picker';
+import { upcomingPayDays } from '@core/wages.ts';
+import { schedulePayDays } from '@/lib/reminder';
 import { FailedUploads } from '@/components/failed-uploads';
 import {
   daysBetween, lastUndoable, oldestUnpaid, periodSummary, repeatableYesterday, todayInKolkata, type DiaryData, type Employer,
@@ -45,6 +47,13 @@ export default function Home() {
       employer: item.employer.name, days: item.days, amount: formatMoney(item.due, language),
     }))).catch(() => undefined);
   }, [lateKey, language]);
+  // Pay-day notes follow the diary too: 9 am on each weekly or monthly employer's legal pay day.
+  const paydays = data ? upcomingPayDays(data, today0) : [];
+  const paydayKey = paydays.map((item) => item.employer.id + item.dueBy + ':' + item.amount).join('|');
+  useEffect(() => {
+    void schedulePayDays(paydays.map((item) => ({ dueBy: item.dueBy,
+      body: t('paydayBody', { employer: item.employer.name, amount: formatMoney(item.amount, language) }) }))).catch(() => undefined);
+  }, [paydayKey, language]);
   // The Sunday note opens the app and reads the week aloud.
   const opened = Notifications.useLastNotificationResponse();
   useEffect(() => {
