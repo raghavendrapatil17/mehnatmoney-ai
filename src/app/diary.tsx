@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import i18next from 'i18next';
+import { localizeSampleEmployers } from '@core/demoLedger';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   demoDiaryData, emptyProfile, periodSummary, sampleEmployers, sampleEntries, sampleMonth, type DiaryData, type Employer,
@@ -51,7 +53,7 @@ const DiaryContext = createContext<DiaryContextValue | null>(null);
 
 /** The tab-only demo: two sample employers, a month of work, and some labelled sample spending. */
 const demoStart = (): { employers: Employer[]; entries: Entry[]; profile: Profile } =>
-  ({ employers: sampleEmployers, entries: [...sampleEntries, ...sampleSpending(sampleMonth)], profile: emptyProfile });
+  ({ employers: localizeSampleEmployers(sampleEmployers, i18next.language), entries: [...sampleEntries, ...sampleSpending(sampleMonth)], profile: emptyProfile });
 
 export function useDiary() {
   const value = useContext(DiaryContext);
@@ -71,6 +73,14 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const [profileSkipped, setProfileSkipped] = useState(() => localStorage.getItem('profile-skipped') === '1');
 
   const queryKey = useMemo(() => ['diary', mode, generation] as const, [mode, generation]);
+  useEffect(() => {
+    const rename = (language: string) => {
+      demo.current = { ...demo.current, employers: localizeSampleEmployers(demo.current.employers, language) };
+      if (mode === 'demo') setGeneration((value) => value + 1);
+    };
+    i18next.on('languageChanged', rename);
+    return () => i18next.off('languageChanged', rename);
+  }, [mode]);
   const queryFn = useCallback(async () => mode === 'connected'
     ? loadDiary()
     : demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile), [mode]);

@@ -7,7 +7,7 @@ import * as Notifications from 'expo-notifications';
 import { parsePaise } from '@core/demoLedger.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
 import { isOn, setNotify, type Kind } from '@/lib/reminder';
-import { fingerprintAvailable, fingerprintOn, removeLock, setFingerprint } from '@/lib/lock';
+import { fingerprintAvailable, fingerprintOn, removeLock, setFingerprint, unlockWithFingerprint } from '@/lib/lock';
 import { useLock } from '@/state/lock';
 import { screenshotsBlocked, setScreenshotsBlocked } from '@/lib/screenshots';
 import { Lock } from 'lucide-react-native';
@@ -157,7 +157,18 @@ export default function Settings() {
       {lock.enabled && canFingerprint && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Txt variant="bodyStrong" style={{ flex: 1 }}>{t('useFingerprint')}</Txt>
         <Switch accessibilityLabel={t('useFingerprint')} value={fingerprint} trackColor={{ true: colors.primary }}
-          onValueChange={(on) => void setFingerprint(on).then(() => setFingerprintState(on))} />
+          onValueChange={(on) => void (async () => {
+            // Turning it on asks for a real fingerprint first, so it is known to work before the app relies on it.
+            if (on) {
+              const result = await unlockWithFingerprint(t('useFingerprint'), t('cancel'));
+              if (result !== 'ok') {
+                if (result !== 'cancelled') setFlash({ reply: t(result === 'lockout' ? 'fingerprintLockout' : result === 'unavailable' ? 'fingerprintUnavailable' : 'fingerprintFailed') });
+                return;
+              }
+            }
+            await setFingerprint(on);
+            setFingerprintState(on);
+          })()} />
       </View>}
     </Card>
 

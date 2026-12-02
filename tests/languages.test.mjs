@@ -42,3 +42,10 @@ test('LANG-05 yes and no on the confirm screen in the new languages', () => {
   for (const text of ['ஆம்', 'అవును', 'हो', 'হ্যাঁ']) assert.equal(readAnswer(text), 'yes', text);
   for (const text of ['இல்லை', 'వద్దు', 'नाही', 'না']) assert.equal(readAnswer(text), 'no', text);
 });
+
+test('LANG-06 the demo employers are named in the app language; other employers keep their names', async () => {
+  const { localizeSampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const employers = [...sampleEmployers, { id: 'x', name: 'राजू', rate: 0, opening: 0 }];
+  assert.deepEqual(localizeSampleEmployers(employers, 'en').map((employer) => employer.name), ['Suresh', 'Ramesh', 'राजू']);
+  assert.deepEqual(localizeSampleEmployers(employers, 'kn').map((employer) => employer.name).slice(0, 2), ['ಸುರೇಶ್', 'ರಮೇಶ್']);
+});

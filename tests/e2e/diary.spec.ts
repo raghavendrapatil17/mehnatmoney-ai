@@ -20,14 +20,17 @@ test('R1 consent comes first, in the chosen language, and gates the saved diary'
   await expect(page.getByText(/phone’s speech service/)).toBeVisible();
   const start = page.getByRole('button', { name: 'Start saved diary' });
   await expect(start).toBeDisabled();
-  await page.getByRole('checkbox').click();
+  await page.getByRole('checkbox', { name: 'I understand and agree' }).click();
+  // The saved diary is for adults (DPDP Act): both boxes are needed.
+  await expect(start).toBeDisabled();
+  await page.getByRole('checkbox', { name: 'I am 18 years or older' }).click();
   await expect(start).toBeEnabled();
 });
 
 test('R6 demo check: ₹800 earned, ₹500 received leaves ₹300 pending, with a reply', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByText('Work and payment', { exact: true }).click();
   await page.getByLabel('Daily rate (₹)').fill('800');
   await page.getByLabel('Payment received (₹)').fill('500');
@@ -37,28 +40,28 @@ test('R6 demo check: ₹800 earned, ₹500 received leaves ₹300 pending, with 
   await expect(page.getByRole('heading', { name: 'Confirm entry' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm' }).click();
 
-  await expect(page.getByText('Saved. रमेश owes you ₹300.')).toBeVisible();
-  await expect(page.getByRole('link', { name: /रमेश.*₹300/ })).toBeVisible();
+  await expect(page.getByText('Saved. Ramesh owes you ₹300.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ramesh.*₹300/ })).toBeVisible();
   await expect(page.getByText('₹4,300')).toBeVisible();
 });
 
 test('R9 undo cancels the last entry after a confirmation and keeps it in history', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByText('Payment', { exact: true }).click();
   await page.getByLabel('Amount (₹)').fill('100');
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('link', { name: /रमेश.*Advance held.*₹100/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ramesh.*Advance held.*₹100/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo last entry' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Entry cancelled.')).toBeVisible();
-  await expect(page.getByRole('link', { name: /रमेश.*Pending.*₹0/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ramesh.*Pending.*₹0/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo last entry' })).toHaveCount(0);
 
-  await page.getByRole('link', { name: /रमेश/ }).click();
+  await page.getByRole('link', { name: /Ramesh/ }).click();
   await expect(page.getByText(/Cancelled/)).toBeVisible();
 });
 
@@ -92,7 +95,7 @@ test('UI-08 the same work day twice is refused with a way to correct it', async 
   await openDemo(page);
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.getByRole('link', { name: 'Enter manually' }).click();
-    await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+    await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
     await page.getByRole('button', { name: 'Review' }).click();
     if (attempt === 0) await page.getByRole('button', { name: 'Confirm' }).click();
   }
@@ -181,7 +184,7 @@ test('R4 an English sentence by voice opens a payment ready to confirm', async (
   await expect(page.getByRole('heading', { name: 'Confirm entry' })).toBeVisible();
   await expect(page.getByText('Payment', { exact: true })).toBeVisible();
   await expect(page.getByText('₹1,500', { exact: true })).toBeVisible();
-  await expect(page.getByText('सुरेश', { exact: true })).toBeVisible();
+  await expect(page.getByText('Suresh', { exact: true })).toBeVisible();
   await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
 });
 
@@ -225,7 +228,7 @@ function kolkataDays() {
   return { today, yesterday: date.toISOString().slice(0, 10) };
 }
 
-const ramesh = (page: Page) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^रमेश/ }) });
+const ramesh = (page: Page) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^Ramesh/ }) });
 
 test('GUIDE first-run guide: three steps, can be skipped, stays hidden afterwards', async ({ page }) => {
   await openDemo(page);
@@ -251,12 +254,12 @@ test('QUICK employer shortcuts open a filled form; work today then shows as reco
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByText('Today', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('link', { name: /रमेश.*Advance held.*₹200/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ramesh.*Advance held.*₹200/ })).toBeVisible();
 
   await ramesh(page).getByRole('link', { name: 'Worked today' }).click();
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('Saved. रमेश owes you ₹600.')).toBeVisible();
+  await expect(page.getByText('Saved. Ramesh owes you ₹600.')).toBeVisible();
   await expect(ramesh(page).getByText('Today recorded')).toBeVisible();
   await expect(ramesh(page).getByRole('link', { name: 'Worked today' })).toHaveCount(0);
 });
@@ -265,7 +268,7 @@ test('REPEAT same as yesterday copies attendance and rate for today, with Confir
   const { yesterday } = kolkataDays();
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByLabel('Date').fill(yesterday);
   await page.getByRole('combobox', { name: /^Attendance/ }).selectOption('half');
   await page.getByLabel('Daily rate (₹)').fill('900');
@@ -273,13 +276,13 @@ test('REPEAT same as yesterday copies attendance and rate for today, with Confir
   await expect(page.getByText('Yesterday', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm' }).click();
 
-  const repeat = page.getByRole('link', { name: /Same as yesterday: रमेश.*Half day, ₹900 a day/ });
+  const repeat = page.getByRole('link', { name: /Same as yesterday: Ramesh.*Half day, ₹900 a day/ });
   await repeat.click();
   await expect(page.getByRole('combobox', { name: /^Attendance/ })).toHaveValue('half');
   await expect(page.getByLabel('Daily rate (₹)')).toHaveValue('900');
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('Saved. रमेश owes you ₹900.')).toBeVisible();
+  await expect(page.getByText('Saved. Ramesh owes you ₹900.')).toBeVisible();
   await expect(page.getByRole('link', { name: /Same as yesterday/ })).toHaveCount(0);
 });
 
@@ -294,7 +297,7 @@ test('SUMMARY month totals, WhatsApp text, and the way on to the comparison', as
   await expect(totals.getByText('₹16,000').first()).toBeVisible();
   const href = await page.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href');
   const shared = decodeURIComponent(href!.replace('https://wa.me/?text=', ''));
-  expect(shared).toContain('सुरेश: 25 days, earned ₹20,000, received ₹16,000. Pending ₹4,000.');
+  expect(shared).toContain('Suresh: 25 days, earned ₹20,000, received ₹16,000. Pending ₹4,000.');
   expect(shared).toContain('Self-recorded, not legal proof.');
   await page.getByRole('button', { name: 'Previous month' }).click();
   await expect(page.getByText('Nothing recorded in this month.')).toBeVisible();
@@ -302,9 +305,9 @@ test('SUMMARY month totals, WhatsApp text, and the way on to the comparison', as
 
 test('OVERDUE the oldest unpaid day and how long it has waited, as information only', async ({ page }) => {
   await openDemo(page);
-  const suresh = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^सुरेश/ }) });
+  const suresh = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^Suresh/ }) });
   await expect(suresh.getByText(/Unpaid since \d+ days ago/)).toBeVisible();
-  await page.getByRole('link', { name: /^सुरेश/ }).click();
+  await page.getByRole('link', { name: /^Suresh/ }).click();
   await expect(page.getByText(/Oldest unpaid day: 21 October \(\d+ days ago\)/)).toBeVisible();
   await expect(page.getByText('This is information from your own diary, not legal advice.')).toBeVisible();
 });
@@ -405,12 +408,12 @@ test('GOAL and CALENDAR a monthly savings goal shows progress; the calendar mark
 
 test('UNPAID an employer late by a week shows an alert with a ready WhatsApp reminder', async ({ page }) => {
   await openDemo(page);
-  const alert = page.getByRole('region', { name: /सुरेश has not paid for \d+ days/ });
+  const alert = page.getByRole('region', { name: /Suresh has not paid for \d+ days/ });
   await expect(alert).toBeVisible();
   await expect(alert.getByText('₹4,000')).toBeVisible();
   const href = await alert.getByRole('link', { name: 'Send a reminder on WhatsApp' }).getAttribute('href');
   const text = decodeURIComponent(href!.replace('https://wa.me/?text=', ''));
-  expect(text).toContain('Namaste सुरेश ji. My wages of ₹4,000 for work from 21 October to 25 October are still pending.');
+  expect(text).toContain('Namaste Suresh ji. My wages of ₹4,000 for work from 21 October to 25 October are still pending.');
 });
 
 test('WEEK "इस हफ्ते मैंने कितना कमाया" is answered aloud from the last 7 days', async ({ page }) => {
@@ -428,7 +431,7 @@ test('WEEK "इस हफ्ते मैंने कितना कमाय�
 
 test('STATEMENT the employer page opens a printable wage statement', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('link', { name: /^सुरेश/ }).first().click();
+  await page.getByRole('link', { name: /^Suresh/ }).first().click();
   // Stand-in for the print dialog: record what would be printed.
   await page.evaluate(() => {
     const scope = window as unknown as { printed: string[] };
@@ -452,39 +455,39 @@ test('STATEMENT the employer page opens a printable wage statement', async ({ pa
 test('PIECE 120 pieces at ₹5 is recorded as ₹600 for the day, shown before Confirm', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByRole('button', { name: 'Piece' }).click();
   await page.getByLabel('How many pieces').fill('120');
   await page.getByLabel('Rate per piece (₹)').fill('5');
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByText('120 pieces × ₹5')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('Saved. रमेश owes you ₹600.')).toBeVisible();
+  await expect(page.getByText('Saved. Ramesh owes you ₹600.')).toBeVisible();
 });
 
 test('OVERTIME 2 hours on an ₹800 day suggests ₹400 at double rate', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByLabel('Overtime hours (paid at double rate)').fill('2');
   await page.getByRole('button', { name: 'At double rate this is ₹400. Use it' }).click();
   await expect(page.getByLabel(/^Overtime/).first()).toHaveValue('400');
 });
 
 test('MULTI two employers in one sentence: both shown, one Confirm saves both', async ({ page }) => {
-  await fakeSpeech(page, 'रमेश ने 500 रुपये दिए और सुरेश ने 300 रुपये दिए');
+  await fakeSpeech(page, 'Ramesh ने 500 रुपये दिए और Suresh ने 300 रुपये दिए');
   await openDemo(page);
   await page.getByRole('link', { name: 'Speak an entry' }).click();
   await page.getByRole('button', { name: 'Record' }).click();
   await expect(page.getByRole('heading', { name: 'Confirm 2 entries' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm all' }).click();
   await expect(page.getByText(/Saved 2 entries\./)).toBeVisible();
-  await expect(page.getByRole('link', { name: /रमेश.*Advance held.*₹500/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ramesh.*Advance held.*₹500/ })).toBeVisible();
 });
 
 test('LAW and COMPLAINT legal delay is shown and the complaint pack lists due dates', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('link', { name: /^सुरेश/ }).first().click();
+  await page.getByRole('link', { name: /^Suresh/ }).first().click();
   await expect(page.getByText(/₹4,000 is past the legal payment date/)).toBeVisible();
   await page.evaluate(() => {
     const scope = window as unknown as { printed: string[] };
@@ -522,6 +525,10 @@ test('PRIVACY the privacy page explains the data and downloads it; ID numbers ar
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('link', { name: 'Privacy and your data' }).click();
+  for (const name of ['Why it is kept', 'Services that help run the app', 'How long it is kept', 'Withdraw consent', 'Questions and complaints']) {
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  await expect(page.getByText('github.com/raghavendrapatil17/mehnatmoney-ai/issues', { exact: false })).toBeVisible();
   await expect(page.getByText(/not shared with employers, contractors, companies or the government/)).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download my data' }).click();
@@ -535,10 +542,10 @@ test('PRIVACY the privacy page explains the data and downloads it; ID numbers ar
 test('TOAST a saved entry shows a pop-up that closes by itself', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  const toast = page.getByRole('status').filter({ hasText: 'Saved. रमेश owes you ₹800.' });
+  const toast = page.getByRole('status').filter({ hasText: 'Saved. Ramesh owes you ₹800.' });
   await expect(toast).toBeVisible();
   await expect(toast).toHaveCount(0, { timeout: 12_000 });
 });
@@ -583,7 +590,7 @@ test('MONEY-TAB and GUIDE the Money tab replaces Settings in the bar; the guide 
 test('SNACKBAR saving an entry offers Undo at the bottom; changing language says so', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -633,27 +640,27 @@ test('RIGHTS and SCHEME-CHECK fixed answers about wage rights; yes/no questions 
 test('REVIEW-EDIT the amount and date can be changed on the review screen before Confirm', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: /^Change:/ }).click();
   await page.getByLabel('Daily rate (₹)').fill('900');
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByText('₹900').first()).toBeVisible();
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('Saved. रमेश owes you ₹900.')).toBeVisible();
+  await expect(page.getByText('Saved. Ramesh owes you ₹900.')).toBeVisible();
 });
 
 test('BREAKDOWN and HISTORY why a balance is pending; history filters by employer and type', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
-  await page.getByRole('link', { name: /सुरेश/ }).first().click();
+  await page.getByRole('link', { name: /Suresh/ }).first().click();
   await page.getByRole('button', { name: /^Why is ₹[\d,]+ pending\?/ }).click();
   await expect(page.getByText('Work earned (25 days)')).toBeVisible();
   await expect(page.getByText('Wages paid (1)')).toBeVisible();
   await expect(page.getByText('= ₹4,000')).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
   await page.getByRole('link', { name: 'Search history' }).click();
-  await page.getByRole('combobox', { name: 'Employer' }).selectOption({ label: 'सुरेश' });
+  await page.getByRole('combobox', { name: 'Employer' }).selectOption({ label: 'Suresh' });
   await page.getByRole('combobox', { name: 'Entry type' }).selectOption('payment');
   await expect(page.getByText(/^1 entries · ₹16,000$/)).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search by name or amount' }).fill('99999');
@@ -690,7 +697,7 @@ test('MINWAGE a rate below the worker\'s minimum wage is flagged before Confirm'
   await page.getByRole('button', { name: 'Save minimum wage' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
   await page.getByRole('link', { name: 'Enter manually' }).click();
-  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'रमेश' });
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByText('₹800 a day is below your minimum wage of ₹900.')).toBeVisible();
 });

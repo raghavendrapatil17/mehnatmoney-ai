@@ -45,3 +45,20 @@ export function exportCsv(data: DiaryData, language: Language) {
   ];
   return '﻿' + rows.map((row) => row.map((value) => cell(String(value))).join(',')).join('\r\n');
 }
+
+/** Where privacy questions and complaints go (DPDP Act grievance contact). Replace with the team's email when there is one. */
+export const GRIEVANCE_CONTACT = 'github.com/raghavendrapatil17/mehnatmoney-ai/issues';
+
+/** The privacy notice, in order: what, why, who, outside services, how long, never kept, rights, withdrawal, complaints, breaches. */
+export const privacySections = [
+  { icon: 'user', title: 'privacyStoreTitle', text: 'privacyStore' },
+  { icon: 'target', title: 'privacyWhyTitle', text: 'privacyWhy' },
+  { icon: 'shield', title: 'privacyWhoTitle', text: 'privacyWho' },
+  { icon: 'server', title: 'privacyServicesTitle', text: 'privacyServices' },
+  { icon: 'clock', title: 'privacyKeepTitle', text: 'privacyKeep' },
+  { icon: 'eyeoff', title: 'privacyNeverTitle', text: 'privacyNever' },
+  { icon: 'scale', title: 'privacyRightsTitle', text: 'privacyRights' },
+  { icon: 'undo', title: 'privacyWithdrawTitle', text: 'privacyWithdraw' },
+  { icon: 'mail', title: 'privacyComplainTitle', text: 'privacyComplain' },
+  { icon: 'alert', title: 'privacyBreachTitle', text: 'privacyBreach' },
+] as const;

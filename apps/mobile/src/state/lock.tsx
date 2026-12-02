@@ -64,18 +64,29 @@ function LockScreen({ onUnlock, onReset }: { onUnlock: () => void; onReset: () =
     void clearWrongPins();
     onUnlock();
   }, [onUnlock]);
+  const [scanNote, setScanNote] = useState<string | null>(null);
   const scan = useCallback(async () => {
-    if (await unlockWithFingerprint(t('unlockTitle'))) unlock();
+    setScanNote(null);
+    const result = await unlockWithFingerprint(t('unlockTitle'), t('usePin'));
+    if (result === 'ok') return unlock();
+    if (result === 'lockout') setScanNote(t('fingerprintLockout'));
+    else if (result === 'unavailable') setScanNote(t('fingerprintUnavailable'));
+    else if (result === 'failed') setScanNote(t('fingerprintFailed'));
   }, [unlock]);
   useEffect(() => {
     void lockoutSeconds().then(setWait);
   }, []);
 
   useEffect(() => {
+    // Ask only once the app is really in front, a moment after the lock screen shows; Android cancels earlier prompts.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     void fingerprintOn().then((on) => {
       setFingerprint(on);
-      if (on) void scan();
+      if (on) timer = setTimeout(() => {
+        if (AppState.currentState === 'active') void scan();
+      }, 450);
     });
+    return () => clearTimeout(timer);
   }, [scan]);
 
   useEffect(() => {
@@ -99,6 +110,7 @@ function LockScreen({ onUnlock, onReset }: { onUnlock: () => void; onReset: () =
       <Txt style={{ color: colors.onPrimarySoft }}>
         {wait > 0 ? t('lockedOut', { seconds: wait }) : wrong ? t('wrongPin') + ' ' + t('enterPin') : t('enterPin')}
       </Txt>
+      {scanNote && <Txt variant="small" style={{ color: colors.marigold, textAlign: 'center' }}>{scanNote}</Txt>}
     </View>
     <PinPad dark value={pin} onChange={(value) => { setWrong(false); setPin(value); }} onDone={(value) => void done(value)}
       disabled={wait > 0} onFingerprint={fingerprint ? () => void scan() : undefined}

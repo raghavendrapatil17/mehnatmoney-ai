@@ -49,6 +49,10 @@ export async function removeLock() {
 }
 
 export async function fingerprintAvailable() {
+  // Many budget phones report their fingerprint as a "weak" (class 2) biometric; that is enough to unlock this app,
+  // which also has its own PIN.
+  const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
+  if (level >= LocalAuthentication.SecurityLevel.BIOMETRIC_WEAK) return true;
   return await LocalAuthentication.hasHardwareAsync().catch(() => false) && await LocalAuthentication.isEnrolledAsync().catch(() => false);
 }
 
@@ -61,11 +65,26 @@ export async function setFingerprint(on: boolean) {
   else await SecureStore.deleteItemAsync(BIOMETRIC);
 }
 
-/** Fingerprint only (no phone PIN fallback), for unlocking. */
-export async function unlockWithFingerprint(prompt: string) {
-  const result = await LocalAuthentication.authenticateAsync({ promptMessage: prompt, disableDeviceFallback: true, cancelLabel: '✕' })
-    .catch(() => ({ success: false }));
-  return result.success;
+export type FingerprintResult = 'ok' | 'cancelled' | 'lockout' | 'unavailable' | 'failed';
+
+/**
+ * Fingerprint only (no phone PIN fallback), for unlocking. Android sometimes cancels a prompt that opens while the app
+ * is still coming to the front ("app_cancel"/"system_cancel"); that case is tried once more after a short wait.
+ */
+export async function unlockWithFingerprint(prompt: string, cancelLabel: string): Promise<FingerprintResult> {
+  const once = () => LocalAuthentication.authenticateAsync({
+    promptMessage: prompt, disableDeviceFallback: true, cancelLabel, biometricsSecurityLevel: 'weak',
+  }).catch(() => ({ success: false as const, error: 'unknown' as const }));
+  let result = await once();
+  if (!result.success && (result.error === 'app_cancel' || result.error === 'system_cancel' || result.error === 'unknown')) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    result = await once();
+  }
+  if (result.success) return 'ok';
+  if (result.error === 'lockout') return 'lockout';
+  if (result.error === 'not_enrolled' || result.error === 'not_available' || result.error === 'passcode_not_set') return 'unavailable';
+  if (result.error === 'user_cancel' || result.error === 'app_cancel' || result.error === 'system_cancel' || result.error === 'user_fallback') return 'cancelled';
+  return 'failed';
 }
 
 /** The phone's own screen lock (PIN, pattern or fingerprint), for "Forgot PIN?". */

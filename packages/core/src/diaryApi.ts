@@ -13,7 +13,7 @@ import {
 } from './demoLedger.ts';
 
 /** Bump when the consent text changes, so existing users see it again. */
-export const CONSENT_VERSION = '2';
+export const CONSENT_VERSION = '3';
 
 let supabase: SupabaseClient | null = null;
 let newId: () => string = () => { throw new Error('configureDiaryApi was not called'); };

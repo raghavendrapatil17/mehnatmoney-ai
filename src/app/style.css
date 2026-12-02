@@ -78,7 +78,8 @@
 
 @layer base {
   * { @apply border-border; }
-  html { -webkit-text-size-adjust: 100%; }
+  /* scroll-padding keeps anything scrolled into view above the fixed bottom navigation. */
+  html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: 8rem; }
   body {
     @apply bg-background text-foreground font-sans;
     margin: 0;

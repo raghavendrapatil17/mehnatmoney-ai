@@ -22,7 +22,9 @@ export function ConsentPage() {
   const { busy, checking, connect, startDemo } = useDiary();
   const { language, setLanguage } = useLanguage();
   const navigate = useNavigate();
-  const [agreed, setAgreed] = useState(false);
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
+  const agreed = agreedTerms && adult;
   const waiting = busy || checking;
 
   async function open(path: string) {
@@ -60,9 +62,15 @@ export function ConsentPage() {
 
       {supabase ? <>
         <label className={cn('flex min-h-15 cursor-pointer items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-lg font-semibold',
-          agreed ? 'border-primary' : 'border-input')}>
-          <Checkbox checked={agreed} disabled={waiting} onCheckedChange={(value) => setAgreed(value === true)} />
+          agreedTerms ? 'border-primary' : 'border-input')}>
+          <Checkbox checked={agreedTerms} disabled={waiting} onCheckedChange={(value) => setAgreedTerms(value === true)} />
           <span>{t('consentAgree')}</span>
+        </label>
+        {/* DPDP Act: a child's data needs a parent's consent, so the saved diary is for adults. */}
+        <label className={cn('flex min-h-15 cursor-pointer items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-lg font-semibold',
+          adult ? 'border-primary' : 'border-input')}>
+          <Checkbox checked={adult} disabled={waiting} onCheckedChange={(value) => setAdult(value === true)} />
+          <span>{t('consentAge')}</span>
         </label>
         <div className="flex flex-col gap-2.5">
           <Button size="lg" disabled={!agreed || waiting} onClick={() => void open('/')}>

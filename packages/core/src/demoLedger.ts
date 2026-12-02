@@ -228,3 +228,16 @@ export function repeatableYesterday(entries: Entry[], today: string, yesterday: 
   return entries.filter((entry) => entry.kind === 'work' && !entry.voided && entry.day === yesterday
     && entry.work && !workedToday.has(entry.employerId));
 }
+
+/** The demo employers' names in each app language, so an English demo shows "Suresh", not "सुरेश". */
+const sampleNames: Record<string, Record<'suresh' | 'ramesh', string>> = {
+  en: { suresh: 'Suresh', ramesh: 'Ramesh' }, hi: { suresh: 'सुरेश', ramesh: 'रमेश' }, mr: { suresh: 'सुरेश', ramesh: 'रमेश' },
+  kn: { suresh: 'ಸುರೇಶ್', ramesh: 'ರಮೇಶ್' }, ta: { suresh: 'சுரேஷ்', ramesh: 'ரமேஷ்' }, te: { suresh: 'సురేష్', ramesh: 'రమేష్' },
+  bn: { suresh: 'সুরেশ', ramesh: 'রমেশ' },
+};
+
+/** Renames the two demo employers for the language; every other employer is left as the worker typed it. */
+export function localizeSampleEmployers(employers: Employer[], language: string): Employer[] {
+  const names = sampleNames[language] ?? sampleNames.hi;
+  return employers.map((employer) => employer.id === 'suresh' || employer.id === 'ramesh' ? { ...employer, name: names[employer.id] } : employer);
+}

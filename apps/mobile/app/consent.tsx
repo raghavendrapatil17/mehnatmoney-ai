@@ -25,7 +25,9 @@ const promises: { icon: LucideIcon; title: string; text: string; tone: string; f
 export default function Consent() {
   const { busy, checking, error, connect, startDemo } = useDiary();
   const { language } = useLanguage();
-  const [agreed, setAgreed] = useState(false);
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
+  const agreed = agreedTerms && adult;
   const [introSeen, setIntroSeen] = useState<boolean | null>(null);
   useEffect(() => {
     void AsyncStorage.getItem(INTRO_KEY).then((value) => setIntroSeen(value === '1'));
@@ -60,11 +62,14 @@ export default function Consent() {
           <Txt style={{ flex: 1 }}><Text style={{ fontFamily: fonts.bold }}>{t(title)} </Text>{t(text)}</Txt>
         </View>)}
 
-        {supabase ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed(!agreed)}
-          style={[styles.agree, agreed && { borderColor: colors.primary }]}>
-          <View style={[styles.box, agreed && styles.boxChecked]}>{agreed && <Check color="#FFFFFF" size={18} strokeWidth={3} />}</View>
-          <Txt variant="bodyStrong" style={{ flex: 1 }}>{t('consentAgree')}</Txt>
-        </Pressable> : <Notice tone="grey"><Txt>{t('connectionSetup')}</Txt></Notice>}
+        {supabase ? <>
+          {([[agreedTerms, setAgreedTerms, 'consentAgree'], [adult, setAdult, 'consentAge']] as const).map(([on, set, label]) =>
+            <Pressable key={label} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => set(!on)}
+              style={[styles.agree, on && { borderColor: colors.primary }]}>
+              <View style={[styles.box, on && styles.boxChecked]}>{on && <Check color="#FFFFFF" size={18} strokeWidth={3} />}</View>
+              <Txt variant="bodyStrong" style={{ flex: 1 }}>{t(label)}</Txt>
+            </Pressable>)}
+        </> : <Notice tone="grey"><Txt>{t('connectionSetup')}</Txt></Notice>}
 
         {error && <Notice tone="red"><Txt style={{ color: colors.dangerInk }}>{t(error)}</Txt></Notice>}
 
