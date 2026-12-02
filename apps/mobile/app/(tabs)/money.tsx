@@ -102,7 +102,7 @@ export default function Money() {
     </View>
     <Button variant="quick" icon={Search} label={t('historyTitle')} onPress={() => router.push('/history')} />
 
-    <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}>
+    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/settings', params: { section: 'money' } })}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={[styles.squareIcon, { backgroundColor: colors.marigoldSoft, width: 48, height: 48 }]}><PiggyBank color={colors.onMarigoldSoft} size={24} /></View>

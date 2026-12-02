@@ -106,6 +106,7 @@ test('UI-08 the same work day twice is refused with a way to correct it', async 
 test('R12 (demo) delete demo data asks first, then clears everything', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Privacy and security/ }).click();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await expect(page.getByText('Delete the data in this demo tab?')).toBeVisible();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
@@ -349,6 +350,7 @@ test('SPEND employer paid 500, 200 spent on groceries: the app says 300 is in ha
   await fakeSpeech(page, 'how much money do I have');
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Privacy and security/ }).click();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await page.getByRole('button', { name: 'Delete demo data' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
@@ -514,6 +516,7 @@ test('LAW and COMPLAINT legal delay is shown and the complaint pack lists due da
 test('SCHEMES the guide lists e-Shram, BOCW, pension and Ayushman Bharat', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Help/ }).click();
   await page.getByRole('link', { name: 'Government schemes' }).click();
   for (const name of ['e-Shram card', 'Construction workers welfare board (BOCW)', 'PM Shram Yogi Maan-dhan (pension)', 'Ayushman Bharat (PM-JAY)']) {
     await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -524,6 +527,7 @@ test('SCHEMES the guide lists e-Shram, BOCW, pension and Ayushman Bharat', async
 test('PRIVACY the privacy page explains the data and downloads it; ID numbers are kept out of names', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Privacy and security/ }).click();
   await page.getByRole('link', { name: 'Privacy and your data' }).click();
   for (const name of ['Why it is kept', 'Services that help run the app', 'How long it is kept', 'Withdraw consent', 'Questions and complaints']) {
     await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -582,6 +586,7 @@ test('MONEY-TAB and GUIDE the Money tab replaces Settings in the bar; the guide 
   await expect(page.getByText('Spending this month')).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Help/ }).click();
   await page.getByRole('link', { name: 'What each feature does' }).click();
   await expect(page.getByRole('heading', { name: 'Unpaid wages alert' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Try it →' })).toHaveCount(15);
@@ -627,6 +632,7 @@ test('RIGHTS and SCHEME-CHECK fixed answers about wage rights; yes/no questions 
   await expect(page.getByText(/at least twice your normal rate/)).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Help/ }).click();
   await page.getByRole('link', { name: 'Government schemes' }).click();
   await page.getByLabel('Your age (years)').fill('30');
   for (const [question, answer] of [['Did you do construction work', 'Yes'], ['Do you earn ₹15,000', 'Yes'], ['Are you a member of EPFO', 'No'], ['Do you pay income tax', 'No']]) {
@@ -693,6 +699,7 @@ test('REPORT the Money tab prints a monthly report for a chosen month', async ({
 test('MINWAGE a rate below the worker\'s minimum wage is flagged before Confirm', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: /^Money and wages/ }).click();
   await page.getByLabel('Minimum daily wage (₹)').fill('900');
   await page.getByRole('button', { name: 'Save minimum wage' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();

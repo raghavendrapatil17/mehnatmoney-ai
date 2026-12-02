@@ -96,7 +96,7 @@ export function MoneyPage() {
       </div>
     </section>
 
-    <Link to="/settings#goal" className="flex flex-col gap-2.5 rounded-2xl border bg-card p-4 text-foreground no-underline shadow-sm">
+    <Link to="/settings/money#goal" className="flex flex-col gap-2.5 rounded-2xl border bg-card p-4 text-foreground no-underline shadow-sm">
       <span className="flex items-center gap-3">
         <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-marigold-soft text-on-marigold-soft"><PiggyBank className="size-6" /></span>
         <span className="flex min-w-0 flex-1 flex-col">

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSnackbar } from '@/components/snackbar';
-import { Switch, View } from 'react-native';
-import { router } from 'expo-router';
-import { Bell, BookOpenText, DatabaseBackup, Landmark, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Bell, BookOpenText, ChevronRight, DatabaseBackup, Landmark, Languages, LifeBuoy, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, UserRound, Users } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
 import { parsePaise } from '@core/demoLedger.ts';
 import { formatMoney, paiseToInput } from '@core/format.ts';
@@ -25,7 +25,17 @@ import { useLanguage } from '@/state/language';
 import { colors } from '@/theme';
 
 /** PRD screen 7: language, sample data, and Delete my data (R12). */
+const groups = [
+  { id: 'account', icon: UserRound, title: 'setAccount', note: 'setAccountNote' },
+  { id: 'privacy', icon: ShieldCheck, title: 'setPrivacy', note: 'setPrivacyNote' },
+  { id: 'notifications', icon: Bell, title: 'setNotify', note: 'setNotifyNote' },
+  { id: 'language', icon: Languages, title: 'setLanguage', note: 'setLanguageNote' },
+  { id: 'money', icon: PiggyBank, title: 'setMoney', note: 'setMoneyNote' },
+  { id: 'help', icon: LifeBuoy, title: 'setHelp', note: 'setHelpNote' },
+] as const;
+
 export default function Settings() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const { mode, data, busy, leave, addSample, clearDemo, deleteEverything, setFlash, saveProfile } = useDiary();
   const profile = data?.profile;
   const snackbar = useSnackbar();
@@ -87,8 +97,40 @@ export default function Settings() {
     }
   }
 
-  return <Screen>
+  // Settings as a short list of groups (like WhatsApp); each group opens its own page.
+  if (!section) return <Screen>
     <TopBar title={t('settings')} onBack={() => router.back()} />
+    {profile && <Pressable accessibilityRole="button" onPress={() => router.push('/profile')}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar name={profile.name || '?'} size={52} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="heading" numberOfLines={1}>{profile.name || t('profile')}</Txt>
+          <Txt variant="small" numberOfLines={1}>{[profile.phone && '+91 ' + profile.phone.slice(0, 5) + ' ' + profile.phone.slice(5),
+            profile.occupation && t('job_' + profile.occupation), t(profile.voice === 'male' ? 'voiceMale' : 'voiceFemale')].filter(Boolean).join(' · ')}</Txt>
+        </View>
+        <ChevronRight color={colors.muted} size={22} />
+      </Card>
+    </Pressable>}
+    <Card style={{ paddingVertical: 4, gap: 0 }}>
+      {groups.map(({ id, icon: Icon, title, note }, index) => <Pressable key={id} accessibilityRole="button" accessibilityLabel={t(title)}
+        onPress={() => router.push({ pathname: '/settings', params: { section: id } })}
+        style={({ pressed }) => [{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10,
+          borderTopWidth: index ? 1 : 0, borderTopColor: colors.line }, pressed && { opacity: 0.6 }]}>
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon color={colors.primary} size={20} /></View>
+        <View style={{ flex: 1 }}>
+          <Txt variant="bodyStrong">{t(title)}</Txt>
+          <Txt variant="small" numberOfLines={1}>{t(note)}</Txt>
+        </View>
+        <ChevronRight color={colors.muted} size={20} />
+      </Pressable>)}
+    </Card>
+  </Screen>;
+
+  const group = groups.find((item) => item.id === section);
+  return <Screen>
+    <TopBar title={group ? t(group.title) : t('settings')} onBack={() => router.back()} />
+    {section === 'account' && <>
     {profile && <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={profile.name || '?'} size={52} />
@@ -101,36 +143,15 @@ export default function Settings() {
       </View>
       <Button label={t(profile.name ? 'editProfile' : 'profileTitle')} icon={Pencil} variant="secondary" onPress={() => router.push('/profile')} />
     </Card>}
-
-    {profile && <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <PiggyBank color={colors.onMarigoldSoft} size={24} /><Txt variant="heading">{t('savingsGoal')}</Txt>
-      </View>
-      <Field label={t('goalAmount')} hint={t('goalHint')} value={goal} onChangeText={setGoal} keyboardType="decimal-pad" placeholder="2000" />
-      {goalError && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label={t('setGoal')} style={{ flex: 2 }} disabled={busy} onPress={() => void storeGoal(goal)} />
-        {profile.goal > 0 && <Button label={t('removeGoal')} variant="secondary" style={{ flex: 1 }} disabled={busy} onPress={() => void storeGoal('')} />}
-      </View>
-      {profile.goal > 0 && <Txt variant="bodyStrong">{t('savingsGoal')}: {formatMoney(profile.goal, language)}</Txt>}
-    </Card>}
-
+    <RecoveryMake />
+    {supabase && <RecoveryEnter warning={connected} />}
+    <Button label={t('backup')} icon={DatabaseBackup} variant="secondary" onPress={() => router.push('/backup')} />
     <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Bell color={colors.primary} size={24} /><Txt variant="heading">{t('notifications')}</Txt>
-      </View>
-      {([['daily', 'reminder', 'reminderNote'], ['weekly', 'weeklySummary', 'weeklyNote'], ['unpaid', 'unpaidAlerts', 'unpaidAlertsNote'], ['payday', 'paydayReminders', 'paydayNote']] as const)
-        .map(([kind, title, note]) => <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Txt variant="bodyStrong">{t(title)}</Txt>
-            <Txt variant="small">{t(note)}</Txt>
-          </View>
-          <Switch accessibilityLabel={t(title)} value={notify[kind] === 'on'} trackColor={{ true: colors.primary }}
-            onValueChange={(on) => toggle(kind, on)} />
-        </View>)}
-      {Object.values(notify).includes('denied') && <Notice tone="red"><Txt>{t('reminderDenied')}</Txt></Notice>}
+      <Txt variant="small">{t(connected ? 'connectedNotice' : 'privacy')}</Txt>
+      {!connected && supabase && <Button label={t('startDiaryShort')} variant="secondary" onPress={() => { leave(); router.replace('/consent'); }} />}
     </Card>
-
+    </>}
+    {section === 'privacy' && <>
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Lock color={colors.primary} size={24} />
@@ -171,31 +192,7 @@ export default function Settings() {
           })()} />
       </View>}
     </Card>
-
-    <MinWageSetting />
-    <RecoveryMake />
-    {supabase && <RecoveryEnter warning={connected} />}
-    <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
-    <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
-    <Button label={t('rightsTitle')} icon={Scale} variant="secondary" onPress={() => router.push('/rights')} />
-    <Button label={t('team')} icon={Users} variant="secondary" onPress={() => router.push('/team')} />
-    <Button label={t('backup')} icon={DatabaseBackup} variant="secondary" onPress={() => router.push('/backup')} />
     <Button label={t('privacyTitle')} icon={ShieldCheck} variant="secondary" onPress={() => router.push('/privacy')} />
-
-    <Card>
-      <Txt variant="heading">{t('language')}</Txt>
-      <LanguagePicker variant="field" />
-      <SpeakingLanguageChoice />
-      <Txt variant="small">{t(connected ? 'connectedNotice' : 'privacy')}</Txt>
-      {!connected && supabase && <Button label={t('startDiaryShort')} variant="secondary" onPress={() => { leave(); router.replace('/consent'); }} />}
-    </Card>
-
-    {connected && !hasSample && <Card>
-      <Txt variant="heading">{t('addSample')}</Txt>
-      <Txt variant="small">{t('sampleNote')}</Txt>
-      <Button label={t(busy ? 'connecting' : 'addSample')} icon={UserPlus} variant="quick" disabled={busy} onPress={() => void seed()} />
-    </Card>}
-
     <Card style={{ borderColor: '#F3C5C0' }}>
       <Txt variant="heading">{t(connected ? 'deleteAccount' : 'clear')}</Txt>
       {!confirming ? <Button label={t(connected ? 'deleteAccount' : 'clear')} icon={Trash2} variant="danger" disabled={busy}
@@ -207,5 +204,56 @@ export default function Settings() {
         </View>
       </>}
     </Card>
+    </>}
+    {section === 'notifications' && <>
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Bell color={colors.primary} size={24} /><Txt variant="heading">{t('notifications')}</Txt>
+      </View>
+      {([['daily', 'reminder', 'reminderNote'], ['weekly', 'weeklySummary', 'weeklyNote'], ['unpaid', 'unpaidAlerts', 'unpaidAlertsNote'], ['payday', 'paydayReminders', 'paydayNote']] as const)
+        .map(([kind, title, note]) => <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">{t(title)}</Txt>
+            <Txt variant="small">{t(note)}</Txt>
+          </View>
+          <Switch accessibilityLabel={t(title)} value={notify[kind] === 'on'} trackColor={{ true: colors.primary }}
+            onValueChange={(on) => toggle(kind, on)} />
+        </View>)}
+      {Object.values(notify).includes('denied') && <Notice tone="red"><Txt>{t('reminderDenied')}</Txt></Notice>}
+    </Card>
+    </>}
+    {section === 'language' && <>
+    <Card>
+      <Txt variant="heading">{t('language')}</Txt>
+      <LanguagePicker variant="field" />
+      <SpeakingLanguageChoice />
+    </Card>
+    </>}
+    {section === 'money' && <>
+    {profile && <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <PiggyBank color={colors.onMarigoldSoft} size={24} /><Txt variant="heading">{t('savingsGoal')}</Txt>
+      </View>
+      <Field label={t('goalAmount')} hint={t('goalHint')} value={goal} onChangeText={setGoal} keyboardType="decimal-pad" placeholder="2000" />
+      {goalError && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button label={t('setGoal')} style={{ flex: 2 }} disabled={busy} onPress={() => void storeGoal(goal)} />
+        {profile.goal > 0 && <Button label={t('removeGoal')} variant="secondary" style={{ flex: 1 }} disabled={busy} onPress={() => void storeGoal('')} />}
+      </View>
+      {profile.goal > 0 && <Txt variant="bodyStrong">{t('savingsGoal')}: {formatMoney(profile.goal, language)}</Txt>}
+    </Card>}
+    <MinWageSetting />
+    <Button label={t('team')} icon={Users} variant="secondary" onPress={() => router.push('/team')} />
+    </>}
+    {section === 'help' && <>
+    <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
+    <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
+    <Button label={t('rightsTitle')} icon={Scale} variant="secondary" onPress={() => router.push('/rights')} />
+    {connected && !hasSample && <Card>
+      <Txt variant="heading">{t('addSample')}</Txt>
+      <Txt variant="small">{t('sampleNote')}</Txt>
+      <Button label={t(busy ? 'connecting' : 'addSample')} icon={UserPlus} variant="quick" disabled={busy} onPress={() => void seed()} />
+    </Card>}
+    </>}
   </Screen>;
 }

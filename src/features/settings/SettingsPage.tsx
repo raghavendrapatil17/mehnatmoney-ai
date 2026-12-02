@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { Bell, BookOpen, DatabaseBackup, Landmark, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import { Bell, BookOpen, ChevronLeft, ChevronRight, DatabaseBackup, Landmark, Languages, LifeBuoy, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, UserRound, Users } from 'lucide-react';
 import { Avatar } from '@/components/diary';
 import { useSnackbar } from '@/components/Snackbar';
 import { Input } from '@/components/ui/input';
@@ -26,7 +26,17 @@ import { RecoveryEnter, RecoveryMake } from '@/components/Recovery';
 import { MinWageSetting } from '@/components/MinWage';
 
 /** PRD screen 7: language and delete my data (R12). */
+const groups = [
+  { id: 'account', icon: UserRound, title: 'setAccount', note: 'setAccountNote' },
+  { id: 'privacy', icon: ShieldCheck, title: 'setPrivacy', note: 'setPrivacyNote' },
+  { id: 'notifications', icon: Bell, title: 'setNotify', note: 'setNotifyNote' },
+  { id: 'language', icon: Languages, title: 'setLanguage', note: 'setLanguageNote' },
+  { id: 'money', icon: PiggyBank, title: 'setMoney', note: 'setMoneyNote' },
+  { id: 'help', icon: LifeBuoy, title: 'setHelp', note: 'setHelpNote' },
+] as const;
+
 export function SettingsPage() {
+  const { section } = useParams();
   const { mode, data, busy, leave, addSample, clearDemo, deleteEverything, saveProfile } = useDiary();
   const { language } = useLanguage();
   const snackbar = useSnackbar();
@@ -68,8 +78,36 @@ export function SettingsPage() {
     }
   }
 
-  return <>
+  // Settings as a short list of groups (like WhatsApp); each group opens its own page.
+  if (!section) return <>
     <h1 className="m-0 text-2xl font-bold">{t('settings')}</h1>
+    {profile && <Link to="/profile" className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-foreground no-underline shadow-sm">
+      <Avatar name={profile.name || '?'} size={52} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-xl font-bold">{profile.name || t('profile')}</span>
+        <span className="tabular truncate text-sm text-muted-foreground">{[profile.phone && '+91 ' + profile.phone.slice(0, 5) + ' ' + profile.phone.slice(5), profile.occupation && t('job_' + profile.occupation),
+          t(profile.voice === 'male' ? 'voiceMale' : 'voiceFemale')].filter(Boolean).join(' · ')}</span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+    </Link>}
+    <nav aria-label={t('settings')} className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">
+      {groups.map(({ id, icon: Icon, title, note }) => <Link key={id} to={'/settings/' + id}
+        className="flex min-h-16 items-center gap-3 border-b px-4 py-3 text-foreground no-underline last:border-b-0">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Icon className="size-5" /></span>
+        <span className="flex min-w-0 flex-1 flex-col"><span className="font-bold">{t(title)}</span>
+          <span className="truncate text-sm text-muted-foreground">{t(note)}</span></span>
+        <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+      </Link>)}
+    </nav>
+  </>;
+
+  const group = groups.find((item) => item.id === section);
+  return <>
+    <div className="flex items-center gap-2">
+      <Link to="/settings" aria-label={t('goBack')} className="grid size-11 place-items-center rounded-full text-foreground"><ChevronLeft className="size-6" /></Link>
+      <h1 className="m-0 text-2xl font-bold">{group ? t(group.title) : t('settings')}</h1>
+    </div>
+    {section === 'account' && <>
     {profile && <Card>
       <div className="flex items-center gap-3">
         <Avatar name={profile.name || '?'} size={52} />
@@ -84,6 +122,41 @@ export function SettingsPage() {
       </div>
       <Button asChild variant="outline"><Link to="/profile"><Pencil />{t(profile.name ? 'editProfile' : 'profileTitle')}</Link></Button>
     </Card>}
+    <RecoveryMake />
+    {supabase && <RecoveryEnter warning={mode === 'connected'} />}
+    <Button asChild variant="outline"><Link to="/backup"><DatabaseBackup />{t('backup')}</Link></Button>
+    <Card>
+      <p className="m-0 flex gap-2.5"><ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        <span>{t(mode === 'connected' ? 'connectedNotice' : 'privacy')}</span></p>
+      {mode === 'demo' && supabase && <Button onClick={leave}>{t('connectDiary')}</Button>}
+    </Card>
+    </>}
+    {section === 'privacy' && <>
+    <Button asChild variant="outline"><Link to="/privacy"><ShieldCheck />{t('privacyTitle')}</Link></Button>
+    <Card className="border-destructive/30 bg-destructive-soft">
+      <CardTitle>{t(mode === 'connected' ? 'deleteAccount' : 'clear')}</CardTitle>
+      {!confirming ? <Button variant="destructive" disabled={busy} onClick={() => setConfirming(true)}>
+        <Trash2 />{t(mode === 'connected' ? 'deleteAccount' : 'clear')}
+      </Button> : <>
+        <Alert variant="destructive">{t(mode === 'connected' ? 'confirmDeleteAccount' : 'confirmClear')}</Alert>
+        <ConfirmActions busy={busy} destructive confirmLabel={t(mode === 'connected' ? 'deleteAccount' : 'clear')}
+          onConfirm={() => void erase()} onCancel={() => setConfirming(false)} />
+      </>}
+    </Card>
+    </>}
+    {section === 'notifications' && <>
+    <Card>
+      <p className="m-0 flex gap-2.5"><Bell aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        <span><strong>{t('reminder')}</strong><br />{t('reminderWeb')}</span></p>
+    </Card>
+    </>}
+    {section === 'language' && <>
+    <Card>
+      <div className="flex flex-col gap-2"><span className="text-lg font-bold">{t('language')}</span><LanguageSwitch /></div>
+      <SpeakingLanguageChoice />
+    </Card>
+    </>}
+    {section === 'money' && <>
     {profile && <Card id="goal" className="scroll-mt-4">
       <CardTitle className="flex items-center gap-2"><PiggyBank aria-hidden="true" className="size-6 text-on-marigold-soft" />{t('savingsGoal')}</CardTitle>
       <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void storeGoal(goal); }}>
@@ -100,29 +173,13 @@ export function SettingsPage() {
       </form>
     </Card>}
     <MinWageSetting />
-    <RecoveryMake />
-    {supabase && <RecoveryEnter warning={mode === 'connected'} />}
+    <Button asChild variant="outline"><Link to="/team"><Users />{t('team')}</Link></Button>
+    </>}
+    {section === 'help' && <>
     <Button asChild variant="outline"><Link to="/guide"><BookOpen />{t('featureGuide')}</Link></Button>
+    <Button variant="outline" onClick={() => { resetGuide(); navigate('/'); }}><BookOpen />{t('showGuide')}</Button>
     <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>
     <Button asChild variant="outline"><Link to="/rights"><Scale />{t('rightsTitle')}</Link></Button>
-    <Button asChild variant="outline"><Link to="/team"><Users />{t('team')}</Link></Button>
-    <Button asChild variant="outline"><Link to="/backup"><DatabaseBackup />{t('backup')}</Link></Button>
-    <Button asChild variant="outline"><Link to="/privacy"><ShieldCheck />{t('privacyTitle')}</Link></Button>
-    <Card>
-      <p className="m-0 flex gap-2.5"><Bell aria-hidden="true" className="size-6 shrink-0 text-primary" />
-        <span><strong>{t('reminder')}</strong><br />{t('reminderWeb')}</span></p>
-    </Card>
-    <Card>
-      <div className="flex flex-col gap-2"><span className="text-lg font-bold">{t('language')}</span><LanguageSwitch /></div>
-      <SpeakingLanguageChoice />
-    </Card>
-    <Card>
-      <p className="m-0 flex gap-2.5"><ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />
-        <span>{t(mode === 'connected' ? 'connectedNotice' : 'privacy')}</span></p>
-      {mode === 'demo' && supabase && <Button onClick={leave}>{t('connectDiary')}</Button>}
-      <Button variant="outline" onClick={() => { resetGuide(); navigate('/'); }}><BookOpen />{t('showGuide')}</Button>
-    </Card>
-
     {mode === 'connected' && !hasSample && <Card>
       <CardTitle>{t('addSample')}</CardTitle>
       <p className="m-0">{t('sampleNote')}</p>
@@ -130,16 +187,6 @@ export function SettingsPage() {
         <UserPlus />{t(busy ? 'connecting' : 'addSample')}
       </Button>
     </Card>}
-
-    <Card className="border-destructive/30 bg-destructive-soft">
-      <CardTitle>{t(mode === 'connected' ? 'deleteAccount' : 'clear')}</CardTitle>
-      {!confirming ? <Button variant="destructive" disabled={busy} onClick={() => setConfirming(true)}>
-        <Trash2 />{t(mode === 'connected' ? 'deleteAccount' : 'clear')}
-      </Button> : <>
-        <Alert variant="destructive">{t(mode === 'connected' ? 'confirmDeleteAccount' : 'confirmClear')}</Alert>
-        <ConfirmActions busy={busy} destructive confirmLabel={t(mode === 'connected' ? 'deleteAccount' : 'clear')}
-          onConfirm={() => void erase()} onCancel={() => setConfirming(false)} />
-      </>}
-    </Card>
+    </>}
   </>;
 }

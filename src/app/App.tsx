@@ -62,6 +62,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="compare" element={<ComparePage />} />
               <Route path="summary" element={<SummaryPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/:section" element={<SettingsPage />} />
               <Route path="spend" element={<SpendPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="profile" element={<ProfilePage />} />
