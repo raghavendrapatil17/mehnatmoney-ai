@@ -20,7 +20,7 @@ test('R1 consent comes first, in the chosen language, and gates the saved diary'
   await expect(page.getByText(/phone’s speech service/)).toBeVisible();
   const start = page.getByRole('button', { name: 'Start saved diary' });
   await expect(start).toBeDisabled();
-  await page.getByRole('checkbox', { name: 'I understand and agree' }).click();
+  await page.getByRole('checkbox', { name: 'I have read the privacy notice and agree' }).click();
   // The saved diary is for adults (DPDP Act): both boxes are needed.
   await expect(start).toBeDisabled();
   await page.getByRole('checkbox', { name: 'I am 18 years or older' }).click();
@@ -557,8 +557,8 @@ test('TOAST a saved entry shows a pop-up that closes by itself', async ({ page }
 test('INTRO first launch explains the app in four slides, then shows language and consent', async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem('intro-seen'));
   await page.goto('/?lang=en');
-  await expect(page.getByRole('heading', { name: 'Your wage diary, by voice' })).toBeVisible();
-  for (const title of ['Know who owes you', 'Your money, your plan', 'Private and safe']) {
+  await expect(page.getByRole('heading', { name: 'Record your work by speaking' })).toBeVisible();
+  for (const title of ['See exactly what you are owed', 'Plan your money', 'Private by design']) {
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
   }
@@ -573,9 +573,9 @@ test('LANG the start screen offers seven languages and switches the whole app', 
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await page.getByRole('button', { name: 'தமிழ்', exact: true }).click();
-  await expect(page.getByText('உங்கள் உழைப்பு. உங்கள் பணம். உங்கள் குரல்.')).toBeVisible();
+  await expect(page.getByText('உங்கள் உழைப்பு. உங்கள் கூலி. உங்கள் குரல்.')).toBeVisible();
   await page.getByRole('button', { name: 'বাংলা', exact: true }).click();
-  await expect(page.getByText('আপনার পরিশ্রম। আপনার টাকা। আপনার কণ্ঠ।')).toBeVisible();
+  await expect(page.getByText('আপনার শ্রম। আপনার মজুরি। আপনার কণ্ঠ।')).toBeVisible();
 });
 
 test('MONEY-TAB and GUIDE the Money tab replaces Settings in the bar; the guide explains every feature', async ({ page }) => {

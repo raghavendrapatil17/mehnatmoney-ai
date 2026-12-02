@@ -261,3 +261,29 @@ ${printCss}</style></head><body>
 <p style="margin:10px 0 0"><b>${escape(t('reportPending'))}:</b> ${money(r.pendingAll)}</p>
 <footer>${escape(t('statementFooter'))}</footer></body></html>`;
 }
+
+/**
+ * The monthly share picture's content, as text ready to draw (web canvas) or lay out (Android card): header, the
+ * earned total with days, received and pending, three tiles, one row per employer, and a footer with the date.
+ */
+export function shareCard(data: DiaryData, month: string, language: Language, today: string) {
+  const money = (paise: number) => formatMoney(paise, language);
+  const report = monthlyReport(data, month);
+  const deducted = report.employers.reduce((sum, row) => sum + row.deducted, 0);
+  const advances = data.entries.filter((entry) => !entry.voided && entry.kind === 'advance' && entry.day.startsWith(month))
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  return {
+    brand: t('brand'), month: formatMonth(month, language), worker: data.profile.name.trim(),
+    headline: t('totalEarned'), amount: money(report.earned), days: t('daysCount', { count: report.days }),
+    received: money(report.received) + ' ' + t('received'), pending: money(report.pendingAll) + ' ' + t('pendingShort'),
+    progress: report.earned ? Math.min(100, Math.round(report.received * 100 / report.earned)) : 0,
+    tiles: [{ label: t('advances'), value: money(advances) }, { label: t('deductions'), value: money(deducted) }, { label: t('expense'), value: money(report.spent) }],
+    rows: report.employers.slice(0, 6).map((row) => ({
+      name: row.employer.name, detail: t('daysCount', { count: row.days }) + ' · ' + money(row.earned),
+      pending: row.pending > 0 ? money(row.pending) + ' ' + t('pendingShort') : '✓',
+    })),
+    more: Math.max(0, report.employers.length - 6),
+    footer: t('shareFooter') + ' · ' + formatDay(today, language, '0001-01-01'),
+  };
+}
+export type ShareCard = ReturnType<typeof shareCard>;

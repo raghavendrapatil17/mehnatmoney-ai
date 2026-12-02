@@ -90,3 +90,23 @@ test('REPORT-01 the monthly report adds up wages, payments, cuts, spending and s
   assert.match(html, /Monthly report · November 2026/);
   assert.match(html, /Saved \(received − spent\): ₹900/);
 });
+
+test('SHARE-01 the share picture shows the month, earned, received, pending, tiles and one row per employer', async () => {
+  const { shareCard } = await import('../packages/core/src/insights.ts');
+  const { demoDiaryData, sampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const { setupI18n } = await import('../packages/core/src/i18n.ts');
+  await setupI18n('en');
+  const entries = [
+    { id: '1', employerId: 'suresh', kind: 'work', day: '2026-11-03', amount: 80000 },
+    { id: '2', employerId: 'suresh', kind: 'payment', day: '2026-11-04', amount: 50000 },
+    { id: '3', employerId: 'ramesh', kind: 'work', day: '2026-11-05', amount: 60000 },
+  ];
+  const card = shareCard(demoDiaryData(sampleEmployers, entries), '2026-11', 'en', '2026-11-26');
+  assert.equal(card.month, 'November 2026');
+  assert.equal(card.amount, '₹1,400');
+  assert.equal(card.received, '₹500 Received');
+  assert.equal(card.pending, '₹900 pending');
+  assert.equal(card.progress, 36);
+  assert.deepEqual(card.rows.map((row) => row.pending), ['₹300 pending', '₹600 pending']);
+  assert.match(card.footer, /26 November 2026$/);
+});

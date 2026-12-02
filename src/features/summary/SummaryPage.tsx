@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, MessageCircle, Scale, Share2, Wallet } from 'lucide-react';
 import { sharePicture, summaryPicture } from '@/lib/shareImage';
+import { shareCard } from '@core/insights';
 import { useSnackbar } from '@/components/Snackbar';
 import { categoryStyle } from '@/components/categories';
 import { spendingSummary } from '@core/money';
@@ -38,13 +39,8 @@ export function SummaryPage() {
   const text = summaryText(language, month, summary, data.employers, data.balances);
 
   async function sendPicture() {
-    const lines = summary.rows.flatMap((row) => {
-      const employer = data!.employers.find((item) => item.id === row.employerId);
-      return employer ? [t('shareRow', { employer: employer.name, days: row.days, earned: money(row.earned), received: money(row.received + row.advances) })] : [];
-    });
     try {
-      const blob = await summaryPicture({ brand: t('brand'), month: formatMonth(month, language), headline: t('earnedAmount'),
-        amount: money(summary.total.earned), lines: [...lines, t('pendingNow') + ': ' + money(pending)], footer: t('shareFooter') });
+      const blob = await summaryPicture(shareCard(data!, month, language, todayInKolkata()));
       await sharePicture(blob, text);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;

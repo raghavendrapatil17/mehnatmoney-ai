@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Share2, Wallet } from 'lucide-react-native';
 import { useRef, type ComponentRef } from 'react';
 import { captureRef } from 'react-native-view-shot';
+import { shareCard } from '@core/insights.ts';
+import { ShareCardView } from '@/components/share-card';
 import * as Sharing from 'expo-sharing';
 import { Logo } from '@/components/logo';
 import { useSnackbar } from '@/components/snackbar';
@@ -97,7 +99,7 @@ export default function Summary() {
       </Pressable>
     </View>} />
 
-    <View ref={card} collapsable={false} style={{ gap: 10, backgroundColor: colors.ground }}>
+    <View style={{ gap: 10, backgroundColor: colors.ground }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Logo size={32} /><Txt variant="bodyStrong" style={{ color: colors.primary, flex: 1 }}>{t('brand')}</Txt>
       <Txt variant="bodyStrong">{formatMonth(month, language)}</Txt>
@@ -151,6 +153,8 @@ export default function Summary() {
       </Card>;
     })}
 
+    {/* The picture that is shared, shown as a preview and captured on Share. */}
+    <ShareCardView ref={card} card={shareCard(data, month, language, todayInKolkata())} />
     <Button label={t('shareImage')} icon={ImageIcon} variant="whatsapp" onPress={() => void sendPicture()} />
     <Button label={t('share')} icon={Share2} variant="secondary" onPress={() => void send()} />
   </Screen>;

@@ -1,13 +1,16 @@
 // The monthly summary as a picture for WhatsApp: drawn on a canvas from the same text the text share uses.
 import { whatsappLink } from '@core/share';
+import type { ShareCard } from '@core/insights';
 
-export type SummaryPicture = { brand: string; month: string; headline: string; amount: string; lines: string[]; footer: string };
-
-/** Draws a 1080-wide card: red logo, month, the big amount, one line per employer, and the footer. */
-export async function summaryPicture(card: SummaryPicture): Promise<Blob> {
+/**
+ * Draws the monthly card (1080 wide): logo, name and month; the green panel with the total, days, a received bar,
+ * received and pending; three tiles; one row per employer; and the footer with the date.
+ */
+export async function summaryPicture(card: ShareCard): Promise<Blob> {
   const width = 1080;
-  const lineHeight = 52;
-  const height = 520 + card.lines.length * lineHeight + 120;
+  const pad = 64;
+  const rowHeight = 112;
+  const height = 806 + (card.rows.length ? card.rows.length * rowHeight + 24 : 0) + (card.more ? 56 : 0) + 130;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -15,45 +18,69 @@ export async function summaryPicture(card: SummaryPicture): Promise<Blob> {
   if (!ctx) throw new Error('No canvas');
   await document.fonts?.ready;
   const font = (size: number, weight = 600) => `${weight} ${size}px Hind, "Noto Sans Devanagari", "Noto Sans Kannada", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", sans-serif`;
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+  };
+  const text = (value: string, x: number, y: number, size: number, weight: number, color: string, align: CanvasTextAlign = 'left', max?: number) => {
+    ctx.fillStyle = color;
+    ctx.font = font(size, weight);
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y, max);
+  };
 
   ctx.fillStyle = '#F4F6F3';
   ctx.fillRect(0, 0, width, height);
-  // Logo: white rupee on red.
-  ctx.fillStyle = '#C62828';
-  ctx.beginPath();
-  ctx.roundRect(64, 56, 96, 96, 22);
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = font(64, 700);
-  ctx.textAlign = 'center';
-  ctx.fillText('₹', 112, 128);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#0E5A3A';
-  ctx.font = font(44, 700);
-  ctx.fillText(card.brand, 188, 104);
-  ctx.fillStyle = '#56665D';
-  ctx.font = font(34, 500);
-  ctx.fillText(card.month, 188, 146);
 
-  // The green panel with the headline amount.
-  ctx.fillStyle = '#0E5A3A';
-  ctx.beginPath();
-  ctx.roundRect(64, 196, width - 128, 236, 36);
-  ctx.fill();
-  ctx.fillStyle = '#CFE6D9';
-  ctx.font = font(36, 600);
-  ctx.fillText(card.headline, 112, 262);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = font(104, 700);
-  ctx.fillText(card.amount, 112, 386);
+  // Header: logo, brand and name, month on the right.
+  box(pad, 56, 104, 104, 26, '#C62828');
+  text('₹', pad + 52, 136, 70, 700, '#FFFFFF', 'center');
+  text(card.brand, pad + 132, 100, 44, 700, '#0E5A3A', 'left', 520);
+  if (card.worker) text(card.worker, pad + 132, 148, 32, 500, '#3D4A43', 'left', 520);
+  text(card.month, width - pad, 112, 40, 700, '#14231B', 'right');
 
-  ctx.fillStyle = '#14231B';
-  ctx.font = font(34, 500);
-  card.lines.forEach((line, index) => ctx.fillText(line, 72, 500 + index * lineHeight, width - 144));
-  ctx.fillStyle = '#56665D';
-  ctx.font = font(26, 500);
-  ctx.fillText(card.footer, 72, height - 56, width - 144);
+  // Green panel.
+  box(pad, 200, width - pad * 2, 380, 44, '#0E5A3A');
+  text(card.headline, pad + 48, 276, 36, 600, '#CFE6D9');
+  text(card.amount, pad + 48, 400, 120, 700, '#FFFFFF', 'left', 640);
+  text(card.days, width - pad - 48, 400, 34, 500, '#CFE6D9', 'right');
+  box(pad + 48, 446, width - pad * 2 - 96, 22, 11, 'rgba(255,255,255,0.18)');
+  if (card.progress) box(pad + 48, 446, Math.max(22, (width - pad * 2 - 96) * card.progress / 100), 22, 11, '#F2A516');
+  text(card.received, pad + 48, 530, 36, 600, '#FFFFFF', 'left', 440);
+  text(card.pending, width - pad - 48, 530, 36, 600, '#FFFFFF', 'right', 440);
 
+  // Three tiles.
+  const tileWidth = (width - pad * 2 - 48) / 3;
+  card.tiles.forEach((tile, index) => {
+    const x = pad + index * (tileWidth + 24);
+    box(x, 616, tileWidth, 150, 28, '#FFFFFF');
+    text(tile.label, x + 28, 672, 28, 600, '#56665D', 'left', tileWidth - 56);
+    text(tile.value, x + 28, 732, 40, 700, '#14231B', 'left', tileWidth - 56);
+  });
+
+  // One row per employer.
+  let y = 806;
+  if (card.rows.length) {
+    box(pad, y, width - pad * 2, card.rows.length * rowHeight + 24, 32, '#FFFFFF');
+    card.rows.forEach((row, index) => {
+      const top = y + 12 + index * rowHeight;
+      if (index) {
+        ctx.fillStyle = '#E1E8E3';
+        ctx.fillRect(pad + 32, top, width - pad * 2 - 64, 2);
+      }
+      box(pad + 32, top + 22, 68, 68, 34, '#E3F1E8');
+      text(Array.from(row.name.trim())[0] ?? '?', pad + 66, top + 70, 34, 700, '#0E5A3A', 'center');
+      text(row.name, pad + 124, top + 54, 36, 700, '#14231B', 'left', 480);
+      text(row.detail, pad + 124, top + 94, 28, 500, '#56665D', 'left', 480);
+      text(row.pending, width - pad - 32, top + 70, 32, 700, row.pending === '✓' ? '#067647' : '#B42318', 'right', 340);
+    });
+    y += card.rows.length * rowHeight + 24;
+  }
+  if (card.more) text('+' + card.more, pad + 32, y + 44, 30, 600, '#56665D');
+
+  text(card.footer, width / 2, height - 56, 26, 500, '#56665D', 'center', width - pad * 2);
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No image'))), 'image/png'));
 }
 
