@@ -9,7 +9,7 @@ import type { CrewAttendance, CrewData, CrewEntry, CrewMember } from './crew.ts'
 import type { Language } from './format.ts';
 import {
   SAMPLE_DAILY_RATE, emptyProfile, sampleEntriesFor, type Attendance, type Balance, type DiaryData, type DueDay, type Employer,
-  type Entry, type ExpenseCategory, type Profile, type VoicePreference, type WorkDetails,
+  type Entry, type ExpenseCategory, type NoWorkReason, type Profile, type VoicePreference, type WorkDetails,
 } from './demoLedger.ts';
 
 /** Bump when the consent text changes, so existing users see it again. */
@@ -96,10 +96,10 @@ export async function recordConsent(session: Session, language: Language) {
 
 export async function loadDiary(): Promise<DiaryData> {
   const common = 'id,employer_id,command_id,created_at,voided_at,';
-  const [employers, work, payments, deductions, statements, balances, dues, expenses, profile] = await Promise.all([
+  const [employers, work, payments, deductions, statements, balances, dues, expenses, profile, noWork] = await Promise.all([
     allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null;
-      wage_period: 'day' | 'week' | 'month'; advance_cut_paise: number | null }>(
-      'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at,wage_period,advance_cut_paise'),
+      wage_period: 'day' | 'week' | 'month'; advance_cut_paise: number | null; phone: string | null }>(
+      'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at,wage_period,advance_cut_paise,phone'),
     allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number;
       pay_basis: 'day' | 'piece' | 'hour'; units_x10: number | null; unit_rate_paise: number | null }>(
       'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise,pay_basis,units_x10,unit_rate_paise'),
@@ -113,9 +113,11 @@ export async function loadDiary(): Promise<DiaryData> {
       'employer_balances', 'employer_id,pending_paise,advance_held_paise', 'employer_id'),
     allRows<{ work_log_id: string; employer_id: string; work_date: string; earned_paise: number; due_paise: number }>(
       'work_log_dues', 'work_log_id,employer_id,work_date,earned_paise,due_paise', 'work_log_id'),
-    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory }>(
-      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category'),
+    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory; flow: 'in' | 'out' }>(
+      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow'),
     loadProfile(),
+    // Older databases without the table still load the diary.
+    allRows<{ day: string; reason: NoWorkReason; voided_at: string | null }>('no_work_days', 'day,reason,voided_at', 'day').catch(() => []),
   ]);
 
   function entry(row: Row, kind: Entry['kind'], day: string, amount: number): Entry & { createdAt: string } {
@@ -127,10 +129,12 @@ export async function loadDiary(): Promise<DiaryData> {
 
   return {
     profile,
+    noWork: noWork.filter((row) => !row.voided_at).map(({ day, reason }) => ({ day, reason })),
     employers: employers.sort((a, b) => a.name.localeCompare(b.name)).map((row): Employer => ({
       id: row.id, name: row.name, rate: row.default_daily_rate_paise ?? 0,
       opening: row.opening_balance_paise, archived: Boolean(row.archived_at),
       period: row.wage_period ?? 'day', advanceCut: row.advance_cut_paise ? Number(row.advance_cut_paise) : undefined,
+      phone: row.phone ?? undefined,
     })),
     entries: [
       ...work.map((row) => ({
@@ -142,7 +146,7 @@ export async function loadDiary(): Promise<DiaryData> {
       ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
       ...statements.map((row) => entry(row, 'statement', row.period_start, row.stated_earnings_paise)),
       ...expenses.map((row) => ({
-        ...entry({ ...row, employer_id: '' }, 'expense', row.expense_date, Number(row.amount_paise)), category: row.category,
+        ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'income' : 'expense', row.expense_date, Number(row.amount_paise)), category: row.category,
       })),
     ].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
     balances: Object.fromEntries(balances.map((row): [string, Balance] =>
@@ -158,6 +162,7 @@ export async function saveEmployer(employer: Employer) {
   const { error } = await client().from('employers').upsert({
     id: employer.id, name: employer.name, default_daily_rate_paise: employer.rate || null,
     opening_balance_paise: employer.opening, wage_period: employer.period ?? 'day', advance_cut_paise: employer.advanceCut || null,
+    phone: employer.phone || null,
   }, { onConflict: 'id', ignoreDuplicates: true });
   if (error) throw error;
 }
@@ -200,7 +205,8 @@ function entryArgs(entry: EntryDraft) {
       data = { p_intent: 'RECORD_DEDUCTION', p_deduction: { employer_id, deduction_date: date, amount_paise } };
       break;
     case 'expense':
-      data = { p_intent: 'RECORD_EXPENSE', p_expense: {
+    case 'income':
+      data = { p_intent: kind === 'income' ? 'RECORD_INCOME' : 'RECORD_EXPENSE', p_expense: {
         expense_date: date, category: entry.category ?? 'other', amount_paise,
       } };
       break;
@@ -418,4 +424,23 @@ export async function answerEmployerCheck(token: string, answer: 'correct' | 'no
   const { data, error } = await client().rpc('answer_employer_check', { p_token: token, p_answer: answer, p_note: note.trim().slice(0, 300) || null });
   if (error) throw error;
   return Boolean(data);
+}
+
+// ---------- Employer phone and no-work days ----------
+
+/** Sets or clears an employer's mobile number (10 digits). It is not money and does not change any balance. */
+export async function saveEmployerPhone(employerId: string, phone: string | null) {
+  const { error } = await client().from('employers').update({ phone: phone || null }).eq('id', employerId);
+  if (error) throw error;
+}
+
+/** Marks a day as having no work. Not a money record; it can be cancelled with clearNoWork. */
+export async function saveNoWork(day: string, reason: NoWorkReason) {
+  const { error } = await client().from('no_work_days').insert({ day, reason });
+  if (error) throw error;
+}
+
+export async function clearNoWork(day: string) {
+  const { error } = await client().from('no_work_days').update({ voided_at: new Date().toISOString() }).eq('day', day).is('voided_at', null);
+  if (error) throw error;
 }

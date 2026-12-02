@@ -52,7 +52,7 @@ export function CalendarPage() {
         {weekdays.map((name, index) => <span key={index} aria-hidden="true" className="text-xs font-bold text-muted-foreground">{name}</span>)}
         {Array.from({ length: lead }, (_, index) => <span key={'lead' + index} />)}
         {days.map((day) => {
-          const label = [String(Number(day.day.slice(8))), day.attendance ? t(day.attendance) : t('notRecorded'),
+          const label = [String(Number(day.day.slice(8))), day.attendance ? t(day.attendance) : day.noWork ? t('noWork') + ' · ' + t('noWork' + day.noWork[0].toUpperCase() + day.noWork.slice(1)) : t('notRecorded'),
             day.unpaid ? t('unpaidDay') : '', day.paid ? t('paidDay') : ''].filter(Boolean).join(', ');
           // Tapping a day opens the entry form for that date; it is still reviewed and confirmed.
           return <button key={day.day} type="button" role="listitem" aria-label={label} title={label} disabled={day.day > today}
@@ -63,6 +63,7 @@ export function CalendarPage() {
             {Number(day.day.slice(8))}
             {day.unpaid && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-brand ring-1 ring-white" />}
             {day.paid && <span aria-hidden="true" className="absolute bottom-0.5 text-[10px] leading-none">₹</span>}
+            {!day.attendance && day.noWork && <span aria-hidden="true" className="absolute bottom-0.5 text-[11px] leading-none">{({ rain: '🌧', festival: '🎉', sick: '🤒', none: '—' })[day.noWork]}</span>}
           </button>;
         })}
       </div>
@@ -73,6 +74,7 @@ export function CalendarPage() {
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-3.5 rounded bg-muted" />{t('absent')}</li>
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-brand" />{t('unpaidDay')}</li>
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="font-bold">₹</span>{t('paidDay')}</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true">🌧 🎉 🤒</span>{t('noWork')}</li>
       </ul>
     </section>
     <div className="flex gap-2.5">

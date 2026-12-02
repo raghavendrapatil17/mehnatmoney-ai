@@ -39,7 +39,7 @@ export default function Money() {
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const week = weekSummary(data.entries, today);
   const reportMonths = [0, 1, 2].map((back) => shiftMonth(month, -back));
-  const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
+  const recent = data.entries.filter((entry) => (entry.kind === 'expense' || entry.kind === 'income') && !entry.voided).slice(-8).reverse();
 
   return <Screen>
     <TopBar title={t('moneyTab')} />
@@ -55,6 +55,8 @@ export default function Money() {
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button stacked variant="quick" icon={Wallet} label={t('spendButton')} style={{ flex: 1 }} onPress={() => router.push('/spend')} />
+        <Button stacked variant="quick" icon={HandCoins} label={t('addMoney')} style={{ flex: 1 }}
+          onPress={() => router.push({ pathname: '/spend', params: { income: '1' } })} />
         <Button stacked variant="quick" icon={MessageCircleQuestion} label={t('askMoney')} style={{ flex: 1 }}
           onPress={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)} />
       </View>
@@ -147,10 +149,10 @@ export default function Money() {
         return <View key={entry.id} style={[styles.row, index < recent.length - 1 && styles.rowLine]}>
           <View style={[styles.round, { backgroundColor: style.bg }]}><style.icon color={style.fg} size={18} /></View>
           <View style={{ flex: 1 }}>
-            <Txt variant="bodyStrong">{t('cat_' + (entry.category ?? 'other'))}</Txt>
+            <Txt variant="bodyStrong">{entry.kind === 'income' ? t('income') + ' · ' + t(entry.category === 'family' ? 'incomeFamily' : 'incomeOther') : t('cat_' + (entry.category ?? 'other'))}</Txt>
             <Txt variant="small">{formatDay(entry.day, language, today)}{entry.sample ? ' · ' + t('sample') : ''}</Txt>
           </View>
-          <Txt variant="bodyStrong">− {money(entry.amount)}</Txt>
+          <Txt variant="bodyStrong" style={entry.kind === 'income' ? { color: colors.settled } : undefined}>{entry.kind === 'income' ? '+ ' : '− '}{money(entry.amount)}</Txt>
         </View>;
       })}
     </Card>}

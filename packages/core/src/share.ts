@@ -24,6 +24,7 @@ export function summaryText(language: Language, month: string, summary: { rows: 
 }
 
 /** Opens WhatsApp with the text ready to send; the worker picks the chat. */
-export function whatsappLink(text: string) {
-  return 'https://wa.me/?text=' + encodeURIComponent(text);
+export function whatsappLink(text: string, phone?: string) {
+  // With the employer's 10-digit number, WhatsApp opens their chat directly.
+  return 'https://wa.me/' + (phone && /^[6-9]\d{9}$/.test(phone) ? '91' + phone : '') + '?text=' + encodeURIComponent(text);
 }

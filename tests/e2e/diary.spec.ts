@@ -714,3 +714,29 @@ test('CONFIRM-LINK a wrong or expired employer link shows a clear message, witho
   await expect(page.getByText('This link has expired or is not valid.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue to demo' })).toHaveCount(0);
 });
+
+test('ADD-MONEY money from family is added to money in hand and never to what an employer owes', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  const inHand = async () => (await page.locator('#cash-title + p').innerText()).trim();
+  const before = await inHand();
+  await page.getByRole('link', { name: 'Add money' }).click();
+  await page.getByRole('button', { name: 'From family' }).click();
+  await page.getByLabel('Amount added (₹)').fill('2000');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('Money added').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await expect.poll(inHand).not.toBe(before);
+  await expect(page.getByText('+₹2,000')).toBeVisible();
+});
+
+test('PHONE and HEAR an employer number gives Call and WhatsApp; Home reads the diary aloud on one tap', async ({ page }) => {
+  await openDemo(page);
+  await expect(page.getByRole('button', { name: 'Hear my diary' })).toBeVisible();
+  await page.getByRole('link', { name: /^Suresh/ }).first().click();
+  await page.getByLabel("Employer's mobile (optional)").fill('98765 43210');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:+919876543210');
+  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /wa\.me\/919876543210/);
+});

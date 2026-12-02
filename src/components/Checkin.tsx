@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Check, Mic, Moon } from 'lucide-react';
+import { useDiary } from '@/app/diary';
+import { noWorkReasons } from '@core/demoLedger';
 import { Button } from '@/components/ui/button';
 import type { DiaryData } from '@core/demoLedger';
 import { checkinChoices, checkinDrafts } from '@core/draft';
@@ -20,7 +22,7 @@ export function checkinDue(data: DiaryData, today: string) {
   } catch {
     // Storage blocked: show it.
   }
-  return !data.entries.some((entry) => entry.kind === 'work' && !entry.voided && entry.day === today);
+  return !data.entries.some((entry) => entry.kind === 'work' && !entry.voided && entry.day === today) && !data.noWork?.some((item) => item.day === today);
 }
 
 /** Item 4: "Did you work today?" One tap per employer (like their last day), then the usual Confirm screen. */
@@ -29,6 +31,8 @@ export function CheckinCard({ data, today, language, onDone }: { data: DiaryData
   const choices = checkinChoices(data.entries, data.employers, today);
   const [picked, setPicked] = useState(() => new Set(choices.map((entry) => entry.id)));
   const name = (id: string) => data.employers.find((employer) => employer.id === id)?.name ?? '';
+  const { markNoWork, busy } = useDiary();
+  const [asking, setAsking] = useState(false);
   const none = () => {
     try {
       localStorage.setItem(key(today), '1');
@@ -62,7 +66,15 @@ export function CheckinCard({ data, today, language, onDone }: { data: DiaryData
     </div>}
     <div className="grid grid-cols-2 gap-2">
       <Button asChild variant="mic"><Link to="/voice"><Mic />{t('speakEntry')}</Link></Button>
-      <Button variant="outline" onClick={none}>{t('checkinNone')}</Button>
+      <Button variant="outline" onClick={() => setAsking(true)}>{t('checkinNone')}</Button>
     </div>
+    {asking && <div className="flex flex-col gap-2">
+      <p className="m-0 font-semibold">{t('noWorkReason')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {noWorkReasons.map((reason) => <Button key={reason} variant="outline" disabled={busy}
+          onClick={() => void markNoWork(today, reason).then((saved) => { if (saved) none(); })}>
+          {t('noWork' + reason[0].toUpperCase() + reason.slice(1))}</Button>)}
+      </div>
+    </div>}
   </section>;
 }

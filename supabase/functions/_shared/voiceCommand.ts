@@ -5,7 +5,7 @@ const intents = [
   'RECORD_DEDUCTION', 'RECORD_STATEMENT', 'GET_PENDING', 'GET_EARNINGS', 'CHECK_DISCREPANCY',
   'UNDO_LAST', 'CANCEL', 'CLARIFY', 'UNKNOWN',
   // The worker's own spending, and "how much money do I have?" (answered by the app from saved records).
-  'RECORD_EXPENSE', 'GET_CASH',
+  'RECORD_EXPENSE', 'GET_CASH', 'RECORD_INCOME',
   // "How was my week?": answered by the app from saved records.
   'GET_WEEK',
   // A question about wage rights, answered from checked law text (never written by the AI).

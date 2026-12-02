@@ -38,7 +38,7 @@ export function MoneyPage() {
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const week = weekSummary(data.entries, today);
   const reportMonths = [0, 1, 2, 3, 4, 5].map((back) => shiftMonth(month, -back));
-  const recent = data.entries.filter((entry) => entry.kind === 'expense' && !entry.voided).slice(-8).reverse();
+  const recent = data.entries.filter((entry) => (entry.kind === 'expense' || entry.kind === 'income') && !entry.voided).slice(-8).reverse();
 
   return <>
     <h1 className="m-0 text-2xl font-bold">{t('moneyTab')}</h1>
@@ -52,8 +52,9 @@ export function MoneyPage() {
           <p className="tabular m-0 text-sm text-muted-foreground">{t('moneyInHandNote', { received: money(cash.received), spent: money(cash.spent) })}</p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Button asChild variant="quick" className={quick}><Link to="/spend"><Wallet />{t('spendButton')}</Link></Button>
+        <Button asChild variant="quick" className={quick}><Link to="/spend" state={{ income: true }}><HandCoins />{t('addMoney')}</Link></Button>
         <Button variant="quick" className={quick} onClick={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)}>
           <MessageCircleQuestion />{t('askMoney')}</Button>
       </div>
@@ -141,10 +142,10 @@ export function MoneyPage() {
         return <li key={entry.id} className="flex items-center gap-3 border-b py-2.5 last:border-0">
           <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full', style.tone)}><style.icon className="size-4.5" /></span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">{t('cat_' + (entry.category ?? 'other'))}</span>
+            <span className="font-semibold">{entry.kind === 'income' ? t('income') + ' · ' + t(entry.category === 'family' ? 'incomeFamily' : 'incomeOther') : t('cat_' + (entry.category ?? 'other'))}</span>
             <span className="text-sm text-muted-foreground">{formatDay(entry.day, language, today)}{entry.sample ? ' · ' + t('sample') : ''}</span>
           </span>
-          <span className="tabular font-bold">−{money(entry.amount)}</span>
+          <span className={cn('tabular font-bold', entry.kind === 'income' && 'text-settled')}>{entry.kind === 'income' ? '+' : '−'}{money(entry.amount)}</span>
         </li>;
       })}</ul>
     </section>}

@@ -56,7 +56,7 @@ export default function CalendarScreen() {
         {week.map((day, index) => {
           if (!day) return <View key={'blank' + index} style={styles.cellBox} />;
           const tone = day.attendance ? cell[day.attendance] : { bg: colors.ground, fg: colors.inkSoft };
-          const label = [String(Number(day.day.slice(8))), day.attendance ? t(day.attendance) : t('notRecorded'),
+          const label = [String(Number(day.day.slice(8))), day.attendance ? t(day.attendance) : day.noWork ? t('noWork') + ' · ' + t('noWork' + day.noWork[0].toUpperCase() + day.noWork.slice(1)) : t('notRecorded'),
             day.unpaid ? t('unpaidDay') : '', day.paid ? t('paidDay') : ''].filter(Boolean).join(', ');
           const future = day.day > today;
           // Tapping a day opens the entry form for that date; it is still reviewed and confirmed.
@@ -67,6 +67,7 @@ export default function CalendarScreen() {
               <Text style={[styles.dayText, { color: tone.fg }]}>{Number(day.day.slice(8))}</Text>
               {day.unpaid && <View style={styles.dot} />}
               {day.paid && <Text style={[styles.rupee, { color: tone.fg }]}>₹</Text>}
+              {!day.attendance && day.noWork && <Text style={styles.rupee}>{({ rain: '🌧', festival: '🎉', sick: '🤒', none: '—' })[day.noWork]}</Text>}
             </View>}
           </Pressable>;
         })}
@@ -78,6 +79,7 @@ export default function CalendarScreen() {
         <View style={styles.legendItem}><View style={[styles.swatch, { backgroundColor: colors.brand, borderRadius: 6, width: 10, height: 10 }]} />
           <Txt variant="small">{t('unpaidDay')}</Txt></View>
         <View style={styles.legendItem}><Txt variant="bodyStrong">₹</Txt><Txt variant="small">{t('paidDay')}</Txt></View>
+        <View style={styles.legendItem}><Txt variant="small">🌧 🎉 🤒</Txt><Txt variant="small">{t('noWork')}</Txt></View>
       </View>
     </Card>
     <View style={{ flexDirection: 'row', gap: 8 }}>

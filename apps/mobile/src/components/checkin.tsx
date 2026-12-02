@@ -6,6 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Check, Mic, Moon } from 'lucide-react-native';
 import type { DiaryData } from '@core/demoLedger.ts';
 import { checkinChoices, checkinDrafts } from '@core/draft.ts';
+import { noWorkReasons } from '@core/demoLedger.ts';
+import { useDiary } from '@/state/diary';
 import { formatMoney, type Language } from '@core/format.ts';
 import { t } from '@core/i18n.ts';
 import { Button, Card, Txt } from '@/components/ui';
@@ -21,12 +23,15 @@ export function useCheckinDue(data: DiaryData | undefined, today: string, forced
   useEffect(() => {
     void AsyncStorage.getItem(key(today)).then((value) => setAnswered(value === '1')).catch(() => setAnswered(false));
   }, [today]);
-  const recorded = Boolean(data?.entries.some((entry) => entry.kind === 'work' && !entry.voided && entry.day === today));
+  const recorded = Boolean(data?.entries.some((entry) => entry.kind === 'work' && !entry.voided && entry.day === today)
+    || data?.noWork?.some((item) => item.day === today));
   const due = answered === false && !recorded && (forced || hourInIndia() >= 17);
   return { due, hide: () => { setAnswered(true); void AsyncStorage.setItem(key(today), '1'); } };
 }
 
 export function CheckinCard({ data, today, language, onNone }: { data: DiaryData; today: string; language: Language; onNone: () => void }) {
+  const { markNoWork, busy } = useDiary();
+  const [asking, setAsking] = useState(false);
   const choices = checkinChoices(data.entries, data.employers, today);
   const [picked, setPicked] = useState(() => new Set(choices.map((entry) => entry.id)));
   const name = (id: string) => data.employers.find((employer) => employer.id === id)?.name ?? '';
@@ -57,7 +62,15 @@ export function CheckinCard({ data, today, language, onNone }: { data: DiaryData
     }} />}
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Button stacked variant="mic" icon={Mic} label={t('speakEntry')} style={{ flex: 1 }} onPress={() => router.push('/voice')} />
-      <Button stacked variant="secondary" label={t('checkinNone')} style={{ flex: 1 }} onPress={onNone} />
+      <Button stacked variant="secondary" label={t('checkinNone')} style={{ flex: 1 }} onPress={() => setAsking(true)} />
     </View>
+    {asking && <View style={{ gap: 8 }}>
+      <Txt variant="bodyStrong">{t('noWorkReason')}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {noWorkReasons.map((reason) => <Button key={reason} variant="secondary" disabled={busy} style={{ flexBasis: '47%', flexGrow: 1 }}
+          label={t('noWork' + reason[0].toUpperCase() + reason.slice(1))}
+          onPress={() => void markNoWork(today, reason).then((saved) => { if (saved) onNone(); })} />)}
+      </View>
+    </View>}
   </Card>;
 }

@@ -65,6 +65,13 @@ export function VoicePage() {
     }
 
     // The worker's own money: spending is a draft to confirm; "how much do I have" is answered from saved records.
+    if (command.intent === 'RECORD_INCOME') {
+      navigate('/spend', { state: { income: true, voice: {
+        amount: command.paid_rupees === null ? '' : String(command.paid_rupees), category: command.category === 'family' ? 'family' : 'other',
+        day: command.date_ref ?? today, income: true,
+      } } satisfies SpendState });
+      return null;
+    }
     if (command.intent === 'RECORD_EXPENSE') {
       navigate('/spend', { state: { voice: {
         amount: command.spent_rupees === null ? '' : String(command.spent_rupees), category: command.category ?? '',

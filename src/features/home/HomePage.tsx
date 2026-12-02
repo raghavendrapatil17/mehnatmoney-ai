@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Undo2 } from 'lucide-react';
+import { Banknote, BriefcaseBusiness, Check, Clock, HandCoins, Mic, PencilLine, Repeat, Undo2, Volume2 } from 'lucide-react';
+import { speak } from '@/lib/speech';
+import { diaryReadout } from '@core/money';
 import { Logo } from '@/components/Logo';
 import { overdueEmployers, reminderMessage } from '@core/insights';
 import { whatsappLink } from '@core/share';
@@ -98,6 +100,8 @@ export function HomePage() {
 
     <Button asChild variant="mic" size="lg" className="min-h-16 text-xl"><Link to="/voice"><Mic className="size-6!" />{t('speakEntry')}</Link></Button>
     <Button asChild variant="outline"><Link to="/entries/new"><PencilLine />{t('manualEntry')}</Link></Button>
+    {/* For workers who cannot read well: one tap reads money in hand, what is owed and today. */}
+    <Button variant="ghost" className="text-primary" onClick={() => speak(diaryReadout(data, today, language), language)}><Volume2 />{t('hearDiary')}</Button>
 
     {late.slice(0, 1).map((item) => <section key={item.employer.id} aria-label={t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}
       className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive-soft p-4">
@@ -109,7 +113,7 @@ export function HomePage() {
         </div>
       </div>
       <Button asChild variant="whatsapp">
-        <a href={whatsappLink(reminderMessage(language, item, data.profile.name, today))} target="_blank" rel="noreferrer">
+        <a href={whatsappLink(reminderMessage(language, item, data.profile.name, today), item.employer.phone)} target="_blank" rel="noreferrer">
           <MessageCircle />{t('sendReminder')}</a>
       </Button>
     </section>)}

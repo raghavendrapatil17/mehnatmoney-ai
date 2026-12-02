@@ -4,8 +4,11 @@ export type Employer = {
   period?: 'day' | 'week' | 'month';
   /** Agreed cut per work day while an advance is repaid, in paise. */
   advanceCut?: number;
+  /** The employer's 10-digit mobile number, for one-tap call and WhatsApp. */
+  phone?: string;
 };
-export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement' | 'expense';
+/** 'income' is money added that did not come from an employer (savings, family, cash already in hand). */
+export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement' | 'expense' | 'income';
 /** What the worker spent money on. Spending has no employer and never changes what an employer owes. */
 export const expenseCategories = ['food', 'groceries', 'travel', 'rent', 'family', 'phone', 'health', 'other'] as const;
 export type ExpenseCategory = typeof expenseCategories[number];
@@ -74,7 +77,13 @@ export type DiaryData = {
   /** Unpaid amount per work day, oldest first. */
   dues: DueDay[];
   profile: Profile;
+  /** Days with no work and why (not money; never changes a balance). */
+  noWork?: NoWorkDay[];
 };
+
+export const noWorkReasons = ['rain', 'festival', 'sick', 'none'] as const;
+export type NoWorkReason = typeof noWorkReasons[number];
+export type NoWorkDay = { day: string; reason: NoWorkReason };
 
 export { todayInKolkata } from '../../../supabase/functions/_shared/diaryDates.ts';
 
@@ -93,7 +102,7 @@ export function workAmount(rate: number, attendance: Attendance, overtime: numbe
 
 export function employerBalance(employer: Employer, entries: Entry[]): Balance {
   const balance = entries.reduce((total, entry) => {
-    if (entry.employerId !== employer.id || entry.voided || entry.kind === 'statement') return total;
+    if (entry.employerId !== employer.id || entry.voided || entry.kind === 'statement' || entry.kind === 'income' || entry.kind === 'expense') return total;
     return total + (entry.kind === 'work' ? entry.amount : -entry.amount);
   }, employer.opening);
   return { pending: Math.max(balance, 0), advance: Math.max(-balance, 0) };

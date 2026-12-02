@@ -16,6 +16,8 @@ import { Logo } from '@/components/logo';
 import { speak } from '@/lib/speech';
 import { t } from '@core/i18n.ts';
 import { LanguagePicker } from '@/components/language-picker';
+import { diaryReadout } from '@core/money.ts';
+import { Volume2 } from 'lucide-react-native';
 import { CheckinCard, useCheckinDue } from '@/components/checkin';
 import { upcomingPayDays } from '@core/wages.ts';
 import { isOn, schedulePayDays, setNotify } from '@/lib/reminder';
@@ -145,6 +147,8 @@ export default function Home() {
 
     <Button label={t('speakEntry')} icon={Mic} variant="mic" onPress={() => router.push('/voice')} style={styles.speak} />
     <Button label={t('manualEntry')} icon={PencilLine} variant="secondary" onPress={() => openEntry()} />
+    {/* For workers who cannot read well: one tap reads money in hand, what is owed and today. */}
+    <Button label={t('hearDiary')} icon={Volume2} variant="ghost" onPress={() => speak(diaryReadout(data, today, language), language)} />
 
     {late.slice(0, 1).map((item) => <Card key={item.employer.id} style={{ backgroundColor: colors.dangerSoft, borderColor: '#F3C5C0' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -155,7 +159,7 @@ export default function Home() {
         </View>
       </View>
       <Button label={t('sendReminder')} icon={MessageCircle} variant="whatsapp"
-        onPress={() => void Linking.openURL(whatsappLink(reminderMessage(language, item, data.profile.name, today)))} />
+        onPress={() => void Linking.openURL(whatsappLink(reminderMessage(language, item, data.profile.name, today), item.employer.phone))} />
     </Card>)}
 
     {checkin.due && <CheckinCard data={data} today={today} language={language} onNone={() => { checkin.hide(); speak(t('checkinNoneDone'), language); }} />}

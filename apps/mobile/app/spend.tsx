@@ -24,8 +24,10 @@ import { colors, fonts, radius } from '@/theme';
 
 /** The worker's own spending: what it was for and how much, always confirmed before saving (rule 3). */
 export default function Spend() {
-  const params = useLocalSearchParams<{ voice?: string; prefill?: string; replaces?: string }>();
+  const params = useLocalSearchParams<{ voice?: string; prefill?: string; replaces?: string; income?: string }>();
   const spoken: SpendFields | undefined = params.voice ? JSON.parse(params.voice) : undefined;
+  // Money added (savings, family, cash in hand) uses the same form and confirm screen as spending.
+  const income = params.income === '1' || Boolean(spoken?.income);
   // From a photo of a bill: fills the form only; the worker still reviews and confirms.
   const filled: SpendFields | undefined = params.prefill ? JSON.parse(params.prefill) : undefined;
   const { data, busy, saveEntry, setFlash, discardFailed } = useDiary();
@@ -39,12 +41,12 @@ export default function Spend() {
   const [invalid, setInvalid] = useState(false);
   const [draft, setDraft] = useState<EntryDraft | null>(() => {
     if (!spoken?.amount) return null;
-    const built = buildSpend({ ...spoken, today, voice: true, newId });
+    const built = buildSpend({ ...spoken, income, today, voice: true, newId });
     return built === 'invalid' ? null : built;
   });
   const money = (paise: number) => formatMoney(paise, language);
   const facts = (current: EntryDraft) =>
-    [t('expense'), t('cat_' + (current.category ?? 'other')), money(current.amount), formatDay(current.day, language)].join('. ');
+    [t(income ? 'income' : 'expense'), t('cat_' + (current.category ?? 'other')), money(current.amount), formatDay(current.day, language)].join('. ');
 
   async function confirm(current: EntryDraft) {
     stopSpeaking();
@@ -85,14 +87,14 @@ export default function Spend() {
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
 
   function review() {
-    const built = buildSpend({ amount, category, day, today, voice: Boolean(spoken), newId });
+    const built = buildSpend({ amount, category, day, income, today, voice: Boolean(spoken), newId });
     setInvalid(built === 'invalid');
     if (built !== 'invalid') setDraft(built);
   }
 
   if (draft) {
     const style = categoryStyle[draft.category ?? 'other'];
-    const after = cashInHand(data.entries).inHand - draft.amount;
+    const after = cashInHand(data.entries).inHand + (income ? draft.amount : -draft.amount);
     return <Screen edges={['top', 'bottom']} bottomSpace={32}>
       <TopBar title={t('checkTitle')} onBack={() => setDraft(null)}
         right={draft.source === 'voice' ? <Chip tone="marigold" icon={Volume2} label={t('readingAloud')} /> : undefined} />
@@ -100,13 +102,13 @@ export default function Spend() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={[styles.icon, { backgroundColor: style.bg }]}><style.icon color={style.fg} size={26} /></View>
           <View style={{ flex: 1 }}>
-            <Txt variant="heading">{t('cat_' + (draft.category ?? 'other'))}</Txt>
+            <Txt variant="heading">{income ? t(draft.category === 'family' ? 'incomeFamily' : 'incomeOther') : t('cat_' + (draft.category ?? 'other'))}</Txt>
             <Txt variant="small">{formatDay(draft.day, language, today)}</Txt>
           </View>
-          <Chip tone="red" label={t('expense')} />
+          <Chip tone={income ? 'settled' : 'red'} label={t(income ? 'income' : 'expense')} />
         </View>
         <View style={{ backgroundColor: colors.ground, borderRadius: 18, paddingHorizontal: 16 }}>
-          <AmountRow label={t('expense')} value={'− ' + money(draft.amount)} />
+          <AmountRow label={t(income ? 'income' : 'expense')} value={(income ? '+ ' : '− ') + money(draft.amount)} />
           <AmountRow last strong label={t('inHandAfter')} value={(after < 0 ? '− ' : '') + money(Math.abs(after))} />
         </View>
       </Card>
@@ -123,23 +125,23 @@ export default function Spend() {
   }
 
   return <Screen edges={['top', 'bottom']} bottomSpace={32}>
-    <TopBar title={t('spendTitle')} onBack={() => router.back()} />
-    <Notice tone="marigold" icon={Wallet}><Txt>{t('spendHint')}</Txt></Notice>
+    <TopBar title={t(income ? 'addMoney' : 'spendTitle')} onBack={() => router.back()} />
+    <Notice tone={income ? 'settled' : 'marigold'} icon={Wallet}><Txt>{t(income ? 'addMoneyHint' : 'spendHint')}</Txt></Notice>
     <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t('spendWhat')}>
-      <Txt variant="bodyStrong">{t('spendWhat')}</Txt>
+      <Txt variant="bodyStrong">{t(income ? 'addMoney' : 'spendWhat')}</Txt>
       <View style={styles.grid}>
-        {expenseCategories.map((item) => {
+        {(income ? (['family', 'other'] as const) : expenseCategories).map((item) => {
           const style = categoryStyle[item];
           const selected = category === item;
           return <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setCategory(item)}
             style={[styles.category, selected && styles.selected]}>
             <View style={[styles.round, { backgroundColor: style.bg }]}><style.icon color={style.fg} size={20} /></View>
-            <Text style={styles.label} numberOfLines={2}>{t('cat_' + item)}</Text>
+            <Text style={styles.label} numberOfLines={2}>{income ? t(item === 'family' ? 'incomeFamily' : 'incomeOther') : t('cat_' + item)}</Text>
           </Pressable>;
         })}
       </View>
     </View>
-    <Field label={t('spendAmount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+    <Field label={t(income ? 'incomeAmount' : 'spendAmount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
     <View style={{ gap: 8 }}>
       <Txt variant="bodyStrong">{t('date')}</Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>

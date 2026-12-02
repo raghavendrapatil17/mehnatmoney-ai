@@ -22,7 +22,7 @@ import { t } from '@/locales/i18n';
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates';
 import { VoiceAnswer } from '@/features/entries/EntryPage';
 
-export type SpendState = { voice?: SpendFields };
+export type SpendState = { voice?: SpendFields; income?: boolean };
 
 const newId = () => crypto.randomUUID();
 
@@ -32,7 +32,10 @@ export function SpendPage() {
   const snackbar = useSnackbar();
   const { language } = useLanguage();
   const navigate = useNavigate();
-  const spoken = (useLocation().state as SpendState | null)?.voice;
+  const state = useLocation().state as SpendState | null;
+  const spoken = state?.voice;
+  // Money added (savings, family, cash in hand) uses the same form and confirm screen as spending.
+  const income = Boolean(state?.income || spoken?.income);
   const today = todayInKolkata();
   const yesterday = diaryDate('yesterday', today)!;
   const [category, setCategory] = useState<ExpenseCategory | ''>(spoken?.category ?? '');
@@ -41,7 +44,7 @@ export function SpendPage() {
   const [invalid, setInvalid] = useState(false);
   const [draft, setDraft] = useState<EntryDraft | null>(() => {
     if (!spoken?.amount) return null;
-    const built = buildSpend({ ...spoken, today, voice: true, newId });
+    const built = buildSpend({ ...spoken, income, today, voice: true, newId });
     return built === 'invalid' ? null : built;
   });
   if (!data) return <p>{t('loading')}</p>;
@@ -49,7 +52,7 @@ export function SpendPage() {
 
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const built = buildSpend({ amount, category, day, today, voice: Boolean(spoken), newId });
+    const built = buildSpend({ amount, category, day, income, today, voice: Boolean(spoken), newId });
     setInvalid(built === 'invalid');
     if (built !== 'invalid') setDraft(built);
   }
@@ -66,8 +69,8 @@ export function SpendPage() {
 
   if (draft) {
     const style = categoryStyle[draft.category ?? 'other'];
-    const after = cashInHand(data.entries).inHand - draft.amount;
-    const facts = [t('expense'), t('cat_' + (draft.category ?? 'other')), money(draft.amount), formatDay(draft.day, language)];
+    const after = cashInHand(data.entries).inHand + (income ? draft.amount : -draft.amount);
+    const facts = [t(income ? 'income' : 'expense'), t('cat_' + (draft.category ?? 'other')), money(draft.amount), formatDay(draft.day, language)];
     return <section aria-labelledby="spend-confirm" className="flex flex-col gap-4">
       <h1 id="spend-confirm" className="m-0 text-2xl font-bold">{t('reviewEntry')}</h1>
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm">
@@ -78,10 +81,10 @@ export function SpendPage() {
             <span className="text-xl font-bold">{t('cat_' + (draft.category ?? 'other'))}</span>
             <span className="text-[15px] text-muted-foreground">{formatDay(draft.day, language)}</span>
           </div>
-          <Chip tone="red" label={t('expense')} />
+          <Chip tone={income ? 'settled' : 'red'} label={t(income ? 'income' : 'expense')} />
         </div>
         <div className="rounded-xl bg-background px-4">
-          <AmountRow label={t('spendAmount').replace(' (₹)', '')} value={money(draft.amount)} minus />
+          <AmountRow label={t(income ? 'incomeAmount' : 'spendAmount').replace(' (₹)', '')} value={(income ? '+ ' : '') + money(draft.amount)} minus={!income} />
           <AmountRow last strong label={t('inHandAfter')} value={(after < 0 ? '−' : '') + money(Math.abs(after))} />
         </div>
       </div>
@@ -100,26 +103,26 @@ export function SpendPage() {
     <div className="flex items-center gap-3">
       <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand"><Wallet className="size-6" /></span>
       <div>
-        <h1 id="spend-title" className="m-0 text-2xl font-bold">{t('spendTitle')}</h1>
-        <p className="m-0 text-sm text-muted-foreground">{t('spendHint')}</p>
+        <h1 id="spend-title" className="m-0 text-2xl font-bold">{t(income ? 'addMoney' : 'spendTitle')}</h1>
+        <p className="m-0 text-sm text-muted-foreground">{t(income ? 'addMoneyHint' : 'spendHint')}</p>
       </div>
     </div>
     <form className="flex flex-col gap-5" onSubmit={review} noValidate>
       <fieldset className="m-0 border-0 p-0">
-        <legend className="mb-2 text-lg font-semibold">{t('spendWhat')}</legend>
+        <legend className="mb-2 text-lg font-semibold">{t(income ? 'addMoney' : 'spendWhat')}</legend>
         <div className="grid grid-cols-4 gap-2">
-          {expenseCategories.map((item) => {
+          {(income ? (['family', 'other'] as const) : expenseCategories).map((item) => {
             const style = categoryStyle[item];
             return <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}
               className={cn('flex min-h-22 flex-col items-center justify-center gap-1 rounded-xl border-2 px-1 py-2 text-center text-[13px] leading-tight font-semibold transition',
                 category === item ? 'border-primary bg-secondary' : 'border-transparent bg-card shadow-sm')}>
               <span aria-hidden="true" className={cn('grid size-10 place-items-center rounded-full', style.tone)}><style.icon className="size-5" /></span>
-              {t('cat_' + item)}
+              {income ? t(item === 'family' ? 'incomeFamily' : 'incomeOther') : t('cat_' + item)}
             </button>;
           })}
         </div>
       </fieldset>
-      <Label>{t('spendAmount')}
+      <Label>{t(income ? 'incomeAmount' : 'spendAmount')}
         <Input required inputMode="decimal" className="tabular text-2xl font-bold" value={amount}
           onChange={(event) => setAmount(event.target.value)} />
       </Label>

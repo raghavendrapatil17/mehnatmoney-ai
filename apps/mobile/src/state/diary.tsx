@@ -1,5 +1,7 @@
 // Diary state for the app: tab-only demo or saved diary, through TanStack Query. Ported from the web app.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { NoWorkDay, NoWorkReason } from '@core/demoLedger.ts';
+import { saveEmployerPhone, saveNoWork } from '@core/diaryApi.ts';
 import i18next from 'i18next';
 import { localizeSampleEmployers } from '@core/demoLedger.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -86,6 +88,10 @@ type DiaryContextValue = {
   retryFailed: (key: string) => Promise<void>;
   discardFailed: (key: string) => Promise<void>;
   deleteEverything: () => Promise<boolean>;
+  /** Marks a day as having no work (not money). */
+  markNoWork: (day: string, reason: NoWorkReason) => Promise<DiaryData | null>;
+  /** Sets or clears an employer's mobile number. */
+  savePhone: (employerId: string, phone: string | null) => Promise<DiaryData | null>;
   /** Brings a checked backup into this diary; returns how many records were saved and skipped. Needs internet. */
   /** Item 7: opens the diary that belongs to a recovery code on this phone. */
   recover: (code: string) => Promise<'ok' | 'wrong' | 'pending' | 'failed'>;
@@ -97,7 +103,7 @@ type DiaryContextValue = {
 const DiaryContext = createContext<DiaryContextValue | null>(null);
 
 /** The tab-only demo: two sample employers, a month of work, and some labelled sample spending. */
-const demoStart = (): { employers: Employer[]; entries: Entry[]; profile: Profile } =>
+const demoStart = (): { employers: Employer[]; entries: Entry[]; profile: Profile; noWork?: NoWorkDay[] } =>
   ({ employers: localizeSampleEmployers(sampleEmployers, i18next.language), entries: [...sampleEntries, ...sampleSpending(sampleMonth)], profile: emptyProfile });
 
 export function useDiary() {
@@ -148,7 +154,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     return () => i18next.off('languageChanged', rename);
   }, [mode]);
   const queryFn = useCallback(async () => {
-    if (mode !== 'connected') return demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile);
+    if (mode !== 'connected') return ({ ...demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile), noWork: demo.current.noWork ?? [] });
     try {
       const fresh = await loadDiary();
       await sealedStorage.setItem(CACHE, JSON.stringify(fresh));
@@ -368,6 +374,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     clearDemo: () => run(async () => {
       demo.current = { employers: [], entries: [], profile: demo.current.profile };
     }),
+    markNoWork: (day, reason) => run(async () => {
+      if (mode === 'connected') return saveNoWork(day, reason);
+      demo.current = { ...demo.current, noWork: [...(demo.current.noWork ?? []).filter((item) => item.day !== day), { day, reason }] };
+    }),
+    savePhone: (employerId, phone) => run(async () => {
+      if (mode === 'connected') return saveEmployerPhone(employerId, phone);
+      demo.current = { ...demo.current, employers: demo.current.employers.map((employer) =>
+        employer.id === employerId ? { ...employer, phone: phone || undefined } : employer) };
+    }),
     saveTerms: (employerId, period, advanceCut) => run(async () => {
       if (mode === 'connected') return saveEmployerTerms(employerId, period, advanceCut);
       demo.current = { ...demo.current, employers: demo.current.employers.map((employer) =>
@@ -432,7 +447,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
           counts = await restoreBackup(backup);
           return;
         }
-        const current = demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile);
+        const current = ({ ...demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile), noWork: demo.current.noWork ?? [] });
         const restored = restoreIntoDemo(backup, demo.current.employers, demo.current.entries, current);
         demo.current = { ...demo.current, employers: restored.employers, entries: restored.entries };
         counts = restored.counts;

@@ -412,3 +412,37 @@ test('CHECK-02 checks cannot be made for another worker\'s employer, an empty pe
   await q('update profiles set min_wage_paise = 45000');
   await assert.rejects(q('update profiles set min_wage_paise = 0'), /check/);
 });
+
+test('INCOME-01 money added is saved once as money in, never changes what an employer owes, and can be undone', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await save('RECORD_PAYMENT', { payment: pay(e, day(1), 200000) });
+  const key = randomUUID();
+  const added = (await q('select save_entry($1,$2,$3,null,null,null,null,$4) as r', [key, 'RECORD_INCOME', 'voice',
+    { expense_date: day(2), category: 'family', amount_paise: 50000 }]))[0].r;
+  assert.equal((await q('select save_entry($1,$2,$3,null,null,null,null,$4) as r', [key, 'RECORD_INCOME', 'voice',
+    { expense_date: day(2), category: 'family', amount_paise: 50000 }]))[0].r.duplicate, true);
+  await saveSpend(spend(day(3), 20000));
+  const rows = await q("select flow, sum(amount_paise)::int as total from expenses where voided_at is null group by flow order by flow");
+  assert.deepEqual(rows.map((r) => [r.flow, r.total]), [['in', 50000], ['out', 20000]]);
+  assert.equal(Number((await balance(e)).advance_held_paise), 200000);
+  await assert.rejects(q('select save_entry($1,$2,$3,null,null,null,null,null) as r', [randomUUID(), 'RECORD_INCOME', 'tap']), /./);
+  await q('select void_command($1)', [added.command_id]);
+  assert.equal((await q("select * from expenses where voided_at is null and flow = 'in'")).length, 0);
+});
+
+test('NOWORK-01 a no-work day is one per date, can be cancelled, and an employer phone must be a mobile number', async () => {
+  const me = await newWorker();
+  const e = await newEmployer('Ramesh');
+  await q("insert into no_work_days (day, reason) values ($1, 'rain')", [day(4)]);
+  await assert.rejects(q("insert into no_work_days (day, reason) values ($1, 'sick')", [day(4)]), /duplicate|unique/);
+  await assert.rejects(q("insert into no_work_days (day, reason) values ($1, 'party')", [day(5)]), /check/);
+  await q('update no_work_days set voided_at = now()');
+  await q("insert into no_work_days (day, reason) values ($1, 'sick')", [day(4)]);
+  await assert.rejects(q('delete from no_work_days'), /permission/);
+  await q("update employers set phone = '9876543210' where id = $1", [e]);
+  await assert.rejects(q("update employers set phone = '12345' where id = $1", [e]), /check/);
+  await newWorker();
+  assert.equal((await q('select * from no_work_days')).length, 0);
+  await signIn(me);
+});

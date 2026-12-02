@@ -305,7 +305,12 @@ for (const [word, value] of Object.entries({
 })) smallNumbers.set(normalizeWord(word), value);
 
 /** The first spending category named in the sentence; "other" when none is. House rent wins over "house". */
-const categoryOrder = ['rent', 'groceries', 'food', 'travel', 'phone', 'health', 'family'] as const;
+// Travel before rent, so "bus ka kiraya" (bus fare) is travel, while "कमरे का किराया" stays rent.
+const categoryOrder = ['travel', 'rent', 'groceries', 'food', 'phone', 'health', 'family'] as const;
+// Money the worker adds that did not come from an employer.
+const incomeWords = words('जमा jama deposit deposited added डाले डाला dale dala रखे रखा rakhe rakha saved ಜಮಾ ठेवले ஜமா జమ জমা');
+const fromWords = words('से se from ಇಂದ ಯಿಂದ कडून থেকে இருந்து నుండి');
+const haveWords = words('पास paas pas have hand हाथ hath haath ಹತ್ರ ಬಳಿ');
 function spendCategory(tokens: string[]): NonNullable<VoiceCommand['category']> {
   return categoryOrder.find((category) => tokens.some((token) => kw[category].has(token))) ?? 'other';
 }
@@ -549,6 +554,21 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
     const value = take(amounts.spent);
     if (value === undefined || !only('spent')) return clarify();
     return result('RECORD_EXPENSE', { spent_rupees: rupees(value), category: spendCategory(tokens), date_ref });
+  }
+  if (!employer_name && !workCue && !has(tokens, kw.advance) && !has(tokens, kw.deduction)) {
+    // Money added: "2000 जमा किए", "घर से 2000 मिले", "मेरे पास 2000 रुपये हैं". Never an employer's payment.
+    const fromFamily = has(tokens, kw.family) && has(tokens, fromWords) && has(tokens, kw.paid);
+    if (has(tokens, incomeWords) || fromFamily || (has(tokens, haveWords) && !has(tokens, kw.paid))) {
+      const value = take(amounts.paid ?? amounts.spent);
+      if (value === undefined || !only('paid', 'spent')) return clarify();
+      return result('RECORD_INCOME', { paid_rupees: rupees(value), category: fromFamily ? 'family' : 'other', date_ref });
+    }
+    // Spending said without "खर्च": a spending word and one amount ("200 की दवाई ली", "500 का खाना खाया", "bus ka kiraya 50").
+    if (categoryOrder.some((category) => has(tokens, kw[category]))) {
+      const value = take(amounts.spent ?? amounts.paid);
+      if (value === undefined || !only('spent', 'paid')) return clarify();
+      return result('RECORD_EXPENSE', { spent_rupees: rupees(value), category: spendCategory(tokens), date_ref });
+    }
   }
   if (has(tokens, kw.advance)) {
     const value = take(amounts.advance ?? amounts.paid);

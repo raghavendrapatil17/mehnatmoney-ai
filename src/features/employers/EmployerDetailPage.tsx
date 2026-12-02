@@ -26,6 +26,7 @@ import { LetterPanel } from './LetterPanel';
 import { Breakdown } from '@/components/Breakdown';
 import { AskConfirm } from './AskConfirm';
 import { MinWageNote } from '@/components/MinWage';
+import { EmployerPhone } from '@/components/EmployerPhone';
 
 /** PRD screen 5 (detail): balance, unpaid days, history and cancelling an entry. */
 export function EmployerDetailPage() {
@@ -101,6 +102,7 @@ export function EmployerDetailPage() {
       return payday ? <p className="m-0 rounded-xl bg-secondary p-3 font-semibold text-primary">{t('paydayNext', {
         date: formatDay(payday.dueBy, language, today), amount: formatMoney(payday.amount, language) })}</p> : null;
     })()}
+    <EmployerPhone employer={employer} />
     <MinWageNote rate={employer.rate} minimum={data.profile.minWage} language={language} />
     <Breakdown data={data} employerId={employerId} language={language} />
     <AskConfirm employer={employer} language={language} today={today}

@@ -3,11 +3,14 @@
 import { diaryDate } from '../../../supabase/functions/_shared/diaryDates.ts';
 import type { EntryDraft } from './diaryApi.ts';
 import {
-  expenseCategories, parsePaise, type Attendance, type DiaryData, type Entry, type ExpenseCategory,
+  expenseCategories, parsePaise, type Attendance, type NoWorkReason, type DiaryData, type Entry, type ExpenseCategory,
 } from './demoLedger.ts';
+import { formatMoney, type Language } from './format.ts';
+import { t } from './i18n.ts';
 
 const live = (entry: Entry) => !entry.voided;
-const isIncome = (entry: Entry) => entry.kind === 'payment' || entry.kind === 'advance';
+// Money in: paid by an employer (wages, advances) or added by the worker (savings, family, cash already in hand).
+const isIncome = (entry: Entry) => entry.kind === 'payment' || entry.kind === 'advance' || entry.kind === 'income';
 
 /** Money received from employers, money spent, and what should be left in hand (may be negative). */
 export function cashInHand(entries: Entry[], month?: string) {
@@ -46,6 +49,8 @@ export type CalendarDay = {
   /** Money was received this day. */
   paid: boolean;
   earned: number;
+  /** Marked as a day with no work, and why. */
+  noWork: NoWorkReason | null;
 };
 
 /** One entry per day of the month (YYYY-MM), for the work calendar. */
@@ -65,21 +70,25 @@ export function workCalendar(data: DiaryData, month: string, employerId?: string
       day, attendance,
       earned: work.reduce((sum, entry) => sum + entry.amount, 0),
       unpaid: data.dues.some((due) => due.day === day && due.due > 0 && matches(due)),
-      paid: data.entries.some((entry) => live(entry) && isIncome(entry) && entry.day === day && matches(entry)),
+      // Only money from employers marks a paid day; money the worker added is not a wage.
+      paid: data.entries.some((entry) => live(entry) && (entry.kind === 'payment' || entry.kind === 'advance') && entry.day === day && matches(entry)),
+      noWork: data.noWork?.find((item) => item.day === day)?.reason ?? null,
     };
   });
 }
 
-export type SpendFields = { amount: string; category: ExpenseCategory | ''; day: string };
+/** `income`: money added (savings, family, cash in hand) instead of spending; then only 'family' or 'other' apply. */
+export type SpendFields = { amount: string; category: ExpenseCategory | ''; day: string; income?: boolean };
 
 /** Turns the spending form into a draft for the confirm screen. One new id per draft (rule 4). */
 export function buildSpend(input: SpendFields & { today: string; voice: boolean; newId: () => string }): EntryDraft | 'invalid' {
   const amount = parsePaise(input.amount);
   const category = input.category || 'other';
   if (!amount || amount > 1_000_000_000 || !diaryDate(input.day, input.today)
-    || !(expenseCategories as readonly string[]).includes(category)) return 'invalid';
+    || !(expenseCategories as readonly string[]).includes(category)
+    || (input.income && category !== 'family' && category !== 'other')) return 'invalid';
   return {
-    id: input.newId(), employerId: '', kind: 'expense', day: input.day, amount, category,
+    id: input.newId(), employerId: '', kind: input.income ? 'income' : 'expense', day: input.day, amount, category,
     source: input.voice ? 'voice' : 'tap',
   };
 }
@@ -135,4 +144,24 @@ export function filterHistory(data: DiaryData, filter: HistoryFilter) {
     return true;
   }).sort((a, b) => b.day.localeCompare(a.day));
   return { entries, total: entries.filter((entry) => !entry.voided).reduce((sum, entry) => sum + entry.amount, 0) };
+}
+
+/**
+ * "Hear my diary": one short spoken summary for workers who cannot read well: money in hand, what employers owe,
+ * and whether today is recorded. Fixed sentences (rule 9).
+ */
+export function diaryReadout(data: DiaryData, today: string, language: Language) {
+  const money = (paise: number) => formatMoney(paise, language);
+  const cash = cashInHand(data.entries);
+  const owing = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.pending ?? 0) > 0)
+    .sort((a, b) => data.balances[b.id].pending - data.balances[a.id].pending);
+  const total = owing.reduce((sum, employer) => sum + data.balances[employer.id].pending, 0);
+  const pendingLine = owing.length
+    ? t('readoutPending', { total: money(total), count: owing.length, top: owing[0].name, topAmount: money(data.balances[owing[0].id].pending) })
+    : t('nothingPending') + '.';
+  const workedToday = data.entries.filter((entry) => !entry.voided && entry.kind === 'work' && entry.day === today)
+    .map((entry) => data.employers.find((employer) => employer.id === entry.employerId)?.name).filter(Boolean);
+  const todayLine = workedToday.length ? t('readoutToday', { names: [...new Set(workedToday)].join(', ') })
+    : data.noWork?.some((item) => item.day === today) ? t('noWorkSaved') : t('readoutNotToday');
+  return t('hearDiaryText', { inHand: (cash.inHand < 0 ? '−' : '') + money(Math.abs(cash.inHand)), pendingLine, todayLine });
 }

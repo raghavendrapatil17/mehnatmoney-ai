@@ -94,6 +94,13 @@ export default function Voice() {
       return null;
     }
     // The worker's own money: spending is a draft to confirm; "how much do I have" is answered from saved records.
+    if (command.intent === 'RECORD_INCOME') {
+      router.replace({ pathname: '/spend', params: { income: '1', voice: JSON.stringify({
+        amount: command.paid_rupees === null ? '' : String(command.paid_rupees), category: command.category === 'family' ? 'family' : 'other',
+        day: command.date_ref ?? today, income: true,
+      }) } });
+      return null;
+    }
     if (command.intent === 'RECORD_EXPENSE') {
       router.replace({ pathname: '/spend', params: { voice: JSON.stringify({
         amount: command.spent_rupees === null ? '' : String(command.spent_rupees), category: command.category ?? '',
