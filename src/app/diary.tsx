@@ -16,6 +16,7 @@ import {
 } from '@/lib/supabaseDiary';
 import { draftEntries } from '@core/insights';
 import { restoreIntoDemo, type BackupPayload } from '@core/backup';
+import { recentFrom, todayInKolkata } from '@core/demoLedger';
 import { asLanguage, type Language } from '@core/format';
 
 export type Mode = 'demo' | 'connected';
@@ -92,7 +93,12 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const queryFn = useCallback(async () => mode === 'connected'
     ? loadDiary()
     : ({ ...demoDiaryData(demo.current.employers, demo.current.entries, demo.current.profile), noWork: demo.current.noWork ?? [] }), [mode]);
-  const query = useQuery({ queryKey, queryFn, enabled: mode !== null, staleTime: Infinity });
+  // Speed: the last 120 days load first so Home opens at once; the full history loads at the same time and replaces it.
+  const recent = useQuery({
+    queryKey: ['diary-recent', mode, generation], enabled: mode === 'connected', staleTime: Infinity,
+    queryFn: () => loadDiary({ since: recentFrom(todayInKolkata()) }),
+  });
+  const query = useQuery({ queryKey, queryFn, enabled: mode !== null, staleTime: Infinity, placeholderData: recent.data });
 
   useEffect(() => {
     if (query.isError) setError('loadFailed');

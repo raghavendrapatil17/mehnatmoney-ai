@@ -2,8 +2,9 @@ import '@/polyfills';
 import { useEffect, useRef } from 'react';
 import { languageNames, t, type Language } from '@core/i18n.ts';
 import { SnackbarProvider, useSnackbar } from '@/components/snackbar';
-import { ActivityIndicator, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Stack, usePathname } from 'expo-router';
+import { useDiary } from '@/state/diary';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -52,7 +53,21 @@ function Routes() {
     </Stack>
     <FlashToast />
     <LanguageSnack language={language} />
+    <PartialGate />
   </LockGate>;
+}
+
+/**
+ * While only recent entries are loaded, every screen except Home waits for the full diary, so no total is ever worked
+ * out from part of the history.
+ */
+function PartialGate() {
+  const { data } = useDiary();
+  const pathname = usePathname();
+  if (!data?.partial || pathname === '/') return null;
+  return <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ground }]}>
+    <ActivityIndicator color={colors.primary} size="large" />
+  </View>;
 }
 
 /** "Language: தமிழ்" whenever the language changes (not on start-up). */

@@ -79,6 +79,8 @@ export type DiaryData = {
   profile: Profile;
   /** Days with no work and why (not money; never changes a balance). */
   noWork?: NoWorkDay[];
+  /** Only recent entries are loaded so far (balances and unpaid days are still complete). */
+  partial?: boolean;
 };
 
 export const noWorkReasons = ['rain', 'festival', 'sick', 'none'] as const;
@@ -249,4 +251,11 @@ const sampleNames: Record<string, Record<'suresh' | 'ramesh', string>> = {
 export function localizeSampleEmployers(employers: Employer[], language: string): Employer[] {
   const names = sampleNames[language] ?? sampleNames.hi;
   return employers.map((employer) => employer.id === 'suresh' || employer.id === 'ramesh' ? { ...employer, name: names[employer.id] } : employer);
+}
+
+/** The first day of recent history loaded first (120 days back from today). */
+export function recentFrom(today: string, days = 120) {
+  const date = new Date(today + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
 }

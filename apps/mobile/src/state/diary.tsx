@@ -42,6 +42,7 @@ import {
   saveEntries as storeEntries, createRecoveryCode, signInWithRecoveryCode,
 } from '@core/diaryApi.ts';
 import { restoreIntoDemo, type BackupPayload } from '@core/backup.ts';
+import { recentFrom, todayInKolkata } from '@core/demoLedger.ts';
 import { asLanguage, type Language } from '@core/format.ts';
 import { supabase } from '@/lib/supabase';
 
@@ -191,9 +192,14 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       if (stored) setSavedCopy(JSON.parse(stored) as DiaryData);
     }).catch(() => undefined);
   }, []);
+  // With no saved copy (a new phone), the last 120 days load first so Home opens quickly; the full diary replaces it.
+  const recent = useQuery({
+    queryKey: ['diary-recent', mode, generation], enabled: mode === 'connected' && !savedCopy, staleTime: Infinity,
+    queryFn: async () => applyOutbox(await loadDiary({ since: recentFrom(todayInKolkata()) }), outboxRef.current),
+  });
   const query = useQuery({
     queryKey, queryFn, enabled: mode !== null, staleTime: Infinity,
-    placeholderData: mode === 'connected' && savedCopy ? applyOutbox(savedCopy, outboxRef.current) : undefined,
+    placeholderData: mode === 'connected' ? (savedCopy ? applyOutbox(savedCopy, outboxRef.current) : recent.data) : undefined,
   });
 
   useEffect(() => {

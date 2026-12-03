@@ -44,10 +44,13 @@ type Row = {
 
 const pageSize = 500;
 
-async function allRows<RowType>(table: string, columns: string, orderBy = 'id'): Promise<RowType[]> {
+/** Every row of a table (RLS keeps it to the signed-in worker), in pages; `since` keeps only rows on or after a date. */
+async function allRows<RowType>(table: string, columns: string, orderBy = 'id', since?: { column: string; day: string }): Promise<RowType[]> {
   const rows: RowType[] = [];
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await client().from(table).select(columns).order(orderBy).range(from, from + pageSize - 1);
+    let query = client().from(table).select(columns);
+    if (since) query = query.gte(since.column, since.day);
+    const { data, error } = await query.order(orderBy).range(from, from + pageSize - 1);
     if (error) throw error;
     const page = data as unknown as RowType[];
     rows.push(...page);
@@ -94,27 +97,33 @@ export async function recordConsent(session: Session, language: Language) {
   }
 }
 
-export async function loadDiary(): Promise<DiaryData> {
+/**
+ * The diary. With `since`, only entries on or after that day are loaded (fast first screen); employers, balances,
+ * unpaid days and the profile are always complete, because they come from the database's own totals. Such a diary is
+ * marked `partial`, and screens that add up all-time history wait for the full one.
+ */
+export async function loadDiary(options: { since?: string } = {}): Promise<DiaryData> {
   const common = 'id,employer_id,command_id,created_at,voided_at,';
+  const since = (column: string) => options.since ? { column, day: options.since } : undefined;
   const [employers, work, payments, deductions, statements, balances, dues, expenses, profile, noWork] = await Promise.all([
     allRows<{ id: string; name: string; default_daily_rate_paise: number | null; opening_balance_paise: number; archived_at: string | null;
       wage_period: 'day' | 'week' | 'month'; advance_cut_paise: number | null; phone: string | null }>(
       'employers', 'id,name,default_daily_rate_paise,opening_balance_paise,archived_at,wage_period,advance_cut_paise,phone'),
     allRows<Row & { work_date: string; earned_paise: number; attendance: Attendance; daily_rate_paise: number | null; overtime_paise: number;
       pay_basis: 'day' | 'piece' | 'hour'; units_x10: number | null; unit_rate_paise: number | null }>(
-      'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise,pay_basis,units_x10,unit_rate_paise'),
+      'work_logs', common + 'work_date,earned_paise,attendance,daily_rate_paise,overtime_paise,pay_basis,units_x10,unit_rate_paise', 'id', since('work_date')),
     allRows<Row & { payment_date: string; amount_paise: number; kind: 'wage' | 'advance' }>(
-      'payments', common + 'payment_date,amount_paise,kind'),
-    allRows<Row & { deduction_date: string; amount_paise: number }>('deductions', common + 'deduction_date,amount_paise'),
+      'payments', common + 'payment_date,amount_paise,kind', 'id', since('payment_date')),
+    allRows<Row & { deduction_date: string; amount_paise: number }>('deductions', common + 'deduction_date,amount_paise', 'id', since('deduction_date')),
     allRows<Row & { period_start: string; stated_earnings_paise: number }>(
-      'employer_statements', common + 'period_start,stated_earnings_paise'),
+      'employer_statements', common + 'period_start,stated_earnings_paise', 'id', since('period_start')),
     // Balances and unpaid days come from the database views, the tested source of the money rules.
     allRows<{ employer_id: string; pending_paise: number; advance_held_paise: number }>(
       'employer_balances', 'employer_id,pending_paise,advance_held_paise', 'employer_id'),
     allRows<{ work_log_id: string; employer_id: string; work_date: string; earned_paise: number; due_paise: number }>(
       'work_log_dues', 'work_log_id,employer_id,work_date,earned_paise,due_paise', 'work_log_id'),
     allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory; flow: 'in' | 'out' }>(
-      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow'),
+      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow', 'id', since('expense_date')),
     loadProfile(),
     // Older databases without the table still load the diary.
     allRows<{ day: string; reason: NoWorkReason; voided_at: string | null }>('no_work_days', 'day,reason,voided_at', 'day').catch(() => []),
@@ -129,6 +138,7 @@ export async function loadDiary(): Promise<DiaryData> {
 
   return {
     profile,
+    partial: Boolean(options.since) || undefined,
     noWork: noWork.filter((row) => !row.voided_at).map(({ day, reason }) => ({ day, reason })),
     employers: employers.sort((a, b) => a.name.localeCompare(b.name)).map((row): Employer => ({
       id: row.id, name: row.name, rate: row.default_daily_rate_paise ?? 0,

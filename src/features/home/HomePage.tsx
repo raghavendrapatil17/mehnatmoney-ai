@@ -101,7 +101,7 @@ export function HomePage() {
     <Button asChild variant="mic" size="lg" className="min-h-16 text-xl"><Link to="/voice"><Mic className="size-6!" />{t('speakEntry')}</Link></Button>
     <Button asChild variant="outline"><Link to="/entries/new"><PencilLine />{t('manualEntry')}</Link></Button>
     {/* For workers who cannot read well: one tap reads money in hand, what is owed and today. */}
-    <Button variant="ghost" className="text-primary" onClick={() => speak(diaryReadout(data, today, language), language)}><Volume2 />{t('hearDiary')}</Button>
+    <Button variant="ghost" className="text-primary" disabled={data.partial} onClick={() => speak(diaryReadout(data, today, language), language)}><Volume2 />{t('hearDiary')}</Button>
 
     {late.slice(0, 1).map((item) => <section key={item.employer.id} aria-label={t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}
       className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive-soft p-4">

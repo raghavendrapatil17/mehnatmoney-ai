@@ -55,7 +55,7 @@ export function Layout() {
     <main className={cn('mx-auto flex max-w-md flex-col gap-4 px-5 pb-32', mode ? 'pt-5' : 'px-0 pt-0')}>
       {error && <Alert variant="destructive" className={cn(!mode && 'mx-5 mt-5')}>{t(error)}</Alert>}
       <Toast flash={flash} id={location.key} language={language} />
-      {!mode ? <ConsentPage /> : !data ? <p>{t('loading')}</p> : setup ? <ProfilePage setup /> : <Suspense fallback={<p>{t('loading')}</p>}><Outlet /></Suspense>}
+      {!mode ? <ConsentPage /> : !data || (data.partial && location.pathname !== '/') ? <p>{t('loading')}</p> : setup ? <ProfilePage setup /> : <Suspense fallback={<p>{t('loading')}</p>}><Outlet /></Suspense>}
     </main>
     {mode && !setup && <nav aria-label={t('navigation')}
       className="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)]">
