@@ -72,8 +72,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "MehnatMoney uses the camera to read a bill, pay slip or work register on your phone. The photo is not uploaded.",
-          "photosPermission": "MehnatMoney reads a photo you choose on your phone. The photo is not uploaded.",
-          "microphonePermission": false
+          "photosPermission": "MehnatMoney reads a photo you choose on your phone. The photo is not uploaded."
         }
       ],
       [
