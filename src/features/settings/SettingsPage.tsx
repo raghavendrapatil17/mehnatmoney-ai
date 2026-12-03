@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useEffect } from 'react';
 import { Link } from 'react-router';
+import { Mail } from 'lucide-react';
+import { GRIEVANCE_CONTACT } from '@core/privacy';
 import { Bell, BookOpen, ChevronLeft, ChevronRight, DatabaseBackup, Landmark, Languages, LifeBuoy, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, UserRound, Users } from 'lucide-react';
 import { Avatar } from '@/components/diary';
 import { useSnackbar } from '@/components/Snackbar';
@@ -178,6 +180,11 @@ export function SettingsPage() {
     <Button asChild variant="outline"><Link to="/team"><Users />{t('team')}</Link></Button>
     </>}
     {section === 'help' && <>
+    <Card>
+      <CardTitle>{t('contactTitle')}</CardTitle>
+      <p className="m-0 text-muted-foreground">{t('contactNote')}</p>
+      <Button asChild variant="outline"><a href={'mailto:' + GRIEVANCE_CONTACT + '?subject=MehnatMoney'}><Mail />{GRIEVANCE_CONTACT}</a></Button>
+    </Card>
     <Button asChild variant="outline"><Link to="/guide"><BookOpen />{t('featureGuide')}</Link></Button>
     <Button variant="outline" onClick={() => { resetGuide(); navigate('/'); }}><BookOpen />{t('showGuide')}</Button>
     <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>

@@ -81,11 +81,16 @@ test('SHARE-01 WhatsApp text uses stored amounts and says it is self-recorded', 
   const entries = sampleEntriesFor('2026-10', 'suresh');
   const data = demoDiaryData(sampleEmployers, entries);
   const text = summaryText('en', '2026-10', monthSummary(entries, sampleEmployers, '2026-10'), data.employers, data.balances);
+  // Formatted for WhatsApp: bold title, names and amounts owed; one block per employer; italic note.
   assert.equal(text, [
-    'MehnatMoney – October 2026',
-    'सुरेश: 25 days, earned ₹20,000, received ₹16,000. Pending ₹4,000.',
-    'Total earned ₹20,000. Total pending ₹4,000.',
-    'From my own diary (MehnatMoney). Self-recorded, not legal proof.',
+    '*📒 MehnatMoney – October 2026*',
+    '',
+    '• *सुरेश*: 25 days, earned ₹20,000, received ₹16,000.',
+    '   Pending *₹4,000*.',
+    '━━━━━━━━━━',
+    '*Total earned ₹20,000. Total pending ₹4,000.*',
+    '',
+    '_From my own diary (MehnatMoney). Self-recorded, not legal proof._',
   ].join('\n'));
   assert.equal(whatsappLink('a b&c'), 'https://wa.me/?text=a%20b%26c');
 });

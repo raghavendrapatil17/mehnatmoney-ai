@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSnackbar } from '@/components/snackbar';
-import { Pressable, Switch, View } from 'react-native';
+import { Linking, Pressable, Switch, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Mail } from 'lucide-react-native';
+import { GRIEVANCE_CONTACT } from '@core/privacy.ts';
 import { Bell, BookOpenText, ChevronRight, DatabaseBackup, Landmark, Languages, LifeBuoy, Pencil, PiggyBank, Scale, ShieldCheck, Trash2, UserPlus, UserRound, Users } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
 import { parsePaise } from '@core/demoLedger.ts';
@@ -250,6 +252,12 @@ export default function Settings() {
     <Button label={t('team')} icon={Users} variant="secondary" onPress={() => router.push('/team')} />
     </>}
     {section === 'help' && <>
+    <Card>
+      <Txt variant="heading">{t('contactTitle')}</Txt>
+      <Txt variant="small">{t('contactNote')}</Txt>
+      <Button label={GRIEVANCE_CONTACT} icon={Mail} variant="secondary"
+        onPress={() => void Linking.openURL('mailto:' + GRIEVANCE_CONTACT + '?subject=MehnatMoney').catch(() => undefined)} />
+    </Card>
     <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
     <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
     <Button label={t('rightsTitle')} icon={Scale} variant="secondary" onPress={() => router.push('/rights')} />

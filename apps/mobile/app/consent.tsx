@@ -23,7 +23,11 @@ const promises: { icon: LucideIcon; title: string; text: string; tone: string; f
 
 /** PRD screen 1: language and consent (R1). Nothing is saved before the worker agrees. */
 export default function Consent() {
-  const { busy, checking, error, connect, startDemo } = useDiary();
+  const { busy, checking, error, connect, startDemo, mode } = useDiary();
+  // A saved diary was found after this screen opened: go straight in.
+  useEffect(() => {
+    if (mode === 'connected') router.replace('/');
+  }, [mode]);
   const { language } = useLanguage();
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [adult, setAdult] = useState(false);

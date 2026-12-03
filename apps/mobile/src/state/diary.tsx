@@ -40,8 +40,11 @@ function send(item: OutboxItem) {
 import {
   addSampleDiary, checkDiscrepancy, currentUserId, saveEmployerTerms, deleteAccount, ensureProfile, saveProfile as storeProfile, hasCurrentConsent, loadDiary, recordConsent,
   saveEmployer as storeEmployer, saveEntry as storeEntry, signInDiary, voidEntry, type EntryDraft, restoreBackup,
-  saveEntries as storeEntries, createRecoveryCode, signInWithRecoveryCode,
+  saveEntries as storeEntries, createRecoveryCode, signInWithRecoveryCode, CONSENT_VERSION,
 } from '@core/diaryApi.ts';
+
+/** Set while this phone holds a diary the worker agreed to (current consent text), so reopening goes straight in. */
+const CONSENTED = 'diary-consented';
 import { restoreIntoDemo, type BackupPayload } from '@core/backup.ts';
 import { recentFrom, todayInKolkata } from '@core/demoLedger.ts';
 import { asLanguage, type Language } from '@core/format.ts';
@@ -208,24 +211,42 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     if (query.isError) setError('loadFailed');
   }, [query.isError]);
 
+  // Remember that this phone holds an agreed diary, so the next start opens it at once (also with no internet).
+  useEffect(() => {
+    if (mode === 'connected') void AsyncStorage.setItem(CONSENTED, CONSENT_VERSION).catch(() => undefined);
+  }, [mode]);
+
   // Reopen a saved diary for a returning user who agreed to the current consent text.
   useEffect(() => {
     if (!supabase) return;
+    void AsyncStorage.getItem(CONSENTED).then((version) => {
+      if (version !== CONSENT_VERSION) return;
+      setMode((current) => current ?? 'connected');
+      setChecking(false);
+    }).catch(() => undefined);
     const auth = supabase.auth;
     let active = true;
     const { data: { subscription } } = auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        void AsyncStorage.removeItem(CONSENTED).catch(() => undefined);
         setMode((current) => current === 'connected' ? null : current);
         setGeneration((value) => value + 1);
         queryClient.removeQueries({ queryKey: ['diary'] });
       }
     });
     void auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (sessionError) throw sessionError;
-      if (!active || !data.session || !hasCurrentConsent(data.session)) return;
+      // No internet: keep the diary this phone already opened (the saved copy shows until the server answers).
+      if (sessionError) return;
+      if (!active) return;
+      if (!data.session || !hasCurrentConsent(data.session)) {
+        // The login is gone or the consent text changed: ask again.
+        await AsyncStorage.removeItem(CONSENTED);
+        setMode((current) => current === 'connected' ? null : current);
+        return;
+      }
+      setMode((current) => current ?? 'connected');
       const language = asLanguage(data.session.user.user_metadata.diary_language);
-      await ensureProfile(data.session, language);
-      if (active) setMode((current) => current ?? 'connected');
+      await ensureProfile(data.session, language).catch(() => undefined);
     }).catch(() => {
       if (active) setError('loadFailed');
     }).finally(() => {
@@ -477,6 +498,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       try {
         // No reload afterwards: the account no longer exists.
         await deleteAccount();
+        await AsyncStorage.removeItem(CONSENTED);
         await setOutbox([]);
         await AsyncStorage.removeItem(CACHE);
         setSavedCopy(null);

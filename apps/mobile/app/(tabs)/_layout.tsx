@@ -43,13 +43,15 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
 }
 
 export default function TabsLayout() {
-  const { mode, data, profileSkipped } = useDiary();
+  const { mode, checking, data, profileSkipped } = useDiary();
   const voice = data?.profile.voice ?? 'female';
   useEffect(() => setVoicePreference(voice), [voice]);
   const [securityDone, setSecurityDone] = useState<boolean | null>(null);
   useEffect(() => {
     void AsyncStorage.getItem(SECURITY_DONE).then((value) => setSecurityDone(value === '1'));
   }, [data?.profile.name, profileSkipped]);
+  // While a saved login is being restored, wait (the start-up animation covers this) instead of asking for consent again.
+  if (!mode && checking) return <View style={{ flex: 1, backgroundColor: '#0E5A3A' }} />;
   if (!mode) return <Redirect href="/consent" />;
   // A new diary first asks for the worker's name and mobile number (or "Skip for now").
   if (data && !data.profile.name && !profileSkipped) return <Redirect href="/profile?setup=1" />;

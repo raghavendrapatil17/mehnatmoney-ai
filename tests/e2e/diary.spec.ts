@@ -298,7 +298,7 @@ test('SUMMARY month totals, WhatsApp text, and the way on to the comparison', as
   await expect(totals.getByText('₹16,000').first()).toBeVisible();
   const href = await page.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href');
   const shared = decodeURIComponent(href!.replace('https://wa.me/?text=', ''));
-  expect(shared).toContain('Suresh: 25 days, earned ₹20,000, received ₹16,000. Pending ₹4,000.');
+  expect(shared).toContain('*Suresh*: 25 days, earned ₹20,000, received ₹16,000.\n   Pending *₹4,000*.');
   expect(shared).toContain('Self-recorded, not legal proof.');
   await page.getByRole('button', { name: 'Previous month' }).click();
   await expect(page.getByText('Nothing recorded in this month.')).toBeVisible();
