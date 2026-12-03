@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { count } from '@/lib/usage';
 import { useSnackbar } from '@/components/snackbar';
 import { DatePickButton } from '@/components/date-pick';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -52,6 +53,7 @@ export default function Spend() {
     stopSpeaking();
     const saved = await saveEntry(current);
     if (!saved) return;
+    count(income ? 'money_added' : 'spend_added');
     if (params.replaces) await discardFailed(params.replaces);
     const reply = t('replySaved') + ' ' + cashReply(language, cashInHand(saved.entries));
     speak(reply, language);

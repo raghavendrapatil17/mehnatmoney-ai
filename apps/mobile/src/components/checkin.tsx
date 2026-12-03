@@ -1,5 +1,6 @@
 // Item 4: "Did you work today?" One tap per employer (like their last day), then the usual Confirm screen.
 import { useEffect, useState } from 'react';
+import { count } from '@/lib/usage';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -58,6 +59,7 @@ export function CheckinCard({ data, today, language, onNone }: { data: DiaryData
     })}
     {choices.length > 0 && <Button label={t('review')} disabled={!picked.size} onPress={() => {
       const drafts = checkinDrafts(choices.filter((entry) => picked.has(entry.id)), data.entries, data.employers, today, newId);
+      if (drafts.length) count('checkin_used');
       if (drafts.length) router.push({ pathname: '/batch', params: { drafts: JSON.stringify(drafts) } });
     }} />}
     <View style={{ flexDirection: 'row', gap: 8 }}>

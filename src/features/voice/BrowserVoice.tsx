@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { count } from '@/lib/usage';
 import { Link } from 'react-router';
 import { Mic, PencilLine, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,7 +66,9 @@ export function BrowserVoice({ language, employers, onCommand, onManual }: {
   function prepare(text: string) {
     setError(null);
     const commands = understandAll(text, { today: todayInKolkata(), employers });
-    answer(onCommand(commands[0], commands.length > 1 ? commands : undefined));
+    const reply = onCommand(commands[0], commands.length > 1 ? commands : undefined);
+    count(reply ? 'voice_unclear' : 'voice_understood');
+    answer(reply);
   }
 
   function record() {

@@ -460,3 +460,9 @@ export async function saveEmployerRate(employerId: string, rate: number) {
   const { error } = await client().from('employers').update({ default_daily_rate_paise: rate || null }).eq('id', employerId);
   if (error) throw error;
 }
+
+/** Sends one day of anonymous usage counts (only when the worker turned it on). No account or diary data. */
+export async function reportUsage(app: 'android' | 'web', code: string, day: string, counts: Record<string, number>) {
+  const { error } = await client().rpc('record_usage', { p_code: code, p_day: day, p_app: app, p_counts: counts });
+  if (error) throw error;
+}

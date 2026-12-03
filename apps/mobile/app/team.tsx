@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { count } from '@/lib/usage';
 import { Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -130,6 +131,7 @@ export default function Team() {
       }
     });
     if (!ok) return;
+    if (pending.items[0].kind === 'work') count('team_day');
     snackbar.show(pending.items[0].kind === 'payment' ? t('memberPaid') : t('teamSaved'));
     setPending(null);
     setMarks({});

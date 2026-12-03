@@ -446,3 +446,24 @@ test('NOWORK-01 a no-work day is one per date, can be cancelled, and an employer
   assert.equal((await q('select * from no_work_days')).length, 0);
   await signIn(me);
 });
+
+test('USAGE-01 anonymous counts: only known events as small numbers, one report per code and day, never readable', async () => {
+  await newWorker();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const send = (counts, code = 'a1b2c3d4e5f60718', day = today) =>
+    q('select record_usage($1, $2, $3, $4) as ok', [code, day, 'android', JSON.stringify(counts)]);
+  assert.equal((await send({ voice_understood: 5, manual_entry: 2 }))[0].ok, true);
+  assert.equal((await send({ voice_understood: 9 }))[0].ok, false);
+  await assert.rejects(send({ salary: 800 }, 'b1b2c3d4e5f60718'), /invalid/);
+  await assert.rejects(send({ voice_understood: 'Suresh' }, 'c1b2c3d4e5f60718'), /invalid/);
+  await assert.rejects(send({ voice_understood: 1.5 }, 'd1b2c3d4e5f60718'), /invalid/);
+  await assert.rejects(send({ saved: 1 }, 'not-a-code'), /invalid/);
+  await assert.rejects(send({ saved: 1 }, 'e1b2c3d4e5f60718', '2020-01-01'), /invalid/);
+  await assert.rejects(q('select * from usage_counts'), /permission/);
+  await db.exec('reset role');
+  await db.exec('set role anon');
+  await assert.rejects(q('select * from usage_counts'), /permission/);
+  await db.exec('reset role');
+  const rows = await q('select code, counts from usage_counts');
+  assert.deepEqual(rows.map((row) => row.counts), [{ voice_understood: 5, manual_entry: 2 }]);
+});

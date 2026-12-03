@@ -1,5 +1,6 @@
 // Diary state for the app: tab-only demo or saved diary, through TanStack Query. Ported from the web app.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { count } from '@/lib/usage';
 import type { NoWorkDay, NoWorkReason } from '@core/demoLedger.ts';
 import { saveEmployerPhone, saveEmployerRate, saveNoWork } from '@core/diaryApi.ts';
 import i18next from 'i18next';
@@ -182,6 +183,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         if (!isNetworkError(cause) && await online()) throw cause;
       }
     }
+    count('saved_offline');
     await setOutbox([...outboxRef.current, item]);
   }, [setOutbox]);
   // Speed: the diary saved on the phone (sealed) is shown at once while the fresh copy loads, so Home opens without
@@ -273,6 +275,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         } catch (cause) {
           if (isNetworkError(cause)) break;
           refused = true;
+          count('upload_refused');
           await setOutbox(outboxRef.current.map((next) => outboxKey(next) === key && next === item ? { ...next, failed: true } : next));
         }
       }

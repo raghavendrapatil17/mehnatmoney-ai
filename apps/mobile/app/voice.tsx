@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { count } from '@/lib/usage';
 import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,6 +34,7 @@ export default function Voice() {
   const listen = useListen(language, (text) => {
     const commands = understandAll(text, { today: todayInKolkata(), employers: active() });
     const result = commands.length > 1 ? handleMany(commands) : handle(commands[0]);
+    count(result ? 'voice_unclear' : 'voice_understood');
     if (result) {
       setFeedback(result);
       speak(t(result), language);
@@ -109,6 +111,7 @@ export default function Voice() {
       return null;
     }
     if (command.intent === 'GET_RIGHTS' && command.topic) {
+      count('rights_asked');
       // Answers come only from fixed, checked text (rule 9); the parser only chose the topic.
       const reply = t(`rights_${command.topic}_a`) + ' ' + t('rightsNote');
       speak(reply, language);

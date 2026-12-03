@@ -24,6 +24,7 @@ import { resetGuide } from '@/features/home/Guide';
 import { SpeakingLanguageChoice } from '@/components/SpeakingLanguage';
 import { RecoveryEnter, RecoveryMake } from '@/components/Recovery';
 import { MinWageSetting } from '@/components/MinWage';
+import { UsageSwitch } from '@/components/UsageSwitch';
 
 /** PRD screen 7: language and delete my data (R12). */
 const groups = [
@@ -132,6 +133,7 @@ export function SettingsPage() {
     </Card>
     </>}
     {section === 'privacy' && <>
+    <UsageSwitch />
     <Button asChild variant="outline"><Link to="/privacy"><ShieldCheck />{t('privacyTitle')}</Link></Button>
     <Card className="border-destructive/30 bg-destructive-soft">
       <CardTitle>{t(mode === 'connected' ? 'deleteAccount' : 'clear')}</CardTitle>

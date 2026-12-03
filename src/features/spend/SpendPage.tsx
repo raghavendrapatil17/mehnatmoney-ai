@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { count } from '@/lib/usage';
 import { useLocation, useNavigate } from 'react-router';
 import { Volume2, Wallet } from 'lucide-react';
 import { useDiary } from '@/app/diary';
@@ -61,6 +62,7 @@ export function SpendPage() {
     if (!draft) return;
     const saved = await saveEntry(draft);
     if (!saved) return;
+    count(income ? 'money_added' : 'spend_added');
     const reply = t('replySaved') + ' ' + cashReply(language, cashInHand(saved.entries));
     speak(reply, language);
     navigate('/', { state: { reply } satisfies Flash });

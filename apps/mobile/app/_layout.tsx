@@ -1,4 +1,5 @@
 import '@/polyfills';
+import { startUsage } from '@/lib/usage';
 import { useEffect, useRef } from 'react';
 import { languageNames, t, type Language } from '@core/i18n.ts';
 import { SnackbarProvider, useSnackbar } from '@/components/snackbar';
@@ -37,6 +38,7 @@ function Routes() {
     void applyScreenshotSetting();
     void loadSpeakingLanguage();
     void loadSpeechSettings(languages);
+    void startUsage();
   }, []);
 
   if (!loaded) {

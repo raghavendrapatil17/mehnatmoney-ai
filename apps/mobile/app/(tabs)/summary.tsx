@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { count } from '@/lib/usage';
 import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Share2, Wallet } from 'lucide-react-native';
@@ -72,6 +73,7 @@ export default function Summary() {
     try {
       const uri = await captureRef(card as unknown as Parameters<typeof captureRef>[0], { format: 'png', quality: 1 });
       if (!await Sharing.isAvailableAsync()) throw new Error('sharing unavailable');
+      count('picture_shared');
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('shareTitle', { month: formatMonth(month, language) }) });
     } catch {
       snackbar.show(t('shareImageFailed'));

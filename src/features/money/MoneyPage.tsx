@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { count } from '@/lib/usage';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
 import { InsightsCard } from '@/components/Insights';
 import { monthlyReportHtml, weekReply, weekSummary } from '@core/insights';
@@ -76,7 +77,7 @@ export function MoneyPage() {
     </section>
 
     <InsightsCard data={data} today={today} language={language} />
-    <MonthlyReportButton months={reportMonths} onPrint={(chosen) => printHtml(monthlyReportHtml(data, chosen, language, data.profile, today))} />
+    <MonthlyReportButton months={reportMonths} onPrint={(chosen) => { count('report_made'); printHtml(monthlyReportHtml(data, chosen, language, data.profile, today)); }} />
     {advances.length > 0 && <section aria-labelledby="advances-title" className="flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm">
       <h2 id="advances-title" className="m-0 flex items-center gap-2 text-lg font-bold"><HandCoins aria-hidden="true" className="size-5 text-primary" />{t('advanceRepaying')}</h2>
       {advances.map(({ employer, advance, plan }) => <Link key={employer.id} to={'/employers/' + employer.id}

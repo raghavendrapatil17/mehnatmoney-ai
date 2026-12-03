@@ -1,6 +1,6 @@
 import { Share, View } from 'react-native';
 import { router } from 'expo-router';
-import { Clock, Download, EyeOff, Mail, Scale, Server, ShieldCheck, Target, TriangleAlert, Undo2, UserRound } from 'lucide-react-native';
+import { BarChart3, Clock, Download, EyeOff, Mail, Scale, Server, ShieldCheck, Target, TriangleAlert, Undo2, UserRound } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
 import { exportCsv, GRIEVANCE_CONTACT, privacySections } from '@core/privacy.ts';
 import { Button, Card, Screen, TopBar, Txt } from '@/components/ui';
@@ -9,7 +9,7 @@ import { useLanguage } from '@/state/language';
 import { colors } from '@/theme';
 
 const icons = { user: UserRound, target: Target, shield: ShieldCheck, server: Server, clock: Clock, eyeoff: EyeOff, scale: Scale,
-  undo: Undo2, mail: Mail, alert: TriangleAlert };
+  undo: Undo2, mail: Mail, alert: TriangleAlert, chart: BarChart3 };
 
 /** What the diary keeps, who can see it, and the worker's rights; with a download of all their data. */
 export default function Privacy() {

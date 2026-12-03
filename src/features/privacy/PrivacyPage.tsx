@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Clock, Download, EyeOff, Mail, Scale, Server, ShieldCheck, Target, Trash2, TriangleAlert, Undo2, UserRound } from 'lucide-react';
+import { BarChart3, Clock, Download, EyeOff, Mail, Scale, Server, ShieldCheck, Target, Trash2, TriangleAlert, Undo2, UserRound } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { exportCsv, GRIEVANCE_CONTACT, privacySections } from '@core/privacy';
 import { t } from '@/locales/i18n';
 
 const icons = { user: UserRound, target: Target, shield: ShieldCheck, server: Server, clock: Clock, eyeoff: EyeOff, scale: Scale,
-  undo: Undo2, mail: Mail, alert: TriangleAlert };
+  undo: Undo2, mail: Mail, alert: TriangleAlert, chart: BarChart3 };
 
 /** What the diary keeps, who can see it, and the worker's rights; with a download of all their data. */
 export function PrivacyPage() {

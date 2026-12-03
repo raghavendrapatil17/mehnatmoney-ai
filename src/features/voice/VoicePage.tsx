@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router';
+import { count } from '@/lib/usage';
 import { MicOff, PencilLine } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { Alert } from '@/components/ui/alert';
@@ -80,6 +81,7 @@ export function VoicePage() {
       return null;
     }
     if (command.intent === 'GET_RIGHTS' && command.topic) {
+      count('rights_asked');
       // Answers come only from fixed, checked text (rule 9); the parser only chose the topic.
       const reply = t(`rights_${command.topic}_a`) + ' ' + t('rightsNote');
       speak(reply, language);

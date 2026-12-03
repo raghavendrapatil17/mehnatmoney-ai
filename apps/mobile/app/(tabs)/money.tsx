@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { count } from '@/lib/usage';
 import { router } from 'expo-router';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
 import { advancePlan } from '@core/wages.ts';
@@ -77,7 +78,7 @@ export default function Money() {
     </Card>
 
     <InsightsCard data={data} today={today} language={language} />
-    <MonthlyReport months={reportMonths} onShare={(chosen) => void shareStatement(monthlyReportHtml(data, chosen, language, data.profile, today))} />
+    <MonthlyReport months={reportMonths} onShare={(chosen) => { count('report_made'); void shareStatement(monthlyReportHtml(data, chosen, language, data.profile, today)); }} />
     {advances.length > 0 && <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <HandCoins color={colors.primary} size={20} />

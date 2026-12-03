@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { count } from '@/lib/usage';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Mic, Pencil, UserPlus, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
@@ -116,6 +117,8 @@ export function EntryPage() {
     const before = data?.balances[draft.employerId];
     const saved = await saveEntry(draft);
     if (!saved) return;
+    count('saved');
+    if (draft.source !== 'voice') count('manual_entry');
     const stored = saved.employers.find((item) => item.id === draft.employerId);
     const reply = stored ? withAdvanceCleared(savedReply(language, stored.name, saved.balances[stored.id] ?? { pending: 0, advance: 0 }),
       stored.name, before, saved.balances[stored.id]) : undefined;

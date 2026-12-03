@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { count } from '@/lib/usage';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -48,6 +49,7 @@ export default function Scan() {
       const lines = await readLines(uri, script);
       setAllText(lines.map((line) => line.trim()).filter(Boolean));
       setFound(readScan(lines, kind, today));
+      count('photo_read');
     } catch {
       setFailed(true);
     } finally {

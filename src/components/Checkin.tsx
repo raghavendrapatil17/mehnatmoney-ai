@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { count } from '@/lib/usage';
 import { Link, useNavigate } from 'react-router';
 import { Check, Mic, Moon } from 'lucide-react';
 import { useDiary } from '@/app/diary';
@@ -61,6 +62,7 @@ export function CheckinCard({ data, today, language, onDone }: { data: DiaryData
       })}
       <Button size="lg" disabled={!picked.size} onClick={() => {
         const drafts = checkinDrafts(choices.filter((entry) => picked.has(entry.id)), data.entries, data.employers, today, () => crypto.randomUUID());
+        if (drafts.length) count('checkin_used');
         if (drafts.length) navigate('/entries/batch', { state: { drafts } satisfies BatchState });
       }}>{t('review')}</Button>
     </div>}

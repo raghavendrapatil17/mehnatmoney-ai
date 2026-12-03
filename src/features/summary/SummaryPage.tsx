@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { count } from '@/lib/usage';
 import { Link } from 'react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, MessageCircle, Scale, Share2, Wallet } from 'lucide-react';
 import { sharePicture, summaryPicture } from '@/lib/shareImage';
@@ -41,6 +42,7 @@ export function SummaryPage() {
   async function sendPicture() {
     try {
       const blob = await summaryPicture(shareCard(data!, month, language, todayInKolkata()));
+      count('picture_shared');
       await sharePicture(blob, text);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;

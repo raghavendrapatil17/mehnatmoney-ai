@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { count } from '@/lib/usage';
 import { useSnackbar } from '@/components/snackbar';
 import { DatePickButton } from '@/components/date-pick';
 import { parsePaise } from '@core/demoLedger.ts';
@@ -80,6 +81,8 @@ export default function Entry() {
     const before = data?.balances[current.employerId];
     const saved = await saveEntry(current);
     if (!saved) return;
+    count('saved');
+    if (current.source !== 'voice') count('manual_entry');
     // Editing an upload the server refused: once the corrected entry is saved, the refused one is removed.
     if (params.replaces) await discardFailed(params.replaces);
     const stored = saved.employers.find((item) => item.id === current.employerId);

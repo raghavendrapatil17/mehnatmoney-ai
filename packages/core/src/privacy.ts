@@ -57,6 +57,7 @@ export const privacySections = [
   { icon: 'server', title: 'privacyServicesTitle', text: 'privacyServices' },
   { icon: 'clock', title: 'privacyKeepTitle', text: 'privacyKeep' },
   { icon: 'eyeoff', title: 'privacyNeverTitle', text: 'privacyNever' },
+  { icon: 'chart', title: 'privacyUsageTitle', text: 'privacyUsage' },
   { icon: 'scale', title: 'privacyRightsTitle', text: 'privacyRights' },
   { icon: 'undo', title: 'privacyWithdrawTitle', text: 'privacyWithdraw' },
   { icon: 'mail', title: 'privacyComplainTitle', text: 'privacyComplain' },
