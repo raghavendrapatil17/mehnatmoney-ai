@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { count } from '@/lib/usage';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
@@ -28,16 +28,18 @@ export default function Scan() {
   const [allText, setAllText] = useState<string[]>([]);
   const [showText, setShowText] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
   const today = todayInKolkata();
   const money = (paise: number) => formatMoney(paise, language);
 
   async function pick(camera: boolean) {
     setFailed(false);
+    setCameraOff(false);
     setFound(null);
     setAllText([]);
     setShowText(false);
     const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true };
-    if (!permission.granted) return setFailed(true);
+    if (!permission.granted) return setCameraOff(true);
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
     const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (result.canceled || !result.assets[0]) return;
@@ -84,6 +86,8 @@ export default function Scan() {
       </View>
     </>}
     {reading && <Notice tone="grey"><Txt>{t('scanReading')}</Txt></Notice>}
+    {cameraOff && <Notice tone="red"><Txt>{t('cameraSettings')}</Txt>
+      <Button variant="secondary" label={t('openSettings')} onPress={() => void Linking.openSettings()} /></Notice>}
     {failed && <Notice tone="red"><Txt>{t('scanNothing')}</Txt></Notice>}
     {found && !found.length && <Notice tone="marigold"><Txt>{t('scanNothing')}</Txt></Notice>}
     {found && found.length > 0 && <Card>
