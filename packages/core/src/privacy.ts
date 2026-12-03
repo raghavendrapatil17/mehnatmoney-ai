@@ -47,7 +47,8 @@ export function exportCsv(data: DiaryData, language: Language) {
 }
 
 /** Where privacy questions and complaints go (DPDP Act grievance contact). Replace with the team's email when there is one. */
-export const GRIEVANCE_CONTACT = 'github.com/raghavendrapatil17/mehnatmoney-ai/issues';
+/** Where workers send privacy questions and complaints. */
+export const GRIEVANCE_CONTACT = 'mehnatmoneysupport@gmail.com';
 
 /** The privacy notice, in order: what, why, who, outside services, how long, never kept, rights, withdrawal, complaints, breaches. */
 export const privacySections = [

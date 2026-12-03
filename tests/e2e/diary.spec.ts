@@ -532,7 +532,7 @@ test('PRIVACY the privacy page explains the data and downloads it; ID numbers ar
   for (const name of ['Why it is kept', 'Services that help run the app', 'How long it is kept', 'Withdraw consent', 'Questions and complaints']) {
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
-  await expect(page.getByText('github.com/raghavendrapatil17/mehnatmoney-ai/issues', { exact: false })).toBeVisible();
+  await expect(page.getByText('mehnatmoneysupport@gmail.com', { exact: false })).toBeVisible();
   await expect(page.getByText(/not shared with employers, contractors, companies or the government/)).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download my data' }).click();
