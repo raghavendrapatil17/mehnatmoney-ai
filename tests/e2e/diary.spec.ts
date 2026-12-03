@@ -740,3 +740,19 @@ test('PHONE and HEAR an employer number gives Call and WhatsApp; Home reads the 
   await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:+919876543210');
   await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /wa\.me\/919876543210/);
 });
+
+test('RATE a new daily rate applies to new entries; the pending total for past days does not change', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: /^Ramesh/ }).first().click();
+  await page.getByRole('button', { name: /^Change daily rate/ }).click();
+  await page.getByLabel('New daily rate from today (₹)').fill('950');
+  // The phone form above also has a Save button; the rate form is the second.
+  await page.getByRole('button', { name: 'Save changes' }).last().click();
+  await expect(page.getByText('New rate saved. Earlier days keep their old rate.')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
+  // An empty rate box uses the employer's rate: the review shows the new one.
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('₹950').first()).toBeVisible();
+});

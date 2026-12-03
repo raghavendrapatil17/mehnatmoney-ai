@@ -444,3 +444,9 @@ export async function clearNoWork(day: string) {
   const { error } = await client().from('no_work_days').update({ voided_at: new Date().toISOString() }).eq('day', day).is('voided_at', null);
   if (error) throw error;
 }
+
+/** Changes an employer's daily rate for new entries. Saved days keep the rate stored with them (rule 5). */
+export async function saveEmployerRate(employerId: string, rate: number) {
+  const { error } = await client().from('employers').update({ default_daily_rate_paise: rate || null }).eq('id', employerId);
+  if (error) throw error;
+}

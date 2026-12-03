@@ -15,7 +15,7 @@ import { parsePaise, todayInKolkata, type Attendance } from '@core/demoLedger';
 import { createRecognition, speechRecognitionAvailable, transcriptOf, type Recognition } from '@/lib/browserSpeech';
 import { formatMoney, formatMonth, type Language } from '@core/format';
 import { formatDay } from '@core/dates';
-import { balanceAfter, buildDraft, draftFacts, formatUnits } from '@core/draft';
+import { balanceAfter, buildDraft, usualChoices, draftFacts, formatUnits } from '@core/draft';
 import { overtimePay, parseUnits, payBases, type PayBasis } from '@core/wages';
 import { paiseToInput } from '@core/format';
 import { readAnswer } from '@core/yesNo';
@@ -50,14 +50,16 @@ export function EntryPage() {
   const voice = state.voice ?? null;
   const today = todayInKolkata();
   const employers = data?.employers.filter((employer) => !employer.archived) ?? [];
+  // Phone-only preference: start with the employer and attendance this worker uses most (from their own records).
+  const [usual] = useState(() => usualChoices(data?.entries ?? [], employers, today));
   const match = voice ? matchVoiceEmployer(state.spokenName ?? null, employers) : { candidates: [] };
 
   const prefill = state.prefill ?? {};
-  const [employerId, setEmployerId] = useState(voice ? voice.employerId : prefill.employerId || employers[0]?.id || '');
+  const [employerId, setEmployerId] = useState(voice ? voice.employerId : prefill.employerId || usual.employerId || employers[0]?.id || '');
   const [kind, setKind] = useState<EntryFormKind>(voice?.kind ?? prefill.kind ?? 'work');
   const [day, setDay] = useState(voice?.day ?? (prefill.day && prefill.day <= today ? prefill.day : today));
   const [month, setMonth] = useState(voice?.month ?? today.slice(0, 7));
-  const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? 'full');
+  const [attendance, setAttendance] = useState<Attendance | ''>(voice ? voice.attendance : prefill.attendance ?? usual.attendance);
   const [amount, setAmount] = useState(voice?.amount ?? prefill.amount ?? '');
   const [overtime, setOvertime] = useState(voice?.overtime ?? prefill.overtime ?? '');
   const [payment, setPayment] = useState(voice?.payment ?? '');

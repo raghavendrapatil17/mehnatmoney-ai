@@ -137,3 +137,13 @@ test('CHECKIN-01 evening check-in offers the last day with each employer this we
   // Once today is recorded for that employer, there is nothing to offer.
   assert.equal(checkinChoices([...entries, day('e', 'suresh', '2026-11-26')], sampleEmployers, '2026-11-26').length, 0);
 });
+
+test('USUAL-01 the entry form starts with the employer used most this month and the usual attendance', async () => {
+  const { usualChoices } = await import('../packages/core/src/draft.ts');
+  const { sampleEmployers } = await import('../packages/core/src/demoLedger.ts');
+  const work = (id, employerId, day, attendance = 'full') => ({ id, employerId, kind: 'work', day, amount: 1, work: { attendance, rate: 1, overtime: 0 } });
+  const entries = [work('1', 'suresh', '2026-11-20', 'half'), work('2', 'ramesh', '2026-11-21', 'half'), work('3', 'ramesh', '2026-11-22', 'half'),
+    work('4', 'suresh', '2026-09-01'), work('5', 'suresh', '2026-09-02')];
+  assert.deepEqual(usualChoices(entries, sampleEmployers, '2026-11-26'), { employerId: 'ramesh', attendance: 'half' });
+  assert.deepEqual(usualChoices([], sampleEmployers, '2026-11-26'), { employerId: undefined, attendance: 'full' });
+});

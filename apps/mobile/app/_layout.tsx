@@ -16,6 +16,8 @@ import { LockGate } from '@/state/lock';
 import { FlashToast } from '@/components/flash';
 import { applyScreenshotSetting } from '@/lib/screenshots';
 import { loadSpeakingLanguage } from '@/components/speaking-language';
+import { loadSpeechSettings } from '@/lib/speech';
+import { languages } from '@core/i18n.ts';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -33,6 +35,7 @@ function Routes() {
   useEffect(() => {
     void applyScreenshotSetting();
     void loadSpeakingLanguage();
+    void loadSpeechSettings(languages);
   }, []);
 
   if (!loaded) {

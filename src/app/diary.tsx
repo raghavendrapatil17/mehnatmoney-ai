@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { NoWorkDay, NoWorkReason } from '@core/demoLedger';
-import { saveEmployerPhone, saveNoWork } from '@/lib/supabaseDiary';
+import { saveEmployerPhone, saveEmployerRate, saveNoWork } from '@/lib/supabaseDiary';
 import i18next from 'i18next';
 import { localizeSampleEmployers } from '@core/demoLedger';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,6 +45,8 @@ type DiaryContextValue = {
   deleteEverything: () => Promise<boolean>;
   /** Marks a day as having no work (not money). */
   markNoWork: (day: string, reason: NoWorkReason) => Promise<DiaryData | null>;
+  /** Changes an employer's daily rate for new entries; saved days keep theirs. */
+  saveRate: (employerId: string, rate: number) => Promise<DiaryData | null>;
   /** Sets or clears an employer's mobile number. */
   savePhone: (employerId: string, phone: string | null) => Promise<DiaryData | null>;
   /** Brings a checked backup into this diary; returns how many records were saved and skipped. */
@@ -223,6 +225,10 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     markNoWork: (day, reason) => run(async () => {
       if (mode === 'connected') return saveNoWork(day, reason);
       demo.current = { ...demo.current, noWork: [...(demo.current.noWork ?? []).filter((item) => item.day !== day), { day, reason }] };
+    }),
+    saveRate: (employerId, rate) => run(async () => {
+      if (mode === 'connected') return saveEmployerRate(employerId, rate);
+      demo.current = { ...demo.current, employers: demo.current.employers.map((employer) => employer.id === employerId ? { ...employer, rate } : employer) };
     }),
     savePhone: (employerId, phone) => run(async () => {
       if (mode === 'connected') return saveEmployerPhone(employerId, phone);

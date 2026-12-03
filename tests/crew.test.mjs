@@ -33,3 +33,12 @@ test('TEAM-05 a worker’s record reads as a fixed sentence', async () => {
   assert.equal(crewShareText(data, members[1], 'Ravi', 'en'),
     'Mohan: 1 days, earned ₹500, paid ₹0, still to pay ₹500. From Ravi’s MehnatMoney diary.');
 });
+
+test('TEAM-06 attendance by voice: names in any script, half and not-came words, and "everyone came"', async () => {
+  const { crewMarksFromSpeech } = await import('../packages/core/src/crew.ts');
+  const team = [{ id: 'r', name: 'Raju', rate: 60000 }, { id: 'm', name: 'Mohan', rate: 50000 }, { id: 's', name: 'Sohan Kumar', rate: 50000 }];
+  assert.deepEqual(crewMarksFromSpeech('राजू और मोहन आए, सोहन आधा दिन', team), { r: 'full', m: 'full', s: 'half' });
+  assert.deepEqual(crewMarksFromSpeech('Raju came, Mohan did not come', team), { r: 'full', m: 'absent' });
+  assert.deepEqual(crewMarksFromSpeech('सब आए', team), { r: 'full', m: 'full', s: 'full' });
+  assert.deepEqual(crewMarksFromSpeech('आज बारिश थी', team), {});
+});

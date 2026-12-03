@@ -46,14 +46,22 @@ export function nameKey(name: string): string {
     if (code === 0x0B9A) return 'स';
     return code >= 0x0980 && code <= 0x0CFF ? String.fromCharCode(0x0900 + (code & 0x7F)) : char;
   });
+  // Vowel signs and the vowel implied after a consonant become a placeholder "a" (dropped later), so two consonants
+  // never run together by accident: "सोहन" stays s-h-n like "Sohan", instead of "sh" folding into "s".
+  const consonant = (char: string) => char >= 'क' && char <= 'ह';
+  const sign = (char: string | undefined) => char !== undefined && ((char >= 'ा' && char <= '्') || char === '़');
   let latin = '';
   for (let index = 0; index < chars.length; index++) {
     const char = chars[index];
     if (chars[index + 1] === '़' && nukta[char]) {
       latin += nukta[char];
       index++;
+      if (!sign(chars[index + 1])) latin += 'a';
+    } else if (sign(char)) {
+      latin += char === '्' ? '' : 'a';
     } else {
       latin += devanagari[char] ?? char;
+      if (consonant(char) && !sign(chars[index + 1])) latin += 'a';
     }
   }
   const letters = latin.toLowerCase().replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '')

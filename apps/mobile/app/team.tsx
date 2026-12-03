@@ -2,9 +2,11 @@ import { useRef, useState } from 'react';
 import { Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Share2, UserPlus, Wallet } from 'lucide-react-native';
+import { Mic, Share2, UserPlus, Wallet } from 'lucide-react-native';
+import { useListen } from '@/lib/useListen';
+import { speak } from '@/lib/speech';
 import {
-  crewBalances, crewDayItems, crewMarks, crewShareText, type CrewAttendance, type CrewData, type CrewEntry,
+  crewBalances, crewDayItems, crewMarks, crewMarksFromSpeech, crewShareText, type CrewAttendance, type CrewData, type CrewEntry,
 } from '@core/crew.ts';
 import { parsePaise, todayInKolkata } from '@core/demoLedger.ts';
 import { formatDay } from '@core/dates.ts';
@@ -37,6 +39,16 @@ export default function Team() {
   });
   const today = todayInKolkata();
   const [marks, setMarks] = useState<Record<string, CrewAttendance>>({});
+  // Attendance by voice: names and half/absent words fill the marks; the mistri still reviews and confirms (rule 3).
+  const [heardNote, setHeardNote] = useState<string | null>(null);
+  const listen = useListen(language, (text) => {
+    const heard = crewMarksFromSpeech(text, query.data?.members ?? []);
+    const count = Object.keys(heard).length;
+    const note = count ? t('attendanceHeard', { count }) : t('attendanceNone');
+    setHeardNote(note);
+    speak(note, language);
+    if (count) setMarks((current) => ({ ...current, ...heard }));
+  });
   const [pending, setPending] = useState<Pending | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -154,6 +166,12 @@ export default function Team() {
     {invalid && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
     {!members.length && <Notice tone="grey"><Txt>{t('teamEmpty')}</Txt></Notice>}
     {members.length > 0 && <Txt variant="heading">{t('markToday')} · {formatDay(today, language, today)}</Txt>}
+    {members.length > 0 && <View style={{ gap: 6 }}>
+      <Button variant="mic" icon={Mic} label={t(listen.listening ? 'listeningTitle' : 'speakAttendance')} disabled={listen.listening}
+        onPress={() => { setHeardNote(null); void listen.start(); }} />
+      <Txt variant="small">{listen.transcript || heardNote || t('speakAttendanceHint')}</Txt>
+      {listen.error && <Notice tone="red"><Txt>{t(listen.error)}</Txt></Notice>}
+    </View>}
     {members.map((member) => {
       const row = balances[member.id];
       const done = saved[member.id];

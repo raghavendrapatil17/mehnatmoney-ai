@@ -139,3 +139,25 @@ export function checkinDrafts(chosen: Entry[], entries: Entry[], employers: Empl
   }
   return drafts;
 }
+
+/**
+ * The worker's usual choices, worked out from their own records on the device (nothing is sent anywhere): the employer
+ * they recorded most in the last 30 days (latest wins a tie) and their most common attendance. Pre-fills the entry form.
+ */
+export function usualChoices(entries: Entry[], employers: Employer[], today: string) {
+  const start = new Date(today + 'T00:00:00Z');
+  start.setUTCDate(start.getUTCDate() - 30);
+  const from = start.toISOString().slice(0, 10);
+  const active = new Set(employers.filter((employer) => !employer.archived).map((employer) => employer.id));
+  const recent = entries.filter((entry) => !entry.voided && !entry.sample && entry.kind === 'work' && entry.day >= from && active.has(entry.employerId));
+  const count = new Map<string, { n: number; last: string }>();
+  const attendance = new Map<Attendance, number>();
+  for (const entry of recent) {
+    const row = count.get(entry.employerId) ?? { n: 0, last: '' };
+    count.set(entry.employerId, { n: row.n + 1, last: entry.day > row.last ? entry.day : row.last });
+    if (entry.work) attendance.set(entry.work.attendance, (attendance.get(entry.work.attendance) ?? 0) + 1);
+  }
+  const employerId = [...count].sort((a, b) => b[1].n - a[1].n || b[1].last.localeCompare(a[1].last))[0]?.[0];
+  const usual = [...attendance].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { employerId, attendance: usual && usual !== 'absent' ? usual : 'full' as Attendance };
+}

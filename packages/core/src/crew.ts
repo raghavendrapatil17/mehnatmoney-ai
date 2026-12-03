@@ -2,6 +2,7 @@
 // Money is integer paise (rule 1). Records are saved only through save_entry after Confirm (rules 3 and 4).
 import { formatMoney, type Language } from './format.ts';
 import { t } from './i18n.ts';
+import { nameKey } from './voiceEntry.ts';
 
 export type CrewAttendance = 'full' | 'half' | 'absent';
 
@@ -73,4 +74,35 @@ export function crewShareText(data: CrewData, member: CrewMember, mistri: string
     name: member.name, days: row.days, earned: money(row.earned), paid: money(row.paid), pending: money(Math.max(0, row.pending)),
     mistri: mistri || t('yourWorker'),
   });
+}
+
+// ---------- Attendance by voice ----------
+
+const halfCues = new Set(['आधा', 'आधे', 'आधी', 'half', 'aadha', 'adha', 'ಅರ್ಧ', 'அரை', 'సగం', 'अर्धा', 'আধা', 'অর্ধেক']);
+const absentCues = new Set(['नहीं', 'नही', 'nahi', 'nahin', 'not', 'absent', 'छुट्टी', 'chhutti', 'chutti', 'गैरहाज़िर', 'ग़ैरहाज़िर',
+  'ಇಲ್ಲ', 'ರಜೆ', 'இல்லை', 'లేదు', 'नाही', 'আসেনি', 'না']);
+const allWords = new Set(['सब', 'सभी', 'sab', 'all', 'everyone', 'ಎಲ್ಲರೂ', 'எல்லோரும்', 'అందరూ', 'सगळे', 'সবাই']);
+
+/**
+ * "राजू और मोहन आए, सोहन आधा दिन" → Raju full, Mohan full, Sohan half. Names are matched in any script; each name takes
+ * the attendance said after it in the same part of the sentence (half or not-came words), otherwise a full day.
+ * "सब आए" marks everyone. Only fills the marks; the mistri still reviews and confirms (rule 3).
+ */
+export function crewMarksFromSpeech(text: string, members: CrewMember[]) {
+  const active = members.filter((member) => !member.archived);
+  const clauses = text.toLowerCase().split(/[,।;.!?]|\s(?:फिर|then|ಮತ್ತೆ)\s/);
+  const marks: Record<string, CrewAttendance> = {};
+  for (const clause of clauses) {
+    const words = clause.split(/\s+/).filter(Boolean).map((word) => word.replace(/[^\p{L}\p{M}\p{N}]/gu, ''));
+    const cue = words.some((word) => halfCues.has(word)) ? 'half' : words.some((word) => absentCues.has(word)) ? 'absent' : 'full';
+    const named = active.filter((member) => {
+      const keys = [nameKey(member.name), nameKey(member.name.split(/\s+/)[0])];
+      return words.some((word) => keys.includes(nameKey(word)));
+    });
+    if (!named.length && words.some((word) => allWords.has(word))) {
+      for (const member of active) marks[member.id] = cue;
+    }
+    for (const member of named) marks[member.id] = cue;
+  }
+  return marks;
 }

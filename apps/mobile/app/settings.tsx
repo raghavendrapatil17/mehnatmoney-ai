@@ -15,6 +15,7 @@ import { SpeakingLanguageChoice } from '@/components/speaking-language';
 import { LanguagePicker } from '@/components/language-picker';
 import { RecoveryEnter, RecoveryMake } from '@/components/recovery';
 import { MinWageSetting } from '@/components/min-wage';
+import { VoiceChoice } from '@/components/voice-choice';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -228,6 +229,7 @@ export default function Settings() {
       <LanguagePicker variant="field" />
       <SpeakingLanguageChoice />
     </Card>
+    <VoiceChoice language={language} />
     </>}
     {section === 'money' && <>
     {profile && <Card>

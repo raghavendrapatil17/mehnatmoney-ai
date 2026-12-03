@@ -49,3 +49,24 @@ test('LANG-06 the demo employers are named in the app language; other employers 
   assert.deepEqual(localizeSampleEmployers(employers, 'en').map((employer) => employer.name), ['Suresh', 'Ramesh', 'राजू']);
   assert.deepEqual(localizeSampleEmployers(employers, 'kn').map((employer) => employer.name).slice(0, 2), ['ಸುರೇಶ್', 'ರಮೇಶ್']);
 });
+
+test('VOICE-01 voices for a language: Indian and offline first, with gender and offline shown', async () => {
+  const { voicesFor, pickVoice } = await import('../packages/core/src/voices.ts');
+  const phone = [
+    { id: 'hi-in-x-hid-network', name: 'hi-in-x-hid-network', language: 'hi-IN' },
+    { id: 'hi-in-x-hia-local', name: 'hi-in-x-hia-local', language: 'hi-IN' },
+    { id: 'hi-in-x-hie-local', name: 'hi-in-x-hie-local', language: 'hi-IN' },
+    { id: 'en-us-x-sfg-local', name: 'en-us-x-sfg-local', language: 'en-US' },
+  ];
+  assert.deepEqual(voicesFor(phone, 'hi').map((voice) => [voice.id, voice.gender, voice.offline]),
+    [['hi-in-x-hia-local', 'female', true], ['hi-in-x-hie-local', 'male', true], ['hi-in-x-hid-network', 'male', false]]);
+  assert.equal(pickVoice(phone, 'hi', 'male').id, 'hi-in-x-hie-local');
+});
+
+test('NAME-01 a name with s, a vowel and h matches across scripts (सोहन = Sohan, सहन = Sahan)', async () => {
+  const { nameKey } = await import('../packages/core/src/voiceEntry.ts');
+  assert.equal(nameKey('सोहन'), nameKey('Sohan'));
+  assert.equal(nameKey('सहन'), nameKey('Sahan'));
+  assert.equal(nameKey('सुरेश'), nameKey('Suresh'));
+  assert.equal(nameKey('ಸೋಹನ್'), nameKey('Sohan'));
+});
