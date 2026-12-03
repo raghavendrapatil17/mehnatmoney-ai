@@ -17,6 +17,7 @@ import { colors } from '@/theme';
 import { LockGate } from '@/state/lock';
 import { FlashToast } from '@/components/flash';
 import { AnimatedSplash } from '@/components/animated-splash';
+import { useWidgetSync } from '@/widget/snapshot';
 import { applyScreenshotSetting } from '@/lib/screenshots';
 import { loadSpeakingLanguage } from '@/components/speaking-language';
 import { loadSpeechSettings } from '@/lib/speech';
@@ -32,6 +33,8 @@ function Routes() {
   const loaded = ready && fontsLoaded;
 
   const [splash, setSplash] = useState(true);
+  const { data } = useDiary();
+  useWidgetSync(data, language);
   // The system splash gives way at once to the animated one, which waits for fonts and settings.
   useEffect(() => {
     void SplashScreen.hideAsync().catch(() => undefined);

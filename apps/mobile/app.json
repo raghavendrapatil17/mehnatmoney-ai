@@ -3,7 +3,7 @@
     "name": "MehnatMoney",
     "slug": "mehnatmoney",
     "scheme": "mehnatmoney",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -74,6 +74,25 @@
           "cameraPermission": "MehnatMoney uses the camera to read a bill, pay slip or work register on your phone. The photo is not uploaded.",
           "photosPermission": "MehnatMoney reads a photo you choose on your phone. The photo is not uploaded.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Diary",
+              "label": "MehnatMoney",
+              "description": "Money owed to you, money in hand, and a mic to speak an entry",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 0
+            }
+          ]
         }
       ]
     ],

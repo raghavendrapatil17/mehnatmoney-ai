@@ -69,6 +69,18 @@ for (const [file, name, size] of outputs) {
   writeFileSync(join(root, file), await render(name, size));
 }
 
+// The picture Android shows in its widget list (sample amounts, like apps' own previews).
+await page.setViewportSize({ width: 500, height: 220 });
+await page.setContent(`<html><body style="margin:0;background:transparent;font-family:sans-serif">
+<div style="width:500px;height:220px;box-sizing:border-box;border-radius:48px;padding:32px;display:flex;align-items:center;
+background:linear-gradient(#11704A,#0B3D29)"><div style="flex:1;color:#CFE6D9;font-size:26px">
+<div style="display:flex;align-items:center;gap:12px">${logos.small.replace('<svg ', '<svg width="36" height="36" ')}Total pending</div>
+<div style="color:#fff;font-size:60px;font-weight:700;margin:6px 0">₹4,000</div><div>Money in hand: ₹1,300</div></div>
+<div style="width:120px;height:120px;border-radius:60px;background:#F2A516;display:grid;place-items:center">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0B3D29" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#0B3D29"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+</div></div></body></html>`);
+writeFileSync(join(root, 'apps/mobile/assets/widget-preview.png'), await page.screenshot({ omitBackground: true }));
+
 // favicon.ico holding 16, 32 and 48 px PNGs (the ICO format allows PNG entries).
 const images = [];
 for (const size of [16, 32, 48]) images.push({ size, data: await render('small', size) });
