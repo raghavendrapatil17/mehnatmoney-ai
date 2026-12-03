@@ -78,12 +78,20 @@ export function statementData(data: DiaryData, employerId: string, month?: strin
 }
 
 /** A one-page statement as HTML, printed to PDF by the phone or browser. Every value is escaped. */
+/** The app mark (small version, as on the app icon) for printed pages. */
+const LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0E5A3A"/>'
+  + '<rect x="140" y="92" width="250" height="318" rx="28" fill="#CFE6D9" transform="rotate(7 265 251)"/>'
+  + '<rect x="118" y="92" width="260" height="330" rx="28" fill="#fff"/><rect x="118" y="92" width="44" height="330" rx="22" fill="#E3F1E8"/>'
+  + '<path d="M200 160h108M200 205h108M200 160c70 0 88 22 88 45s-30 52-88 52l100 86" fill="none" stroke="#0E5A3A" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>'
+  + '<circle cx="372" cy="392" r="64" fill="#0E5A3A"/><circle cx="372" cy="392" r="54" fill="#F2A516"/>'
+  + '<rect x="360" y="360" width="24" height="42" rx="12" fill="#0B3D29"/></svg>';
+
 /** The print styling shared by the wage statement and the monthly report (A4, readable in every script). */
 const printCss = `@page{size:A4;margin:14mm 12mm}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:'Hind','Noto Sans Devanagari','Noto Sans Kannada','Noto Sans Tamil','Noto Sans Telugu','Noto Sans Bengali',sans-serif;color:#14231B;margin:0;font-size:13px;line-height:1.45}
-header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #C62828;padding-bottom:10px}
-.logo{flex:none;width:42px;height:42px;border-radius:10px;background:#C62828;color:#fff;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center}
+header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #0E5A3A;padding-bottom:10px}
+.logo{flex:none;width:42px;height:42px;display:block}
 h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 0}.muted{color:#56665D}
 .meta{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
 table{width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed}
@@ -125,7 +133,7 @@ export function statementHtml(data: DiaryData, employerId: string, language: Lan
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${title}</title>
 <style>
 ${printCss}</style></head><body>
-<header><div class="logo">₹</div><div><h1>${title}</h1>
+<header>${LOGO_SVG}<div><h1>${title}</h1>
 <div class="muted">${escape(t('brand'))}${worker ? ' · ' + worker : ''}</div></div></header>
 ${complaint ? `<p style="margin:12px 0 0"><em>${escape(t('complaintIntro'))}</em></p>` : ''}
 <div class="meta"><b>${escape(t('employer'))}:</b><span>${escape(employer.name)}</span>
@@ -243,7 +251,7 @@ export function monthlyReportHtml(data: DiaryData, month: string, language: Lang
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${title}</title>
 <style>
 ${printCss}</style></head><body>
-<header><div class="logo">₹</div><div><h1>${title}</h1>
+<header>${LOGO_SVG}<div><h1>${title}</h1>
 <div class="muted">${escape(t('brand'))}${worker ? ' · ' + worker : ''}</div></div></header>
 <p class="muted" style="margin:10px 0 0">${escape(t('reportIntro', { month: formatMonth(month, language) }))}</p>
 <p class="muted" style="margin:2px 0 0">${escape(t('statementMade', { date: formatDay(today, language, '0001-01-01') }))}</p>

@@ -35,8 +35,7 @@ export async function summaryPicture(card: ShareCard): Promise<Blob> {
   ctx.fillRect(0, 0, width, height);
 
   // Header: logo, brand and name, month on the right.
-  box(pad, 56, 104, 104, 26, '#C62828');
-  text('₹', pad + 52, 136, 70, 700, '#FFFFFF', 'center');
+  drawLogo(ctx, pad, 56, 104);
   text(card.brand, pad + 132, 100, 44, 700, '#0E5A3A', 'left', 520);
   if (card.worker) text(card.worker, pad + 132, 148, 32, 500, '#3D4A43', 'left', 520);
   text(card.month, width - pad, 112, 40, 700, '#14231B', 'right');
@@ -99,4 +98,40 @@ export async function sharePicture(blob: Blob, text: string): Promise<'shared' |
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   window.open(whatsappLink(text), '_blank', 'noopener');
   return 'downloaded';
+}
+
+/** The app mark (small version, as on the app icon), drawn at (x, y) and `size` pixels square. */
+function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 512, size / 512);
+  const rect = (left: number, top: number, w: number, h: number, r: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, r);
+    ctx.fill();
+  };
+  const circle = (r: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(372, 392, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  rect(0, 0, 512, 512, 112, '#0E5A3A');
+  ctx.save();
+  ctx.translate(265, 251);
+  ctx.rotate((7 * Math.PI) / 180);
+  rect(-125, -159, 250, 318, 28, '#CFE6D9');
+  ctx.restore();
+  rect(118, 92, 260, 330, 28, '#FFFFFF');
+  rect(118, 92, 44, 330, 22, '#E3F1E8');
+  ctx.strokeStyle = '#0E5A3A';
+  ctx.lineWidth = 36;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M200 160h108M200 205h108M200 160c70 0 88 22 88 45s-30 52-88 52l100 86'));
+  circle(64, '#0E5A3A');
+  circle(54, '#F2A516');
+  rect(360, 360, 24, 42, 12, '#0B3D29');
+  ctx.restore();
 }

@@ -19,7 +19,7 @@
     "android": {
       "package": "app.mehnatmoney",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#0E5A3A",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -42,12 +42,20 @@
           "speechRecognitionPermission": "MehnatMoney turns your speech into text to prepare an entry for you to confirm."
         }
       ],
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0E5A3A"
+        }
+      ],
       [
         "expo-notifications",
         {
           "enableRemoteNotifications": false,
-          "color": "#C62828"
+          "color": "#0E5A3A"
         }
       ],
       "expo-sharing",

@@ -1,6 +1,6 @@
 import '@/polyfills';
 import { startUsage } from '@/lib/usage';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { languageNames, t, type Language } from '@core/i18n.ts';
 import { SnackbarProvider, useSnackbar } from '@/components/snackbar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -16,6 +16,7 @@ import { LanguageProvider, useLanguage } from '@/state/language';
 import { colors } from '@/theme';
 import { LockGate } from '@/state/lock';
 import { FlashToast } from '@/components/flash';
+import { AnimatedSplash } from '@/components/animated-splash';
 import { applyScreenshotSetting } from '@/lib/screenshots';
 import { loadSpeakingLanguage } from '@/components/speaking-language';
 import { loadSpeechSettings } from '@/lib/speech';
@@ -30,9 +31,11 @@ function Routes() {
   const [fontsLoaded] = useFonts({ Hind_400Regular, Hind_500Medium, Hind_600SemiBold, Hind_700Bold });
   const loaded = ready && fontsLoaded;
 
+  const [splash, setSplash] = useState(true);
+  // The system splash gives way at once to the animated one, which waits for fonts and settings.
   useEffect(() => {
-    if (loaded) void SplashScreen.hideAsync().catch(() => undefined);
-  }, [loaded]);
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
   // Screenshots and screen recording are blocked unless the worker turned that off in Settings.
   useEffect(() => {
     void applyScreenshotSetting();
@@ -41,14 +44,12 @@ function Routes() {
     void startUsage();
   }, []);
 
-  if (!loaded) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ground }}>
-      <ActivityIndicator color={colors.primary} size="large" />
-    </View>;
-  }
+  const intro = splash && <AnimatedSplash ready={loaded} onDone={() => setSplash(false)} />;
 
   // The key re-renders every screen in the new language.
-  return <LockGate>
+  // The splash keeps one place in the tree, so it does not restart when loading finishes.
+  return <>
+    {!loaded ? <View style={{ flex: 1, backgroundColor: '#0E5A3A' }} /> : <LockGate>
     <Stack key={language} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
       <Stack.Screen name="voice" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
       <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
@@ -56,7 +57,9 @@ function Routes() {
     <FlashToast />
     <LanguageSnack language={language} />
     <PartialGate />
-  </LockGate>;
+    </LockGate>}
+    {intro}
+  </>;
 }
 
 /**

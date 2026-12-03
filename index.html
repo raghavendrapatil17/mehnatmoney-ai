@@ -4,13 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Voice-first wage diary for daily-wage workers, in Hindi and English." />
-    <meta name="theme-color" content="#C62828" />
+    <meta name="theme-color" content="#0E5A3A" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <title>MehnatMoney AI</title>
   </head>
   <body>
-    <div id="root"></div>
+    <style>
+      #boot{position:fixed;inset:0;display:grid;place-items:center;background:#0E5A3A}
+      #boot .pg{animation:boot-rise .45s cubic-bezier(.2,.8,.2,1) both}
+      #boot .rs{stroke-dasharray:620;stroke-dashoffset:620;animation:boot-draw .7s .45s ease-out forwards}
+      #boot .mic{transform-origin:372px 392px;animation:boot-pop .35s 1.15s cubic-bezier(.3,1.6,.5,1) both}
+      #boot .w{transform-origin:372px 392px;opacity:0;animation:boot-wave 1.6s 1.5s ease-out infinite}
+      #boot .w2{animation-delay:2s}
+      @keyframes boot-rise{from{opacity:0;transform:translateY(24px)}}
+      @keyframes boot-draw{to{stroke-dashoffset:0}}
+      @keyframes boot-pop{from{transform:scale(0)}}
+      @keyframes boot-wave{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
+      @media (prefers-reduced-motion:reduce){#boot *{animation:none!important;stroke-dashoffset:0!important}}
+    </style>
+    <div id="root"><div id="boot" aria-hidden="true"><svg width="180" height="180" viewBox="0 0 512 512">
+      <circle class="w" cx="372" cy="392" r="58" fill="none" stroke="#F2A516" stroke-width="6"/><circle class="w w2" cx="372" cy="392" r="58" fill="none" stroke="#F2A516" stroke-width="6"/>
+      <g class="pg"><rect x="140" y="92" width="250" height="318" rx="28" fill="#CFE6D9" transform="rotate(7 265 251)"/><rect x="128" y="104" width="260" height="330" rx="28" fill="#0A3322" opacity=".45"/><rect x="118" y="92" width="260" height="330" rx="28" fill="#fff"/><rect x="118" y="92" width="44" height="330" rx="22" fill="#E3F1E8"/><circle cx="140" cy="150" r="7" fill="#9CC9B0"/><circle cx="140" cy="257" r="7" fill="#9CC9B0"/><circle cx="140" cy="364" r="7" fill="#9CC9B0"/><path d="M190 378h105M190 404h70" fill="none" stroke="#CFE6D9" stroke-width="10" stroke-linecap="round"/></g>
+      <path class="rs" d="M200 160h108M200 205h108M200 160c70 0 88 22 88 45s-30 52-88 52l100 86" fill="none" stroke="#0E5A3A" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="mic"><circle cx="372" cy="392" r="64" fill="#0E5A3A"/><circle cx="372" cy="392" r="54" fill="#F2A516"/><rect x="360" y="360" width="24" height="42" rx="12" fill="#0B3D29"/><path d="M348 392a24 24 0 0 0 48 0M372 416v12" fill="none" stroke="#0B3D29" stroke-width="8" stroke-linecap="round"/></g>
+    </svg></div></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>
