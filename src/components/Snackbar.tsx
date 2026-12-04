@@ -16,7 +16,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   const show = useCallback((text: string, action?: Action) => setSnack({ id: Date.now(), text, action }), []);
   useEffect(() => {
     if (!snack) return;
-    const timer = window.setTimeout(() => setSnack(null), snack.action ? 6000 : 3500);
+    const timer = window.setTimeout(() => setSnack(null), snack.action ? 12000 : 6000);
     return () => window.clearTimeout(timer);
   }, [snack]);
   const value = useMemo(() => ({ show }), [show]);

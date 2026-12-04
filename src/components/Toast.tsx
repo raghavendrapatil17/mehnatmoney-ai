@@ -17,7 +17,7 @@ export function Toast({ flash, id, language }: { flash: Flash; id: string; langu
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     if (!flash.notice && !flash.reply) return;
-    const timer = window.setTimeout(() => setClosed(id), flash.reply ? 9000 : 4500);
+    const timer = window.setTimeout(() => setClosed(id), flash.reply ? 15000 : 8000);
     return () => window.clearTimeout(timer);
   }, [flash.notice, flash.reply, id]);
   if ((!flash.notice && !flash.reply) || closed === id) return null;
@@ -30,7 +30,7 @@ export function Toast({ flash, id, language }: { flash: Flash; id: string; langu
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {flash.notice && <p className="m-0 font-bold">{t(flash.notice)}</p>}
         {flash.reply && <p className="m-0 text-[17px] leading-snug">{flash.reply}</p>}
-        {flash.reply && <button type="button" onClick={() => setMissing(!speak(flash.reply!, language))}
+        {flash.reply && <button type="button" onClick={() => setMissing(!speak(flash.reply!, language, () => setMissing(true)))}
           className="flex w-fit items-center gap-1.5 py-1 text-sm font-bold text-primary">
           <Volume2 aria-hidden="true" className="size-4" />{t('read')}</button>}
         {missing && <p className="m-0 text-sm">{t('noVoice')}</p>}

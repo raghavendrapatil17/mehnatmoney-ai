@@ -25,7 +25,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
     Animated.timing(shown, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
       Animated.timing(shown, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => setSnack(null));
-    }, snack.action ? 6000 : 3500);
+    }, snack.action ? 12000 : 6000);
     return () => clearTimeout(timer);
   }, [snack, shown]);
 

@@ -141,7 +141,9 @@ function numberPhrases(tokens: string[]): NumberPhrase[] {
     const next = tokens[end + 1] ?? '';
     // "दो" and "do" are also verbs ("हटा दो"); count them only with a unit or a currency word.
     const single = start === end && ['दो', 'do'].includes(tokens[start]);
-    if (!valid || notMoney.has(next) || dayOfMonth.has(next) || (single && !currency.has(next))) continue;
+    // A day before a date word or a month name ("2 तारीख", "2 दिसंबर") is a date, not money.
+    const isDate = dayOfMonth.has(next) || (monthOf(next) !== undefined && total + current <= 3_100);
+    if (!valid || notMoney.has(next) || isDate || (single && !currency.has(next))) continue;
     if (total + current > 0) phrases.push({ start, end, paise: total + current });
   }
   return phrases;
@@ -309,6 +311,10 @@ for (const [word, value] of Object.entries({
 const categoryOrder = ['travel', 'rent', 'groceries', 'food', 'phone', 'health', 'family'] as const;
 // Money the worker adds that did not come from an employer.
 const incomeWords = words('जमा jama deposit deposited added डाले डाला dale dala रखे रखा rakhe rakha saved ಜಮಾ ठेवले ஜமா జమ জমা');
+// "Tell / read out / show me", for asking about the account.
+const tellWords = words(`बताओ बताइए बताइये बताना बता सुनाओ सुनाइए सुनाइये सुना दिखाओ दिखाइए बोलो batao bataao bata sunao suna dikhao
+  bolo tell show read ಹೇಳು ಹೇಳಿ ತೋರಿಸು ತೋರಿಸಿ சொல்லு சொல்லுங்க சொல்லுங்கள் காட்டு చెప్పు చెప్పండి చూపించు सांगा सांग दाखवा
+  বলো বলুন বল দেখাও કહો બતાવો ਦੱਸੋ ਦੱਸ ସୁଣାଅ କୁହ`);
 const fromWords = words('से se from ಇಂದ ಯಿಂದ कडून থেকে இருந்து నుండి');
 const haveWords = words('पास paas pas have hand हाथ hath haath ಹತ್ರ ಬಳಿ');
 function spendCategory(tokens: string[]): NonNullable<VoiceCommand['category']> {
@@ -435,11 +441,37 @@ function dateRef(tokens: string[], options: Options): { ref: string | null; uncl
   const yesterday = tokens.some((token) => kw.yesterday.has(token));
   const dayBefore = tokens.some((token) => kw.dayBefore.has(token));
   const dayIndex = tokens.findIndex((token, at) => at > 0 && dayOfMonth.has(token) && /^\d{1,2}$/.test(tokens[at - 1]));
-  const found = [today, yesterday, dayBefore, dayIndex >= 0].filter(Boolean).length;
+  // "2 दिसंबर", "दो दिसंबर": a day and a month name.
+  const monthIndex = tokens.findIndex((token, at) => at > 0 && monthOf(token) !== undefined && dayNumber(tokens[at - 1]) !== undefined);
+  // "सोमवार को": one weekday (a range like "सोमवार से शनिवार" is handled before this).
+  const weekdays = tokens.map(weekdayOf).filter((day): day is number => day !== undefined);
+  const weekday = weekdays.length === 1 ? weekdays[0] : undefined;
+  if (weekdays.length > 1) return { ref: null, unclear: true };
+  const found = [today, yesterday, dayBefore, dayIndex >= 0, monthIndex >= 0, weekday !== undefined].filter(Boolean).length;
   if (found > 1) return { ref: null, unclear: true };
   if (today) return { ref: 'today', unclear: false };
   if (yesterday) return { ref: 'yesterday', unclear: false };
-  if (!options.today) return { ref: null, unclear: dayBefore || dayIndex >= 0 };
+  if (!options.today) return { ref: null, unclear: dayBefore || dayIndex >= 0 || monthIndex >= 0 || weekday !== undefined };
+  if (weekday !== undefined) {
+    // The most recent such day, today included; "पिछले सोमवार" on a Monday means a week ago.
+    const base = new Date(options.today + 'T00:00:00Z');
+    let back = (base.getUTCDay() - weekday + 7) % 7;
+    if (back === 0 && has(tokens, kw.lastWord)) back = 7;
+    base.setUTCDate(base.getUTCDate() - back);
+    const ref = base.toISOString().slice(0, 10);
+    return diaryDate(ref, options.today) ? { ref, unclear: false } : { ref: null, unclear: true };
+  }
+  if (monthIndex >= 0) {
+    // This year, or last year when that day is still ahead ("28 दिसंबर" said on 4 January).
+    const month = monthOf(tokens[monthIndex])!;
+    const day = dayNumber(tokens[monthIndex - 1])!;
+    let year = Number(options.today.slice(0, 4));
+    const pad = (value: number) => String(value).padStart(2, '0');
+    if (`${year}-${pad(month)}-${pad(day)}` > options.today) year -= 1;
+    const ref = `${year}-${pad(month)}-${pad(day)}`;
+    const real = new Date(ref + 'T00:00:00Z').toISOString().slice(0, 10) === ref;
+    return real && diaryDate(ref, options.today) ? { ref, unclear: false } : { ref: null, unclear: true };
+  }
   const base = new Date(options.today + 'T00:00:00Z');
   if (dayBefore) {
     base.setUTCDate(base.getUTCDate() - 2);
@@ -502,6 +534,10 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   if (has(tokens, kw.week) && (has(tokens, kw.question) || has(tokens, kw.account))) return command('GET_WEEK');
   if (has(tokens, kw.account) && has(tokens, kw.check) || (has(tokens, kw.check) && has(tokens, kw.question))) {
     return command('CHECK_DISCREPANCY', { employer_name, period_ref });
+  }
+  // "मेरा हिसाब बताओ", "हिसाब सुनाओ": what is owed (or, with a month, what was earned).
+  if (has(tokens, kw.account) && has(tokens, tellWords) && !phrases.length) {
+    return period_ref ? command('GET_EARNINGS', { employer_name, period_ref }) : command('GET_PENDING', { employer_name });
   }
   if (has(tokens, kw.question)) {
     if (has(tokens, kw.earn)) return command('GET_EARNINGS', { employer_name, period_ref });
@@ -651,7 +687,30 @@ const weekdayNames: [number, string][] = [
   ...'sunday monday tuesday wednesday thursday friday saturday'.split(' ').map((word, index): [number, string] => [index, word]),
   ...'ravivar somvar mangalvar budhvar guruvar shukravar shanivar'.split(' ').map((word, index): [number, string] => [index, word]),
   ...'ಭಾನುವಾರ ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ'.split(' ').map((word, index): [number, string] => [index, word]),
+  ...'ஞாயிறு திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி'.split(' ').map((word, index): [number, string] => [index, word]),
+  ...'ఆదివారం సోమవారం మంగళవారం బుధవారం గురువారం శుక్రవారం శనివారం'.split(' ').map((word, index): [number, string] => [index, word]),
+  ...'রবিবার সোমবার মঙ্গলবার বুধবার বৃহস্পতিবার শুক্রবার শনিবার'.split(' ').map((word, index): [number, string] => [index, word]),
 ];
+
+/** Month names (1–12) as speech recognition writes them, in every app language. */
+const monthNames: [number, string][] = [
+  `जनवरी फरवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर`,
+  `जनवरी फ़रवरी मार्च अप्रेल मई जून जुलाई अगस्त सितम्बर अक्तूबर नवम्बर दिसम्बर`,
+  `जानेवारी फेब्रुवारी मार्च एप्रिल मे जून जुलै ऑगस्ट सप्टेंबर ऑक्टोबर नोव्हेंबर डिसेंबर`,
+  `january february march april may june july august september october november december`,
+  `jan feb mar apr may jun jul aug sep oct nov dec`,
+  `ಜನವರಿ ಫೆಬ್ರವರಿ ಮಾರ್ಚ್ ಏಪ್ರಿಲ್ ಮೇ ಜೂನ್ ಜುಲೈ ಆಗಸ್ಟ್ ಸೆಪ್ಟೆಂಬರ್ ಅಕ್ಟೋಬರ್ ನವೆಂಬರ್ ಡಿಸೆಂಬರ್`,
+  `ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்`,
+  `జనవరి ఫిబ్రవరి మార్చి ఏప్రిల్ మే జూన్ జూలై ఆగస్టు సెప్టెంబర్ అక్టోబర్ నవంబర్ డిసెంబర్`,
+  `জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর`,
+].flatMap((list) => list.split(' ').map((word, index): [number, string] => [index + 1, normalizeWord(word)]));
+const monthOf = (word: string) => monthNames.find(([, name]) => name === word)?.[0];
+/** A day of the month said as a number ("2", "दो", "बीस"), 1–31. */
+const dayNumber = (word: string | undefined) => {
+  if (!word) return undefined;
+  const value = /^\d{1,2}$/.test(word) ? Number(word) : smallNumbers.get(word);
+  return value && value >= 1 && value <= 31 ? value : undefined;
+};
 const rangeJoin = new Set(['से', 'se', 'to', 'till', 'तक', 'tak', 'ते', '-', '–']);
 const dayWords = new Set(['दिन', 'din', 'days', 'ದಿನ', 'दिवस']);
 const agoWords = new Set(['पहले', 'pehle', 'pahle', 'ago', 'before', 'back', 'ಹಿಂದೆ', 'आधी', 'पूर्वी', 'আগে', 'முன்பு', 'క్రితం']);

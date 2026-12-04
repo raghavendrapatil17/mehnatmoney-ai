@@ -150,7 +150,7 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
 
 /** Large pill choices instead of dropdowns: one tap, readable without typing. */
 export function Choice<T extends string>({ label, options, value, onChange, columns = 2 }: {
-  label: string; options: { value: T; label: string }[]; value: T | ''; onChange: (value: T) => void; columns?: number;
+  label: string; options: { value: T; label: string; icon?: LucideIcon }[]; value: T | ''; onChange: (value: T) => void; columns?: number;
 }) {
   return <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
     <Txt variant="bodyStrong">{label}</Txt>
@@ -159,7 +159,8 @@ export function Choice<T extends string>({ label, options, value, onChange, colu
         const selected = option.value === value;
         return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }}
           onPress={() => onChange(option.value)}
-          style={[styles.choice, { width: `${100 / columns - 2}%` }, selected && styles.choiceSelected]}>
+          style={[styles.choice, { width: `${100 / columns - 2}%` }, option.icon && { paddingVertical: 8, gap: 4 }, selected && styles.choiceSelected]}>
+          {option.icon && <option.icon color={selected ? colors.primary : colors.inkSoft} size={24} />}
           <Text style={[styles.choiceLabel, selected && { color: colors.primary }]} numberOfLines={2}>{option.label}</Text>
         </Pressable>;
       })}

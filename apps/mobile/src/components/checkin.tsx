@@ -4,7 +4,7 @@ import { count } from '@/lib/usage';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Check, Mic, Moon } from 'lucide-react-native';
+import { Check, Moon } from 'lucide-react-native';
 import type { DiaryData } from '@core/demoLedger.ts';
 import { checkinChoices, checkinDrafts } from '@core/draft.ts';
 import { noWorkReasons } from '@core/demoLedger.ts';
@@ -63,7 +63,7 @@ export function CheckinCard({ data, today, language, onNone }: { data: DiaryData
       if (drafts.length) router.push({ pathname: '/batch', params: { drafts: JSON.stringify(drafts) } });
     }} />}
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Button stacked variant="mic" icon={Mic} label={t('speakEntry')} style={{ flex: 1 }} onPress={() => router.push('/voice')} />
+      {/* Speaking goes through the big mic on Home, so the card does not repeat it. */}
       <Button stacked variant="secondary" label={t('checkinNone')} style={{ flex: 1 }} onPress={() => setAsking(true)} />
     </View>
     {asking && <View style={{ gap: 8 }}>

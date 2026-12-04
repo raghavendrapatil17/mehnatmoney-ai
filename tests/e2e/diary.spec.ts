@@ -192,16 +192,16 @@ test('R4 an English sentence by voice opens a payment ready to confirm', async (
 test('R11 unclear speech is answered out loud, not only on screen', async ({ page }) => {
   await fakeSpeech(page, 'शायद पाँच सौ मिले');
   await speakInHindiDemo(page);
-  await expect(page.getByText(/फिर बोलें। नियोक्ता का नाम/)).toBeVisible();
-  await expect.poll(() => spoken(page)).toContain('फिर बोलें। नियोक्ता का नाम');
+  await expect(page.getByText(/फिर बोलें। मालिक का नाम/)).toBeVisible();
+  await expect.poll(() => spoken(page)).toContain('फिर बोलें। मालिक का नाम');
 });
 
 test('R11 an unknown employer keeps the form open, says why, and offers to add them', async ({ page }) => {
   await fakeSpeech(page, 'महेश ने 500 रुपये दिए');
   await speakInHindiDemo(page);
   await expect(page.getByRole('heading', { name: 'आवाज़ से बने मसौदे की जाँच' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '“महेश” को नए नियोक्ता के रूप में जोड़ें' })).toBeVisible();
-  await expect.poll(() => spoken(page)).toContain('नियोक्ता चुनें। बोला गया नाम डायरी में नहीं मिला।');
+  await expect(page.getByRole('link', { name: '“महेश” को नए मालिक के रूप में जोड़ें' })).toBeVisible();
+  await expect.poll(() => spoken(page)).toContain('मालिक चुनें। बोला गया नाम डायरी में नहीं मिला।');
 });
 
 test('R4 a browser without speech recognition offers manual entry', async ({ page }) => {
@@ -266,7 +266,9 @@ test('QUICK employer shortcuts open a filled form; work today then shows as reco
 });
 
 test('REPEAT same as yesterday copies attendance and rate for today, with Confirm', async ({ page }) => {
-  const { yesterday } = kolkataDays();
+  const { today, yesterday } = kolkataDays();
+  // Before 5 pm: in the evening Home shows the "Did you work today?" card in place of these links.
+  await page.clock.setFixedTime(new Date(today + 'T11:00:00+05:30'));
   await openDemo(page);
   await page.getByRole('link', { name: 'Enter manually' }).click();
   await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
@@ -551,7 +553,7 @@ test('TOAST a saved entry shows a pop-up that closes by itself', async ({ page }
   await page.getByRole('button', { name: 'Confirm' }).click();
   const toast = page.getByRole('status').filter({ hasText: 'Saved. Ramesh owes you ₹800.' });
   await expect(toast).toBeVisible();
-  await expect(toast).toHaveCount(0, { timeout: 12_000 });
+  await expect(toast).toHaveCount(0, { timeout: 20_000 });
 });
 
 test('INTRO first launch explains the app in four slides, then shows language and consent', async ({ page }) => {

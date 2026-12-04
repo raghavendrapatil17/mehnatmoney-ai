@@ -5,7 +5,8 @@ import { Logo } from '@/components/logo';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import { Check, FileText, Info, Mic, ShieldCheck, Volume2, type LucideIcon } from 'lucide-react-native';
+import { speak } from '@/lib/speech';
 import { t } from '@core/i18n.ts';
 import { LanguagePicker } from '@/components/language-picker';
 import { RecoveryEnter } from '@/components/recovery';
@@ -61,10 +62,17 @@ export default function Consent() {
           <LanguagePicker variant="field" />
         </View>
 
+        {/* The whole screen read aloud for people who cannot read it: the promises, then what ticking the boxes means. */}
+        <Button label={t('consentListen')} icon={Volume2} variant="mic" onPress={() => speak([t('brand'),
+          ...promises.map(({ title, text }) => t(title) + ' ' + t(text)), t('consentAgree'), t('consentAge'), t('consentRequired')].join('. '),
+          language)} />
+
         {promises.map(({ icon: Icon, title, text, tone, fg }) => <View key={title} style={{ flexDirection: 'row', gap: 12 }}>
           <View style={[styles.promiseIcon, { backgroundColor: tone }]}><Icon color={fg} size={20} /></View>
           <Txt style={{ flex: 1 }}><Text style={{ fontFamily: fonts.bold }}>{t(title)} </Text>{t(text)}</Txt>
         </View>)}
+
+        <Button label={t('privacyFull')} icon={FileText} variant="ghost" onPress={() => router.push('/privacy')} />
 
         {supabase ? <>
           {([[agreedTerms, setAgreedTerms, 'consentAgree'], [adult, setAdult, 'consentAge']] as const).map(([on, set, label]) =>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { count } from '@/lib/usage';
 import { Link } from 'react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, MessageCircle, Scale, Share2, Wallet } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, MessageCircle, Scale, Wallet } from 'lucide-react';
 import { sharePicture, summaryPicture } from '@/lib/shareImage';
 import { shareCard } from '@core/insights';
 import { useSnackbar } from '@/components/Snackbar';
@@ -117,7 +117,6 @@ export function SummaryPage() {
         <a href={whatsappLink(text)} target="_blank" rel="noreferrer"><MessageCircle />{t('openWhatsApp')}</a>
       </Button>
       <Button variant="whatsapp" onClick={() => void sendPicture()}><ImageIcon />{t('shareImage')}</Button>
-      <Button variant="outline" onClick={() => void shareSummary(text).then(setShared)}><Share2 />{t('share')}</Button>
     </div>
     {shared === 'copied' && <Alert>{t('shareCopied')}</Alert>}
     {shared === 'failed' && <Alert variant="destructive">{t('shareFailed')}</Alert>}

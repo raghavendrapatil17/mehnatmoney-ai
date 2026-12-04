@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { HandCoins, Mic, PiggyBank, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { HandCoins, Mic, PiggyBank, ShieldCheck, Volume2, type LucideIcon } from 'lucide-react';
+import { speak } from '@/lib/speech';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,9 @@ export function IntroSlides({ onDone }: { onDone: () => void }) {
   const { language, setLanguage } = useLanguage();
   const slide = slides[index];
   const last = index === slides.length - 1;
+  const [noVoice, setNoVoice] = useState(false);
+  // For people who cannot read: each screen can be heard, and moving on reads the next one aloud.
+  const hear = (at: number) => setNoVoice(!speak(t(slides[at].title) + '. ' + t(slides[at].text), language, () => setNoVoice(true)));
   const finish = () => {
     localStorage.setItem(INTRO_KEY, '1');
     onDone();
@@ -48,6 +52,8 @@ export function IntroSlides({ onDone }: { onDone: () => void }) {
         <h1 className="m-0 text-[28px] leading-tight font-bold">{t(slide.title)}</h1>
         <p className="m-0 text-lg leading-relaxed text-muted-foreground">{t(slide.text)}</p>
       </div>
+      <Button variant="quick" onClick={() => hear(index)}><Volume2 />{t('read')}</Button>
+      {noVoice && <p role="status" className="m-0 text-sm text-muted-foreground">{t('noVoice')}</p>}
     </div>
 
     <div className="mx-auto flex w-full max-w-md flex-col gap-4">
@@ -55,7 +61,11 @@ export function IntroSlides({ onDone }: { onDone: () => void }) {
         {slides.map((item, at) => <span key={item.title} className={cn('h-2 rounded-full transition-all',
           at === index ? 'w-7 bg-primary' : 'w-2 bg-input')} />)}
       </div>
-      <Button size="lg" onClick={() => (last ? finish() : setIndex(index + 1))}>{t(last ? 'introStart' : 'introNext')}</Button>
+      <Button size="lg" onClick={() => {
+        if (last) return finish();
+        setIndex(index + 1);
+        hear(index + 1);
+      }}>{t(last ? 'introStart' : 'introNext')}</Button>
       {!last && <Button variant="ghost" className="text-muted-foreground" onClick={finish}>{t('introSkip')}</Button>}
     </div>
   </section>;

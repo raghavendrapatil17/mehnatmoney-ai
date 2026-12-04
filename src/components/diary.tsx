@@ -89,7 +89,7 @@ export function ReplyBox({ text, language }: { text: string; language: Language 
   const [missing, setMissing] = useState(false);
   return <Alert className="border-settled/30 bg-settled-soft text-foreground">
     <p className="m-0 text-lg font-semibold">{text}</p>
-    <Button variant="ghost" size="sm" className="self-start px-0 text-primary" onClick={() => setMissing(!speak(text, language))}>
+    <Button variant="ghost" size="sm" className="self-start px-0 text-primary" onClick={() => setMissing(!speak(text, language, () => setMissing(true)))}>
       <Volume2 />{t('read')}
     </Button>
     {missing && <p className="m-0">{t('noVoice')}</p>}

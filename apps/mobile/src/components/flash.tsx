@@ -29,7 +29,7 @@ export function FlashToast() {
     Animated.spring(shown, { toValue: 1, useNativeDriver: true, friction: 8 }).start();
     const timer = setTimeout(() => {
       Animated.timing(shown, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => setFlash(null));
-    }, flash.reply ? 9000 : 4500);
+    }, flash.reply ? 15000 : 8000);
     return () => clearTimeout(timer);
   }, [flash, shown, setFlash]);
 

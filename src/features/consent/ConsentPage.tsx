@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Info, Mic, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { FileText, Info, Mic, ShieldCheck, Volume2, type LucideIcon } from 'lucide-react';
+import { GRIEVANCE_CONTACT, privacySections } from '@core/privacy';
+import { speak } from '@/lib/speech';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Button } from '@/components/ui/button';
@@ -26,6 +28,13 @@ export function ConsentPage() {
   const [adult, setAdult] = useState(false);
   const agreed = agreedTerms && adult;
   const waiting = busy || checking;
+  const [noVoice, setNoVoice] = useState(false);
+  const missing = () => setNoVoice(true);
+  // The whole screen read aloud, for people who cannot read it: the promises, then what ticking the boxes means.
+  const hearPage = () => setNoVoice(!speak([t('brand'), ...promises.map(({ title, text }) => t(title) + ' ' + t(text)),
+    t('consentAgree'), t('consentAge'), t('consentRequired')].join('. '), language, missing));
+  const hearNotice = () => setNoVoice(!speak([t('privacyTitle'), t('privacyIntro'),
+    ...privacySections.map(({ title, text }) => t(title) + '. ' + t(text, { contact: GRIEVANCE_CONTACT }))].join('. '), language, missing));
 
   async function open(path: string) {
     if (await connect(language)) navigate(path);
@@ -53,12 +62,28 @@ export function ConsentPage() {
         </div>
       </div>
 
+      <Button variant="mic" size="lg" onClick={hearPage}><Volume2 className="size-6!" />{t('consentListen')}</Button>
+      {noVoice && <p role="status" className="m-0 text-center text-sm text-muted-foreground">{t('noVoice')}</p>}
+
       <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
         {promises.map(({ icon: Icon, title, text, tone }) => <li key={title} className="flex items-start gap-3">
           <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-xl', tone)}><Icon className="size-5" /></span>
           <p className="m-0 text-base leading-relaxed"><strong>{t(title)}</strong> {t(text)}</p>
         </li>)}
       </ul>
+
+      <details className="rounded-2xl border bg-card px-4 py-3">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold text-primary">
+          <FileText aria-hidden="true" className="size-5" />{t('privacyFull')}</summary>
+        <div className="flex flex-col gap-3 pt-2">
+          <Button variant="quick" className="self-start" onClick={hearNotice}><Volume2 />{t('read')}</Button>
+          <p className="m-0 text-muted-foreground">{t('privacyIntro')}</p>
+          {privacySections.map(({ title, text }) => <div key={title}>
+            <h2 className="m-0 text-base font-bold">{t(title)}</h2>
+            <p className="m-0 leading-relaxed [overflow-wrap:anywhere]">{t(text, { contact: GRIEVANCE_CONTACT })}</p>
+          </div>)}
+        </div>
+      </details>
 
       {supabase ? <>
         <label className={cn('flex min-h-15 cursor-pointer items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-lg font-semibold',

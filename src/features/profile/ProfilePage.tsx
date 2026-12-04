@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router';
 import { Check, Phone, User, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
+import { SayButton } from '@/components/SayButton';
+import { jobIcons } from '@/lib/choiceIcons';
 import { Logo } from '@/components/Logo';
 import type { Flash } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
@@ -59,6 +61,7 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
       <Label><span className="flex items-center gap-2"><User aria-hidden="true" className="size-5 text-primary" />{t('yourName')}</span>
         <Input required maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
       </Label>
+      <SayButton language={language} onText={setName} className="-mt-3" />
       <Label><span className="flex items-center gap-2"><Phone aria-hidden="true" className="size-5 text-primary" />{t('phoneNumber')}</span>
         <span className="flex items-stretch gap-2">
           <span aria-hidden="true" className="grid min-w-16 place-items-center rounded-lg border-2 border-input bg-muted px-3 text-lg font-bold">+91</span>
@@ -74,12 +77,13 @@ export function ProfilePage({ setup = false }: { setup?: boolean }) {
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 text-lg font-semibold">{t('workType')}</legend>
         <div className="grid grid-cols-2 gap-2">
-          {occupations.map((job) => <button key={job} type="button" aria-pressed={occupation === job}
+          {occupations.map((job) => { const Icon = jobIcons[job]; return <button key={job} type="button" aria-pressed={occupation === job}
             onClick={() => setOccupation(occupation === job ? '' : job)}
-            className={cn('min-h-13 rounded-xl border-2 px-3 text-base font-semibold transition',
+            className={cn('flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border-2 px-3 py-2 text-base font-semibold transition',
               occupation === job ? 'border-primary bg-secondary text-primary' : 'border-input bg-card')}>
+            <Icon aria-hidden="true" className="size-6" />
             {t('job_' + job)}
-          </button>)}
+          </button>; })}
         </div>
       </fieldset>
 

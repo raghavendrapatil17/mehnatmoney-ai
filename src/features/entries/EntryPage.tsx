@@ -24,6 +24,7 @@ import { savedReply } from '@core/reply';
 import { speak } from '@/lib/speech';
 import type { EntryDraft } from '@/lib/supabaseDiary';
 import { matchVoiceEmployer, type EntryFormKind, type VoiceEntryFields } from '@core/voiceEntry';
+import { kindIcons } from '@/lib/choiceIcons';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
 import { withAdvanceCleared } from '@core/advice';
@@ -84,7 +85,7 @@ export function EntryPage() {
     readFor.current = draft.id;
     const employerName = data?.employers.find((item) => item.id === draft.employerId)?.name ?? '';
     setVoiceUnavailable(!speak(draftFacts(draft, employerName, language).map(([label, value]) => label + ' ' + value)
-      .join('. ') + '. ' + t('confirmQuestion'), language));
+      .join('. ') + '. ' + t('confirmQuestion'), language, () => setVoiceUnavailable(true)));
   }, [draft, data, language]);
   // An incomplete voice draft says what is missing, out loud as well as on screen.
   const hinted = useRef(false);
@@ -198,7 +199,8 @@ export function EntryPage() {
       }} />}
       {!changing && <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />}
       <Button variant="ghost" className="text-primary" onClick={() =>
-        setVoiceUnavailable(!speak(items.map(([label, value]) => label + ' ' + value).join('. '), language))}>
+        setVoiceUnavailable(!speak(items.map(([label, value]) => label + ' ' + value).join('. '), language,
+          () => setVoiceUnavailable(true)))}>
         <Volume2 />{t('read')}
       </Button>
       {voiceUnavailable && <p className="m-0 text-center">{t('noVoice')}</p>}
@@ -225,13 +227,14 @@ export function EntryPage() {
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 font-semibold">{t('type')}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {kinds.map((item) => <label key={item} className={cn(
+          {kinds.map((item) => { const Icon = kindIcons[item]; return <label key={item} className={cn(
             'flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border-2 px-3 font-semibold',
             kind === item ? 'border-primary bg-accent' : 'border-input')}>
             <input type="radio" name="entry-kind" value={item} checked={kind === item} className="size-5 accent-primary"
               onChange={() => { setKind(item); setAmount(''); setError(null); }} />
+            <Icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
             <span>{t(item)}</span>
-          </label>)}
+          </label>; })}
         </div>
       </fieldset>
       {kind === 'statement'
@@ -258,7 +261,8 @@ export function EntryPage() {
       {(!includesWork || attendance !== 'absent') && <Label>{t(includesWork && basis !== 'day' && attendance === 'full'
         ? basis === 'piece' ? 'ratePiece' : 'rateHour' : includesWork ? voice ? 'dayWage' : 'rate' : 'amount')}
         <Input inputMode="decimal" required={!includesWork || !employer?.rate} value={amount}
-          onChange={(event) => setAmount(event.target.value)} placeholder={includesWork && employer?.rate ? t('optional') : undefined} />
+          onChange={(event) => setAmount(event.target.value)} placeholder={includesWork && employer?.rate
+            ? basis === 'day' || attendance !== 'full' ? t('usesRate', { amount: formatMoney(employer.rate, language) }) : t('optional') : undefined} />
       </Label>}
       {includesWork && attendance !== 'absent' && <Label>{t('overtime')}
         <Input inputMode="decimal" placeholder={t('optional')} value={overtime} onChange={(event) => setOvertime(event.target.value)} />

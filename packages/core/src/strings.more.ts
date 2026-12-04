@@ -66,7 +66,7 @@ export const moreStrings = {
     goalProgress: '{{goal}} में से {{saved}} बचाए', goalReached: 'लक्ष्य पूरा हुआ। शाबाश!',
     goalLeft: 'लक्ष्य तक {{amount}} और', noGoal: 'महीने का लक्ष्य रखें और अपनी बचत बढ़ती देखें।',
     goalHint: 'बचत = इस महीने मिले पैसे में से इस महीने का खर्च घटाकर।', removeGoal: 'लक्ष्य हटाएँ',
-    calendar: 'काम का कैलेंडर', calendarNote: 'दूसरे महीने देखने के लिए तीर दबाएँ।', allEmployers: 'सभी नियोक्ता',
+    calendar: 'काम का कैलेंडर', calendarNote: 'दूसरे महीने देखने के लिए तीर दबाएँ।', allEmployers: 'सभी मालिक',
     unpaidDay: 'पूरा भुगतान नहीं', paidDay: 'पैसे मिले', notRecorded: 'नहीं लिखा',
     reminder: 'रोज़ की याद', reminderNote: 'हर शाम 8 बजे: “आज का काम लिखा?”',
     reminderTitle: 'मेहनतमनी', reminderBody: 'आज का काम और पैसे लिखे? जोड़ने के लिए दबाएँ।',

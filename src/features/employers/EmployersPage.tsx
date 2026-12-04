@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { SayButton } from '@/components/SayButton';
 import { Label } from '@/components/ui/label';
 import { parsePaise, type Employer } from '@core/demoLedger';
 import { formatMoney } from '@core/format';
@@ -82,6 +83,7 @@ export function EmployersPage() {
       <CardTitle>{t('addEmployer')}</CardTitle>
       <form className="flex flex-col gap-4" onSubmit={review}>
         <Label>{t('name')}<Input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></Label>
+        <SayButton language={language} onText={setName} className="-mt-2" />
         <Label>{t('rate')}<Input inputMode="decimal" placeholder={t('optional')} value={rate} onChange={(event) => setRate(event.target.value)} /></Label>
         <Label>{t('opening')}<Input inputMode="decimal" placeholder={t('optional')} value={opening} onChange={(event) => setOpening(event.target.value)} /></Label>
         <fieldset className="m-0 border-0 p-0">

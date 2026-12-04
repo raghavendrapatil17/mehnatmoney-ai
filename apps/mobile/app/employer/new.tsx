@@ -9,6 +9,7 @@ import { AmountRow, Avatar, Button, Card, Choice, Field, Notice, Screen, TopBar,
 import { wagePeriods, type WagePeriod } from '@core/wages.ts';
 import { looksLikeId } from '@core/privacy.ts';
 import { newId } from '@/lib/supabase';
+import { SayButton } from '@/components/say-button';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
 import { colors } from '@/theme';
@@ -66,6 +67,7 @@ export default function NewEmployer() {
   return <Screen edges={['top', 'bottom']} bottomSpace={32}>
     <TopBar title={t('addEmployer')} onBack={() => router.back()} />
     <Field label={t('name')} value={name} onChangeText={setName} maxLength={80} autoFocus={!spoken} />
+    <SayButton language={language} onText={setName} />
     <Field label={t('rate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" placeholder={t('optional')} />
     <Field label={t('opening')} value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder={t('optional')} />
     <Choice label={t('wagePeriod')} value={period} columns={3} onChange={setPeriod}

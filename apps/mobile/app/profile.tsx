@@ -6,6 +6,8 @@ import { t } from '@core/i18n.ts';
 import { cleanPhone, emptyProfile, occupations, typedPhone, validName, type VoicePreference } from '@core/demoLedger.ts';
 import { TextInput } from 'react-native';
 import { Logo } from '@/components/logo';
+import { SayButton } from '@/components/say-button';
+import { jobIcons } from '@/lib/choice-icons';
 import { Button, Choice, Field, Notice, Screen, TopBar, Txt } from '@/components/ui';
 import { setVoicePreference, speak } from '@/lib/speech';
 import { useDiary } from '@/state/diary';
@@ -54,6 +56,7 @@ export default function ProfileScreen() {
     </View> : <TopBar title={t('editProfile')} onBack={() => router.back()} />}
 
     <Field label={t('yourName')} value={name} onChangeText={setName} maxLength={80} autoComplete="name" />
+    <SayButton language={language} onText={setName} />
     <View style={{ gap: 6 }}>
       <Txt variant="bodyStrong">{t('phoneNumber')}</Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -68,7 +71,7 @@ export default function ProfileScreen() {
       </Txt>
     </View>
     <Choice label={t('workType')} value={occupation as (typeof occupations)[number] | ''} onChange={setOccupation}
-      options={occupations.map((job) => ({ value: job, label: t('job_' + job) }))} />
+      options={occupations.map((job) => ({ value: job, label: t('job_' + job), icon: jobIcons[job] }))} />
 
     <View style={{ gap: 8 }}>
       <Txt variant="bodyStrong">{t('voiceChoice')}</Txt>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { count } from '@/lib/usage';
-import { Link, useNavigate } from 'react-router';
-import { Check, Mic, Moon } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Check, Moon } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { noWorkReasons } from '@core/demoLedger';
 import { Button } from '@/components/ui/button';
@@ -66,10 +66,8 @@ export function CheckinCard({ data, today, language, onDone }: { data: DiaryData
         if (drafts.length) navigate('/entries/batch', { state: { drafts } satisfies BatchState });
       }}>{t('review')}</Button>
     </div>}
-    <div className="grid grid-cols-2 gap-2">
-      <Button asChild variant="mic"><Link to="/voice"><Mic />{t('speakEntry')}</Link></Button>
-      <Button variant="outline" onClick={() => setAsking(true)}>{t('checkinNone')}</Button>
-    </div>
+    {/* Speaking goes through the big mic above this card, so the card does not repeat it. */}
+    <Button variant="outline" onClick={() => setAsking(true)}>{t('checkinNone')}</Button>
     {asking && <div className="flex flex-col gap-2">
       <p className="m-0 font-semibold">{t('noWorkReason')}</p>
       <div className="grid grid-cols-2 gap-2">

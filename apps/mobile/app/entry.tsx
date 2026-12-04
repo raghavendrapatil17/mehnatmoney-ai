@@ -25,6 +25,7 @@ import { AmountRow, Avatar, Button, Card, Chip, Choice, Field, Notice, Screen, T
 import { newId } from '@/lib/supabase';
 import { speak, stopSpeaking } from '@/lib/speech';
 import { useListen } from '@/lib/useListen';
+import { kindIcons } from '@/lib/choice-icons';
 import { useDiary } from '@/state/diary';
 import { useLanguage } from '@/state/language';
 import { colors } from '@/theme';
@@ -224,7 +225,7 @@ export default function Entry() {
       <Choice label={t('employer')} value={employerId} onChange={setEmployerId}
         options={choices.map((item) => ({ value: item.id, label: item.name }))} />
       <Choice label={t('type')} value={kind} columns={2} onChange={(next) => { setKind(next); setAmount(''); setError(null); }}
-        options={kinds.map((item) => ({ value: item, label: t(item) }))} />
+        options={kinds.map((item) => ({ value: item, label: t(item), icon: kindIcons[item] }))} />
       {kind === 'statement'
         ? <Choice label={t('period')} value={month} onChange={setMonth}
           options={[today.slice(0, 7), shiftMonth(today.slice(0, 7), -1)].map((value) => ({ value, label: formatMonth(value, language) }))} />
@@ -243,7 +244,8 @@ export default function Entry() {
       {(!includesWork || attendance !== 'absent') && <Field keyboardType="decimal-pad"
         label={t(includesWork && attendance === 'full' && basis !== 'day' ? basis === 'piece' ? 'ratePiece' : 'rateHour'
           : includesWork ? voice ? 'dayWage' : 'rate' : 'amount')} value={amount} onChangeText={setAmount}
-        placeholder={includesWork && employer?.rate ? t('optional') + ' · ' + money(employer.rate) : undefined} />}
+        placeholder={includesWork && employer?.rate
+          ? basis === 'day' || attendance !== 'full' ? t('usesRate', { amount: money(employer.rate) }) : t('optional') : undefined} />}
       {includesWork && attendance !== 'absent' && <Field keyboardType="decimal-pad" label={t('overtime')} value={overtime}
         onChangeText={setOvertime} placeholder={t('optional')} />}
       {includesWork && attendance === 'full' && basis === 'day' && (() => {
