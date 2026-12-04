@@ -1,5 +1,6 @@
 // Weekly summary, unpaid-wage alerts, the printable employer statement, and the offline outbox.
 // All amounts are integer paise (rule 1); every text comes from fixed templates (rule 9).
+import { bold } from './share.ts';
 import type { EntryDraft } from './diaryApi.ts';
 import { daysBetween, demoDiaryData, type DiaryData, type Employer, type Entry, type Profile } from './demoLedger.ts';
 import { formatDay } from './dates.ts';
@@ -54,8 +55,8 @@ export function overdueEmployers(data: DiaryData, today: string, minDays = 7): O
 /** A polite reminder the worker can send on WhatsApp. The worker picks the chat and taps Send. */
 export function reminderMessage(language: Language, overdue: Overdue, workerName: string, today: string) {
   return t('reminderMessage', {
-    employer: overdue.employer.name, amount: formatMoney(overdue.due, language),
-    from: formatDay(overdue.from, language, today), to: formatDay(overdue.to, language, today),
+    employer: overdue.employer.name, amount: bold(formatMoney(overdue.due, language)),
+    from: bold(formatDay(overdue.from, language, today)), to: bold(formatDay(overdue.to, language, today)),
     name: workerName || t('yourWorker'),
   });
 }

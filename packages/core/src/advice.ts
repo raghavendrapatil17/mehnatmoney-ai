@@ -5,6 +5,7 @@ import { daysBetween, type Balance, type DiaryData, type Employer, type Entry, t
 import { formatDay } from './dates.ts';
 import { formatMoney, type Language } from './format.ts';
 import { t } from './i18n.ts';
+import { bold } from './share.ts';
 import { lawDueDate } from './wages.ts';
 
 const live = (entry: Entry) => !entry.voided;
@@ -128,8 +129,12 @@ export function withAdvanceCleared(reply: string | undefined, employerName: stri
 
 // ---------- 12. A polite letter to an employer ----------
 
-/** The letter, from the worker's own records: unpaid days, the total, the legal due date, and a fair request. */
-export function employerLetter(data: DiaryData, employer: Employer, profile: Profile, language: Language, today: string) {
+/**
+ * The letter, from the worker's own records: unpaid days, the total, the legal due date, and a fair request.
+ * `forWhatsApp` puts the key values in WhatsApp bold; the on-screen, copied and printed letter stays plain.
+ */
+export function employerLetter(data: DiaryData, employer: Employer, profile: Profile, language: Language, today: string, forWhatsApp = false) {
+  const strong = (value: string | number) => forWhatsApp ? bold(value) : String(value);
   const money = (paise: number) => formatMoney(paise, language);
   const day = (value: string) => formatDay(value, language, '0001-01-01');
   const unpaid = data.dues.filter((due) => due.employerId === employer.id && due.due > 0).sort((a, b) => a.day.localeCompare(b.day));
@@ -140,9 +145,9 @@ export function employerLetter(data: DiaryData, employer: Employer, profile: Pro
   const dueBy = lawDueDate(from, employer.period ?? 'day');
   const lines = [
     t('letterGreeting', { employer: employer.name }),
-    t('letterBody', { from: day(from), to: day(to), days: unpaid.length, amount: money(owed) }),
+    t('letterBody', { from: day(from), to: day(to), days: strong(unpaid.length), amount: strong(money(owed)) }),
     daysBetween(dueBy, today) > 0 ? t('letterLaw', { dueBy: day(dueBy) }) : '',
-    t('letterRequest', { payBy: day(shiftDay(today, 7)) }),
+    t('letterRequest', { payBy: strong(day(shiftDay(today, 7))) }),
     t('letterClose'),
     [profile.name, profile.phone && '+91 ' + profile.phone].filter(Boolean).join(', ') || t('yourWorker'),
   ];

@@ -1,5 +1,6 @@
 // Item 1: ask an employer to confirm the days and amounts for chosen dates. The employer opens a link in the web app
 // (no login) and answers once; the answer never changes the worker's records.
+import { checkShareMessage } from '@core/share.ts';
 import { useState } from 'react';
 import { Share, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,8 +33,7 @@ export function AskConfirm({ employer, language, today, defaultFrom }: { employe
     setFailed(false);
     try {
       const token = await createEmployerCheck(employer.id, from, to);
-      await Share.share({ message: t('checkShareText', { employer: employer.name, from: formatDay(from, language, today),
-        to: formatDay(to, language, today), link: webUrl + '/confirm/' + token }) });
+      await Share.share({ message: checkShareMessage(language, employer.name, from, to, webUrl + '/confirm/' + token, today) });
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['checks', employer.id] });
     } catch {

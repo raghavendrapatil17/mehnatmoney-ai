@@ -66,6 +66,12 @@ test('LETTER-01 a polite letter from the records: days, total, legal date and a 
   assert.match(letter, /Please pay by 3 December 2026/);
   assert.match(letter, /Ravi, \+91 9876543210$/);
   assert.equal(employerLetter(demoDiaryData(sampleEmployers, []), sampleEmployers[0], profile, 'en', '2026-11-26'), null);
+  // The on-screen letter has no WhatsApp marks; the WhatsApp copy puts days, total and pay-by date in bold.
+  assert.doesNotMatch(letter, /\*/);
+  const whatsapp = employerLetter(data, data.employers[0], profile, 'en', '2026-11-26', true);
+  assert.match(whatsapp, /My wages for \*2\* days, \*₹1,600\* in total, are still unpaid\./);
+  assert.match(whatsapp, /Please pay by \*3 December 2026\*/);
+  assert.equal(whatsapp.replaceAll('*', ''), letter);
 });
 
 test('RIGHTS-01 questions about rights get a topic; entries with amounts are not mistaken for them', () => {

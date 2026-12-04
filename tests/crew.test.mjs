@@ -31,7 +31,7 @@ test('TEAM-05 a worker’s record reads as a fixed sentence', async () => {
   await setupI18n('en');
   const data = { members, entries: [{ id: '1', memberId: 'mohan', kind: 'work', day: '2026-11-01', attendance: 'full', amount: 50000 }] };
   assert.equal(crewShareText(data, members[1], 'Ravi', 'en'),
-    'Mohan: 1 days, earned ₹500, paid ₹0, still to pay ₹500. From Ravi’s MehnatMoney diary.');
+    '*Mohan*: 1 days, earned ₹500, paid ₹0, still to pay *₹500*. From Ravi’s MehnatMoney diary.');
 });
 
 test('TEAM-06 attendance by voice: names in any script, half and not-came words, and "everyone came"', async () => {

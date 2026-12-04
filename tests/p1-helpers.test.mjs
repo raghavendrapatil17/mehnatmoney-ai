@@ -95,6 +95,15 @@ test('SHARE-01 WhatsApp text uses stored amounts and says it is self-recorded', 
   assert.equal(whatsappLink('a b&c'), 'https://wa.me/?text=a%20b%26c');
 });
 
+test('SHARE-02 the work-day check message bolds the employer and dates, never the link', async () => {
+  const { checkShareMessage } = await import('../packages/core/src/share.ts');
+  const text = checkShareMessage('en', 'Suresh', '2026-11-02', '2026-11-08', 'https://example.test/confirm/abc', '2026-11-10');
+  assert.match(text, /\*Suresh\*/);
+  assert.match(text, /\*2 November\*/);
+  assert.match(text, /https:\/\/example\.test\/confirm\/abc/);
+  assert.doesNotMatch(text, /\*https/);
+});
+
 test('FORMAT-01 rates go back into inputs exactly; months shift across years', async () => {
   const { paiseToInput, shiftMonth } = await import('../packages/core/src/format.ts');
   const { parsePaise } = await import('../packages/core/src/demoLedger.ts');

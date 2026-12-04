@@ -23,7 +23,7 @@ export function LetterPanel({ data, employer, language, today }: { data: DiaryDa
     <div className="grid grid-cols-3 gap-2">
       <Button variant="outline" onClick={() => void navigator.clipboard?.writeText(letter).then(() => snackbar.show(t('copied')))}><Copy />{t('copyText')}</Button>
       <Button variant="outline" asChild>
-        <a href={'https://wa.me/?text=' + encodeURIComponent(letter)} target="_blank" rel="noreferrer"><Share2 />WhatsApp</a></Button>
+        <a href={'https://wa.me/?text=' + encodeURIComponent(employerLetter(data, employer, data.profile, language, today, true) ?? letter)} target="_blank" rel="noreferrer"><Share2 />WhatsApp</a></Button>
       <Button variant="outline" onClick={() => printHtml(`<!doctype html><meta charset="utf-8"><title>${escape(t('letterTitle'))}</title>`
         + `<body style="font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:40px auto;white-space:pre-line">${escape(letter)}</body>`)}>
         <Printer />{t('printLetter')}</Button>

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { formatDay } from '@core/dates';
 import type { Employer } from '@core/demoLedger';
 import type { Language } from '@core/format';
-import { whatsappLink } from '@core/share';
+import { checkShareMessage, whatsappLink } from '@core/share';
 import { createEmployerCheck, loadEmployerChecks } from '@/lib/supabaseDiary';
 import { t } from '@/locales/i18n';
 
@@ -37,8 +37,7 @@ export function AskConfirm({ employer, language, today, defaultFrom }: { employe
     setFailed(false);
     try {
       const token = await createEmployerCheck(employer.id, from, to);
-      const text = t('checkShareText', { employer: employer.name, from: formatDay(from, language, today), to: formatDay(to, language, today),
-        link: confirmLink(token) });
+      const text = checkShareMessage(language, employer.name, from, to, confirmLink(token), today);
       window.open(whatsappLink(text), '_blank', 'noreferrer');
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['checks', employer.id] });

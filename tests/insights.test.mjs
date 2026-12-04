@@ -31,7 +31,7 @@ test('UNPAID-01 an employer unpaid for 7 days or more is listed, longest wait fi
   assert.deepEqual([late[0].employer.id, late[0].days, late[0].due, late[0].from], ['suresh', 8, 80000, '2026-11-02']);
   assert.deepEqual(overdueEmployers(data, '2026-11-08'), []);
   assert.equal(reminderMessage('en', late[0], 'Ravi', '2026-11-10'),
-    'Namaste सुरेश ji. My wages of ₹800 for work from 2 November to 2 November are still pending. Please pay when you can. Thank you. — Ravi');
+    'Namaste सुरेश ji. My wages of *₹800* for work from *2 November* to *2 November* are still pending. Please pay when you can. Thank you. — Ravi');
 });
 
 test('STATEMENT-01 one employer: rows, totals and what is owed; names are escaped in the PDF page', async () => {

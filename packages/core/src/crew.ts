@@ -2,6 +2,7 @@
 // Money is integer paise (rule 1). Records are saved only through save_entry after Confirm (rules 3 and 4).
 import { formatMoney, type Language } from './format.ts';
 import { t } from './i18n.ts';
+import { bold } from './share.ts';
 import { nameKey } from './voiceEntry.ts';
 
 export type CrewAttendance = 'full' | 'half' | 'absent';
@@ -71,7 +72,7 @@ export function crewShareText(data: CrewData, member: CrewMember, mistri: string
   const row = crewBalances(data)[member.id] ?? { days: 0, earned: 0, paid: 0, pending: 0 };
   const money = (paise: number) => formatMoney(paise, language);
   return t('teamShareText', {
-    name: member.name, days: row.days, earned: money(row.earned), paid: money(row.paid), pending: money(Math.max(0, row.pending)),
+    name: bold(member.name), days: row.days, earned: money(row.earned), paid: money(row.paid), pending: bold(money(Math.max(0, row.pending))),
     mistri: mistri || t('yourWorker'),
   });
 }

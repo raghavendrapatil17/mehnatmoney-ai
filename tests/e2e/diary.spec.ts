@@ -415,7 +415,7 @@ test('UNPAID an employer late by a week shows an alert with a ready WhatsApp rem
   await expect(alert.getByText('₹4,000')).toBeVisible();
   const href = await alert.getByRole('link', { name: 'Send a reminder on WhatsApp' }).getAttribute('href');
   const text = decodeURIComponent(href!.replace('https://wa.me/?text=', ''));
-  expect(text).toContain('Namaste Suresh ji. My wages of ₹4,000 for work from 21 October to 25 October are still pending.');
+  expect(text).toContain('Namaste Suresh ji. My wages of *₹4,000* for work from *21 October* to *25 October* are still pending.');
 });
 
 test('WEEK "इस हफ्ते मैंने कितना कमाया" is answered aloud from the last 7 days', async ({ page }) => {

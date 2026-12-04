@@ -25,7 +25,8 @@ export function LetterCard({ data, employer, language, today }: { data: DiaryDat
     <View style={{ backgroundColor: colors.ground, borderRadius: 12, padding: 12 }}><Txt>{letter}</Txt></View>
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Button stacked variant="whatsapp" icon={Share2} label={t('share')} style={{ flex: 1 }}
-        onPress={() => void Share.share({ message: letter }).catch(() => undefined)} />
+        onPress={() => void Share.share({ message: employerLetter(data, employer, data.profile, language, today, true) ?? letter })
+          .catch(() => undefined)} />
       <Button stacked variant="quick" icon={FileText} label={t('printLetter')} style={{ flex: 1 }}
         onPress={() => void shareStatement(html)} />
     </View>
