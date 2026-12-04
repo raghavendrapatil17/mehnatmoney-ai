@@ -9,3 +9,7 @@ playwright-report/
 test-results/
 .claude/
 dev-dist/
+
+.vercel
+.env*
+!.env.example
