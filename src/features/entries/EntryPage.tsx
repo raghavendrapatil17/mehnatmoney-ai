@@ -228,12 +228,12 @@ export function EntryPage() {
         <legend className="mb-2 font-semibold">{t('type')}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {kinds.map((item) => { const Icon = kindIcons[item]; return <label key={item} className={cn(
-            'flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border-2 px-3 font-semibold',
+            'flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-lg border-2 px-2.5 py-2 font-semibold leading-tight',
             kind === item ? 'border-primary bg-accent' : 'border-input')}>
             <input type="radio" name="entry-kind" value={item} checked={kind === item} className="size-5 accent-primary"
               onChange={() => { setKind(item); setAmount(''); setError(null); }} />
             <Icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
-            <span>{t(item)}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t(item)}</span>
           </label>; })}
         </div>
       </fieldset>

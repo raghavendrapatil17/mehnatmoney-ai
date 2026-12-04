@@ -42,3 +42,15 @@ test('TEAM-06 attendance by voice: names in any script, half and not-came words,
   assert.deepEqual(crewMarksFromSpeech('सब आए', team), { r: 'full', m: 'full', s: 'full' });
   assert.deepEqual(crewMarksFromSpeech('आज बारिश थी', team), {});
 });
+
+test('TEAM-07 each name takes what is said after it; "everyone except" marks the rest', async () => {
+  const { crewMarksFromSpeech } = await import('../packages/core/src/crew.ts');
+  const team = [{ id: 'r', name: 'राजू', rate: 60000 }, { id: 'm', name: 'मोहन', rate: 50000 }, { id: 's', name: 'सोहन', rate: 50000 }];
+  // Without commas: one name's "not came" must not spill onto the others.
+  assert.deepEqual(crewMarksFromSpeech('raju aaya mohan nahi aaya', team), { r: 'full', m: 'absent' });
+  assert.deepEqual(crewMarksFromSpeech('राजू मोहन आए सोहन छुट्टी पर', team), { r: 'full', m: 'full', s: 'absent' });
+  assert.deepEqual(crewMarksFromSpeech('राजू आधा दिन मोहन पूरा दिन', team), { r: 'half', m: 'full' });
+  // Everyone, then the one who was different.
+  assert.deepEqual(crewMarksFromSpeech('सब आए सिर्फ़ सोहन नहीं आया', team), { r: 'full', m: 'full', s: 'absent' });
+  assert.deepEqual(crewMarksFromSpeech('सोहन को छोड़कर सब आए', team), { r: 'full', m: 'full', s: 'absent' });
+});

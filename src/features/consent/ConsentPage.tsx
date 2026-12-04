@@ -44,7 +44,7 @@ export function ConsentPage() {
     <section className="flex items-center gap-4 px-6 pt-10 pb-2">
       <Logo size={64} className="rounded-2xl shadow-md" />
       <div className="min-w-0">
-        <h1 className="m-0 text-[30px] leading-tight font-bold text-primary">{t('brand')}</h1>
+        <h1 className="m-0 text-[clamp(22px,8vw,30px)] leading-tight font-bold text-primary [overflow-wrap:anywhere]">{t('brand')}</h1>
         <p className="m-0 text-base text-muted-foreground">{t('tagline')}</p>
       </div>
     </section>

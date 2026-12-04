@@ -65,7 +65,7 @@ export function Layout() {
             'flex min-h-[72px] flex-col items-center justify-center gap-0.5 px-1 text-center text-xs leading-tight no-underline',
             isActive ? 'font-bold text-primary' : 'font-semibold text-muted-foreground')}>
             <tab.icon aria-hidden="true" className="size-6" strokeWidth={2} />
-            <span className="whitespace-nowrap">{t(tab.key)}</span>
+            <span className="max-w-full [overflow-wrap:anywhere]">{t(tab.key)}</span>
           </NavLink>
         </li> : <li key="mic" className="flex justify-center">
           <Link to="/voice" aria-label={t('voice')}

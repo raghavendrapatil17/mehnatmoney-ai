@@ -83,27 +83,69 @@ const halfCues = new Set(['आधा', 'आधे', 'आधी', 'half', 'aadha'
 const absentCues = new Set(['नहीं', 'नही', 'nahi', 'nahin', 'not', 'absent', 'छुट्टी', 'chhutti', 'chutti', 'गैरहाज़िर', 'ग़ैरहाज़िर',
   'ಇಲ್ಲ', 'ರಜೆ', 'இல்லை', 'లేదు', 'नाही', 'আসেনি', 'না']);
 const allWords = new Set(['सब', 'सभी', 'sab', 'all', 'everyone', 'ಎಲ್ಲರೂ', 'எல்லோரும்', 'అందరూ', 'सगळे', 'সবাই']);
+// "came" words end what is said about a group of names: "राजू आया, मोहन नहीं आया".
+const cameWords = new Set(['आए', 'आये', 'आया', 'आई', 'आयी', 'aaye', 'aaya', 'aaye', 'aayi', 'aya', 'came', 'come', 'ಬಂದರು', 'ಬಂದ', 'ಬಂದಿದ್ದಾರೆ',
+  'வந்தார்', 'வந்தான்', 'வந்தாங்க', 'వచ్చాడు', 'వచ్చారు', 'आला', 'आले', 'আসে', 'এসেছে', 'এল']);
+// "सोहन को छोड़कर सब आए": everyone except the names said with these words.
+const exceptWords = new Set(['छोड़कर', 'छोड़के', 'सिवा', 'सिवाय', 'except', 'chhodkar', 'ಬಿಟ್ಟು', 'தவிர', 'తప్ప', 'सोडून', 'ছাড়া']);
 
 /**
- * "राजू और मोहन आए, सोहन आधा दिन" → Raju full, Mohan full, Sohan half. Names are matched in any script; each name takes
- * the attendance said after it in the same part of the sentence (half or not-came words), otherwise a full day.
- * "सब आए" marks everyone. Only fills the marks; the mistri still reviews and confirms (rule 3).
+ * "राजू और मोहन आए, सोहन आधा दिन" → Raju full, Mohan full, Sohan half. Names are matched in any script. Names said
+ * together ("राजू और मोहन") share what is said after them (half or not-came words), otherwise a full day; "आया" or a new
+ * name after that starts the next group. "सब आए" marks everyone; "सब आए, सोहन नहीं आया" and "सोहन को छोड़कर सब आए"
+ * mark everyone else as said. Only fills the marks; the mistri still reviews and confirms (rule 3).
  */
 export function crewMarksFromSpeech(text: string, members: CrewMember[]) {
   const active = members.filter((member) => !member.archived);
-  const clauses = text.toLowerCase().split(/[,।;.!?]|\s(?:फिर|then|ಮತ್ತೆ)\s/);
+  const memberAt = (word: string) => active.find((member) =>
+    [nameKey(member.name), nameKey(member.name.split(/\s+/)[0])].includes(nameKey(word)));
+  const clauses = text.toLowerCase().normalize('NFC').split(/[,।;.!?]|\s(?:फिर|then|ಮತ್ತೆ)\s/);
   const marks: Record<string, CrewAttendance> = {};
+  const named = new Set<string>();
+  let everyone: CrewAttendance | null = null;
+  const excepted: string[] = [];
+  type Group = { ids: string[]; all: boolean; except: boolean; half: boolean; absent: boolean; ended: boolean };
   for (const clause of clauses) {
     const words = clause.split(/\s+/).filter(Boolean).map((word) => word.replace(/[^\p{L}\p{M}\p{N}]/gu, ''));
-    const cue = words.some((word) => halfCues.has(word)) ? 'half' : words.some((word) => absentCues.has(word)) ? 'absent' : 'full';
-    const named = active.filter((member) => {
-      const keys = [nameKey(member.name), nameKey(member.name.split(/\s+/)[0])];
-      return words.some((word) => keys.includes(nameKey(word)));
-    });
-    if (!named.length && words.some((word) => allWords.has(word))) {
-      for (const member of active) marks[member.id] = cue;
+    const groups: Group[] = [];
+    const lead = { half: false, absent: false };
+    let group: Group | null = null;
+    for (const word of words) {
+      const member = memberAt(word);
+      const all = allWords.has(word);
+      if (member || all) {
+        if (!group || group.ended || group.half || group.absent) {
+          group = { ids: [], all: false, except: false, half: false, absent: false, ended: false };
+          groups.push(group);
+        }
+        if (member) group.ids.push(member.id);
+        else group.all = true;
+        continue;
+      }
+      const target = group ?? lead;
+      if (halfCues.has(word)) target.half = true;
+      else if (absentCues.has(word)) target.absent = true;
+      else if (group && exceptWords.has(word)) group.except = true;
+      else if (group && cameWords.has(word)) group.ended = true;
     }
-    for (const member of named) marks[member.id] = cue;
+    // Words before the first name ("आधा दिन सोहन") describe it when nothing follows it.
+    if (groups[0] && !groups[0].half && !groups[0].absent) Object.assign(groups[0], { half: lead.half, absent: lead.absent });
+    for (const item of groups) {
+      const cue: CrewAttendance = item.half ? 'half' : item.absent ? 'absent' : 'full';
+      if (item.except) {
+        excepted.push(...item.ids);
+        if (item.all) everyone = cue;
+        continue;
+      }
+      if (item.all) everyone = cue;
+      for (const id of item.ids) {
+        marks[id] = cue;
+        named.add(id);
+      }
+    }
   }
+  // "Everyone" fills in the names not said separately; the excepted ones did not come.
+  if (everyone) for (const member of active) if (!named.has(member.id) && !excepted.includes(member.id)) marks[member.id] = everyone;
+  for (const id of excepted) if (!named.has(id)) marks[id] = 'absent';
   return marks;
 }

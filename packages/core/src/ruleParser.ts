@@ -160,7 +160,7 @@ const kw = {
   deduction: words('काट काटे काटा काटी काटें कटे कटा कटी कटौती cut cuts deduct deducted deduction kaat kaate kaata kata kati ಕಡಿತ ಕಡಿತಗೊಳಿಸಿದರು ಕಡಿದರು ಕತ್ತರಿಸಿದರು ಮುರಿದುಕೊಂಡರು ಹಿಡಿದುಕೊಂಡರು ಕಟ್'),
   statement: words('कहता कहती कहते बोलता बोलती बोला बोली बताया बताता बताती says said claims claimed kehta kahta kehti bola bataya ಹೇಳುತ್ತಾರೆ ಹೇಳಿದರು ಹೇಳ್ತಾರೆ ಅಂತಾರೆ ಅನ್ನುತ್ತಾರೆ ಹೇಳುತ್ತಾನೆ ಹೇಳಿದ'),
   earn: words('कमाई कमाया कमाए कमाये कमाऊ earned earn earnings earning kamai kamaya kamaye ಸಂಪಾದನೆ ಸಂಪಾದಿಸಿದೆ ಸಂಪಾದಿಸಿದ್ದು ಗಳಿಕೆ ಗಳಿಸಿದೆ ದುಡಿಮೆ'),
-  work: words('काम kaam kam work worked working ड्यूटी duty मज़दूरी दिहाड़ी ಕೆಲಸ ಕೆಲಸಕ್ಕೆ ಕೆಲಸವನ್ನು ಕೆಲಸದ ದುಡಿದೆ ಕೂಲಿ'),
+  work: words('काम kaam kam work worked working ड्यूटी duty पुताई पेंटिंग painting लोडिंग loading ड्राइविंग driving मज़दूरी दिहाड़ी ಕೆಲಸ ಕೆಲಸಕ್ಕೆ ಕೆಲಸವನ್ನು ಕೆಲಸದ ದುಡಿದೆ ಕೂಲಿ'),
   half: words('आधा आधे आधी half aadha adha aadhe ಅರ್ಧ'),
   not: words("नहीं नही nahi nahin nahee not didn didnt no ಇಲ್ಲ"),
   went: words('गया गई गए गयी किया कर gaya gayi gaye gai kiya work worked go went'),
@@ -380,7 +380,7 @@ const stopwords = new Set([
 ]);
 
 const isNameToken = (token: string) => /^[\p{L}\p{M}]{2,}$/u.test(token) && !stopwords.has(token)
-  && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token);
+  && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token) && !tellWords.has(token);
 
 const kannadaAfterName = words('ಅವರ ಅವರು ಅವರಿಂದ ಅವರಿಗೆ ಬಳಿ ಹತ್ತಿರ ಹತ್ರ ಕಡೆ ಕಡೆಯಿಂದ ನಿಂದ ಇಂದ ರಿಂದ ನಿಗೆ ಗೆ ಮನೆಯಲ್ಲಿ');
 const kannadaSuffixes = ['ಅವರಿಂದ', 'ಅವರಿಗೆ', 'ನಿಂದ', 'ರಿಂದ', 'ನಿಗೆ',

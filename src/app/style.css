@@ -86,6 +86,8 @@
     min-width: 320px;
     font-size: 1.0625rem;
     line-height: 1.5;
+    /* Long Tamil, Telugu and Kannada words break only when they cannot fit, so no screen is wider than the phone. */
+    overflow-wrap: anywhere;
   }
   :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
   .tabular { font-variant-numeric: tabular-nums; }

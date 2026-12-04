@@ -37,7 +37,7 @@ export function GuidePage() {
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2 className="m-0 text-lg font-bold">{t(`f_${key}_title`)}</h2>
           <p className="m-0 leading-relaxed text-foreground/85">{t(`f_${key}_text`)}</p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link to={to} className="font-bold text-primary no-underline">{t('tryIt')} →</Link>
             <button type="button" className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"
               onClick={() => speak(t(`f_${key}_title`) + '. ' + t(`f_${key}_text`), language)}>

@@ -122,6 +122,20 @@ test('PARSE-08 "हिसाब बताओ" asks for the account instead of be
   assert.equal(employer.employer_name, 'रमेश');
   assert.equal(understand('इस महीने का हिसाब बताओ', { today }).intent, 'GET_EARNINGS');
   assert.equal(understand('hisab batao', { today }).intent, 'GET_PENDING');
+  // The "tell me" word is never taken for an employer's name, in any language.
+  for (const said of ['ನನ್ನ ಲೆಕ್ಕ ಹೇಳಿ', 'என் கணக்கு சொல்லுங்க', 'నా లెక్క చెప్పండి', 'আমার হিসাব বলো', 'माझा हिशोब सांगा']) {
+    const asked = understand(said, { today });
+    assert.equal(asked.intent, 'GET_PENDING', said);
+    assert.equal(asked.employer_name, null, said);
+  }
+});
+
+test('PARSE-09 job words count as a day of work ("painting ki", "पुताई की")', () => {
+  const employers = [{ name: 'Sharma' }, { name: 'वर्मा' }];
+  const painter = understand('aaj sharma ji ke yahan painting ki 900 rupaye', { today, employers });
+  assert.equal(painter.intent, 'RECORD_WORK');
+  assert.equal(painter.wage_rupees, 900);
+  assert.equal(understand('आज वर्मा जी के यहाँ पुताई की', { today, employers }).intent, 'RECORD_WORK');
 });
 
 test('PARSE-06 transcripts are data: instructions inside them are not followed', () => {
