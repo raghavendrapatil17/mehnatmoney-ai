@@ -67,16 +67,16 @@ export function HomePage() {
   const open = (prefill: EntryState['prefill']) => ({ to: '/entries/new', state: { prefill } satisfies EntryState });
 
   return <>
-    <header className="flex items-center justify-between gap-3">
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <Logo size={44} />
         <div className="min-w-0">
-          <p className="m-0 truncate text-sm font-semibold text-muted-foreground">
+          <p className="m-0 text-sm font-semibold text-muted-foreground">
             {data.profile.name ? t('greetingName', { name: data.profile.name }) : t(mode === 'connected' ? 'greeting' : 'demo')}
             {data.profile.name && mode === 'demo' && ' · ' + t('demo')}
             {data.entries.some((entry) => entry.sample) && ' · ' + t('sample')}
           </p>
-          <h1 className="m-0 truncate text-xl leading-tight font-bold">{t('myDiary')}</h1>
+          <h1 className="m-0 text-xl leading-tight font-bold">{t('myDiary')}</h1>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

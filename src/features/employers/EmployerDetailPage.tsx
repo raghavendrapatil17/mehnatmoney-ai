@@ -73,7 +73,7 @@ export function EmployerDetailPage() {
       <div className="flex items-center gap-3">
         <Avatar name={employer.name} size={52} />
         <div className="min-w-0">
-          <h1 className="m-0 truncate text-2xl font-bold">{employer.name}</h1>
+          <h1 className="m-0 text-2xl font-bold">{employer.name}</h1>
           <p className="tabular m-0 text-sm text-on-primary-soft">{t('rate')} {formatMoney(employer.rate, language)}</p>
         </div>
       </div>

@@ -64,7 +64,7 @@ export function HistoryPage() {
       : <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((entry) => <li key={entry.id} className={cn('flex items-center gap-3 rounded-xl border bg-card p-3', entry.voided && 'opacity-60')}>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-semibold">{name(entry.employerId) ?? t('cat_' + (entry.category ?? 'other'))}</span>
+            <span className="font-semibold">{name(entry.employerId) ?? t('cat_' + (entry.category ?? 'other'))}</span>
             <span className="text-sm text-muted-foreground">{formatDay(entry.day, language, today)}</span>
           </span>
           <Chip tone={entry.voided ? 'grey' : entry.kind === 'work' ? 'green' : entry.kind === 'expense' || entry.kind === 'deduction' ? 'red' : 'marigold'}

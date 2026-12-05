@@ -591,7 +591,9 @@ test('MONEY-TAB and GUIDE the Money tab replaces Settings in the bar; the guide 
   await page.getByRole('link', { name: /^Help/ }).click();
   await page.getByRole('link', { name: 'What each feature does' }).click();
   await expect(page.getByRole('heading', { name: 'Unpaid wages alert' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Try it →' })).toHaveCount(15);
+  // 14 on the web: saving needs internet here, so the guide does not promise offline entries (the Android app keeps them).
+  await expect(page.getByRole('link', { name: 'Try it →' })).toHaveCount(14);
+  await expect(page.getByRole('heading', { name: 'Works offline' })).toHaveCount(0);
 });
 
 test('SNACKBAR saving an entry offers Undo at the bottom; changing language says so', async ({ page }) => {

@@ -70,8 +70,8 @@ export function MoneyPage() {
       <div className="grid grid-cols-2 gap-2">
         {([['daysWorked', String(week.days)], ['earnedAmount', money(week.earned)], ['received', money(week.received)], ['expense', money(week.spent)]] as const)
           .map(([key, value]) => <div key={key} className="flex min-w-0 flex-col rounded-xl bg-background px-3 py-2">
-            <span className="truncate text-xs font-semibold text-muted-foreground">{t(key)}</span>
-            <span className="tabular truncate text-lg font-bold">{value}</span>
+            <span className="text-xs font-semibold text-muted-foreground">{t(key)}</span>
+            <span className="tabular text-lg font-bold">{value}</span>
           </div>)}
       </div>
     </section>

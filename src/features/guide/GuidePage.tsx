@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import {
-  AlarmClock, BookOpenText, CalendarDays, CloudOff, FileText, Landmark, Lock, Mic, PencilLine, PiggyBank, Scale, ShieldCheck, Users, Volume2,
+  AlarmClock, BookOpenText, CalendarDays, FileText, Landmark, Lock, Mic, PencilLine, PiggyBank, Scale, ShieldCheck, Users, Volume2,
   Wallet, type LucideIcon,
 } from 'lucide-react';
 import { useLanguage } from '@/app/language';
@@ -22,7 +22,7 @@ export const features: { key: string; icon: LucideIcon; to: string; tone: string
   { key: 'week', icon: Volume2, to: '/', tone: 'bg-marigold-soft text-on-marigold-soft' },
   { key: 'schemes', icon: Landmark, to: '/schemes', tone: 'bg-secondary text-primary' },
   { key: 'lock', icon: Lock, to: '/settings', tone: 'bg-secondary text-primary' },
-  { key: 'offline', icon: CloudOff, to: '/', tone: 'bg-secondary text-primary' },
+  // No 'offline' card on the web: here a save needs internet (the Android app keeps entries on the phone).
   { key: 'privacy', icon: ShieldCheck, to: '/privacy', tone: 'bg-secondary text-primary' },
 ];
 

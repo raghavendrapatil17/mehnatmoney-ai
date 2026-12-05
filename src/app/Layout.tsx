@@ -11,7 +11,7 @@ import { ConsentPage } from '@/features/consent/ConsentPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { INTRO_KEY, IntroSlides } from '@/features/consent/IntroSlides';
 import { setVoicePreference } from '@/lib/speech';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useDiary } from './diary';
 import { useLanguage } from './language';
 
@@ -29,12 +29,22 @@ const tabs = [
  */
 let lastLanguage: string | null = null;
 
+/** Whether the browser has a network, updated as it comes and goes. */
+function useOnline() {
+  return useSyncExternalStore((change) => {
+    window.addEventListener('online', change);
+    window.addEventListener('offline', change);
+    return () => { window.removeEventListener('online', change); window.removeEventListener('offline', change); };
+  }, () => navigator.onLine);
+}
+
 export function Layout() {
   const { mode, data, error, profileSkipped } = useDiary();
   const { language } = useLanguage();
   const location = useLocation();
   const flash = (location.state ?? {}) as Flash;
   const listening = location.pathname === '/voice';
+  const online = useOnline();
 
   const snackbar = useSnackbar();
   useEffect(() => {
@@ -52,10 +62,10 @@ export function Layout() {
   const setup = Boolean(mode && data && !data.profile.name && !profileSkipped);
 
   return <div className="min-h-dvh bg-background">
-    <main className={cn('mx-auto flex max-w-md flex-col gap-4 px-5 pb-32', mode ? 'pt-5' : 'px-0 pt-0')}>
+    <main className={cn('mx-auto flex max-w-md flex-col gap-4 px-5 pb-32 max-[300px]:px-2', mode ? 'pt-5' : 'px-0 pt-0')}>
       {error && <Alert variant="destructive" className={cn(!mode && 'mx-5 mt-5')}>{t(error)}</Alert>}
       <Toast flash={flash} id={location.key} language={language} />
-      {!mode ? <ConsentPage /> : !data || (data.partial && location.pathname !== '/') ? <p>{t('loading')}</p> : setup ? <ProfilePage setup /> : <Suspense fallback={<p>{t('loading')}</p>}><Outlet /></Suspense>}
+      {!mode ? <ConsentPage /> : !data || (data.partial && location.pathname !== '/') ? (error === 'offlineDiary' ? null : !online ? <Alert>{t('offlineDiary')}</Alert> : <p>{t('loading')}</p>) : setup ? <ProfilePage setup /> : <Suspense fallback={<p>{t('loading')}</p>}><Outlet /></Suspense>}
     </main>
     {mode && !setup && <nav aria-label={t('navigation')}
       className="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)]">

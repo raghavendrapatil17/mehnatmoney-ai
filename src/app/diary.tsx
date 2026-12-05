@@ -20,7 +20,12 @@ import { recentFrom, todayInKolkata } from '@core/demoLedger';
 import { asLanguage, type Language } from '@core/format';
 
 export type Mode = 'demo' | 'connected';
-export type StorageError = 'connectFailed' | 'anonymousDisabled' | 'storageFailed' | 'loadFailed' | 'deleteFailed';
+export type StorageError = 'connectFailed' | 'anonymousDisabled' | 'storageFailed' | 'loadFailed' | 'deleteFailed' | 'offlineNotSaved' | 'offlineDiary';
+
+/** The browser knows it has no network; the message then says so plainly. */
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+/** A login saved on this device (Supabase keeps it in localStorage), so the diary can wait for internet. */
+const savedLogin = () => Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
 
 type DiaryContextValue = {
   mode: Mode | null;
@@ -101,8 +106,19 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const query = useQuery({ queryKey, queryFn, enabled: mode !== null, staleTime: Infinity, placeholderData: recent.data });
 
   useEffect(() => {
-    if (query.isError) setError('loadFailed');
+    if (query.isError) setError(offline() ? 'offlineDiary' : 'loadFailed');
   }, [query.isError]);
+
+  // Internet is back: clear the no-internet message and load the diary again.
+  useEffect(() => {
+    const back = () => {
+      setError((current) => current === 'offlineDiary' || current === 'offlineNotSaved' ? null : current);
+      void queryClient.refetchQueries({ queryKey: ['diary'] });
+      void queryClient.refetchQueries({ queryKey: ['diary-recent'] });
+    };
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, [queryClient]);
 
   // Reopen a saved diary for a returning user who agreed to the current consent text.
   useEffect(() => {
@@ -120,10 +136,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       if (sessionError) throw sessionError;
       if (!active || !data.session || !hasCurrentConsent(data.session)) return;
       const language = asLanguage(data.session.user.user_metadata.diary_language);
-      await ensureProfile(data.session, language);
+      // Without internet the saved login is enough to open the diary screen; the profile row is checked next time.
+      await ensureProfile(data.session, language).catch((cause) => { if (!offline()) throw cause; });
       if (active) setMode((current) => current ?? 'connected');
     }).catch(() => {
-      if (active) setError('loadFailed');
+      if (!active) return;
+      if (offline() && savedLogin()) {
+        setError('offlineDiary');
+        setMode((current) => current ?? 'connected');
+      } else setError('loadFailed');
     }).finally(() => {
       if (active) setChecking(false);
     });
@@ -144,7 +165,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['discrepancy'] });
       return await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 });
     } catch {
-      setError(failure);
+      setError(offline() ? 'offlineNotSaved' : failure);
       return null;
     } finally {
       inFlight.current = false;
@@ -310,7 +331,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         setMode(null);
         return true;
       } catch {
-        setError('deleteFailed');
+        setError(offline() ? 'offlineNotSaved' : 'deleteFailed');
         return false;
       } finally {
         inFlight.current = false;

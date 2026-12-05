@@ -40,7 +40,7 @@ export function CalendarPage() {
 
   return <>
     <h1 className="m-0 text-2xl font-bold">{t('calendar')}</h1>
-    <section className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm">
+    <section className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm max-[300px]:p-1.5">
       <div className="flex items-center justify-between gap-2">
         <button type="button" aria-label={t('previousMonth')} onClick={() => setMonth(shiftMonth(month, -1))}
           className="grid size-12 place-items-center rounded-full bg-secondary text-primary"><ChevronLeft aria-hidden="true" /></button>
@@ -48,7 +48,7 @@ export function CalendarPage() {
         <button type="button" aria-label={t('nextMonth')} disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}
           className="grid size-12 place-items-center rounded-full bg-secondary text-primary disabled:opacity-40"><ChevronRight aria-hidden="true" /></button>
       </div>
-      <div role="list" aria-label={formatMonth(month, language)} className="grid grid-cols-7 gap-1.5 text-center">
+      <div role="list" aria-label={formatMonth(month, language)} className="grid grid-cols-7 gap-1.5 text-center max-[300px]:gap-0.5">
         {weekdays.map((name, index) => <span key={index} aria-hidden="true" className="text-xs font-bold text-muted-foreground">{name}</span>)}
         {Array.from({ length: lead }, (_, index) => <span key={'lead' + index} />)}
         {days.map((day) => {

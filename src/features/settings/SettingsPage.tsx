@@ -87,8 +87,8 @@ export function SettingsPage() {
     {profile && <Link to="/profile" className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-foreground no-underline shadow-sm">
       <Avatar name={profile.name || '?'} size={52} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-xl font-bold">{profile.name || t('profile')}</span>
-        <span className="tabular truncate text-sm text-muted-foreground">{[profile.phone && '+91 ' + profile.phone.slice(0, 5) + ' ' + profile.phone.slice(5), profile.occupation && t('job_' + profile.occupation),
+        <span className="text-xl font-bold">{profile.name || t('profile')}</span>
+        <span className="tabular text-sm text-muted-foreground">{[profile.phone && '+91 ' + profile.phone.slice(0, 5) + ' ' + profile.phone.slice(5), profile.occupation && t('job_' + profile.occupation),
           t(profile.voice === 'male' ? 'voiceMale' : 'voiceFemale')].filter(Boolean).join(' · ')}</span>
       </span>
       <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -98,7 +98,7 @@ export function SettingsPage() {
         className="flex min-h-16 items-center gap-3 border-b px-4 py-3 text-foreground no-underline last:border-b-0">
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Icon className="size-5" /></span>
         <span className="flex min-w-0 flex-1 flex-col"><span className="font-bold">{t(title)}</span>
-          <span className="truncate text-sm text-muted-foreground">{t(note)}</span></span>
+          <span className="text-sm text-muted-foreground">{t(note)}</span></span>
         <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
       </Link>)}
     </nav>
@@ -115,7 +115,7 @@ export function SettingsPage() {
       <div className="flex items-center gap-3">
         <Avatar name={profile.name || '?'} size={52} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-xl font-bold">{profile.name || t('profile')}</span>
+          <span className="text-xl font-bold">{profile.name || t('profile')}</span>
           <span className="tabular text-sm text-muted-foreground">
             {[profile.phone && '+91 ' + profile.phone.slice(0, 5) + ' ' + profile.phone.slice(5),
               profile.occupation && t('job_' + profile.occupation), t(profile.voice === 'male' ? 'voiceMale' : 'voiceFemale')]

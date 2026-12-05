@@ -83,7 +83,6 @@
   body {
     @apply bg-background text-foreground font-sans;
     margin: 0;
-    min-width: 320px;
     font-size: 1.0625rem;
     line-height: 1.5;
     /* Long Tamil, Telugu and Kannada words break only when they cannot fit, so no screen is wider than the phone. */

@@ -61,7 +61,7 @@ export function EmployersPage() {
             className="flex min-h-18 items-center gap-3 rounded-xl border bg-card p-4 text-foreground no-underline hover:bg-accent">
             <Avatar name={employer.name} />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-lg font-bold">{employer.name}</span>
+              <span className="text-lg font-bold">{employer.name}</span>
               <span className="tabular text-sm text-muted-foreground">{t('rate')} {formatMoney(employer.rate, language)}</span>
             </span>
             <span className="flex flex-col items-end">

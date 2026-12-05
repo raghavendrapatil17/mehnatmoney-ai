@@ -157,7 +157,7 @@ export function TeamPage() {
           <div className="flex items-center gap-3">
             <Avatar name={member.name} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-lg font-bold">{member.name}</span>
+              <span className="text-lg font-bold">{member.name}</span>
               <span className="text-sm text-muted-foreground">{member.rate ? money(member.rate) + ' / ' + t('full') : ''}</span>
             </div>
             <div className="text-right">
