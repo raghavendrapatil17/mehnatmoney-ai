@@ -4,7 +4,7 @@ import { advancePlan, lateSummary, upcomingPayDays, wagePeriods, type WagePeriod
 import { parsePaise } from '@core/demoLedger.ts';
 import { paiseToInput } from '@core/format.ts';
 import { Choice, Field } from '@/components/ui';
-import { statementHtml } from '@core/insights.ts';
+import { payPatternLines, statementHtml } from '@core/insights.ts';
 import { shareStatement } from '@/lib/statement';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -68,6 +68,14 @@ export default function EmployerDetail() {
     {plan && <Notice tone="marigold">
       <Txt variant="bodyStrong">{t('advancePlanText', { left: money(plan.left), days: plan.days, cut: money(plan.cut) })}</Txt>
     </Notice>}
+    {(() => {
+      const lines = payPatternLines(data, employer);
+      return lines.length ? <Notice tone="grey" icon={Clock}>
+        <Txt variant="bodyStrong" accessibilityRole="header">{t('payPatternTitle', { name: employer.name })}</Txt>
+        {lines.map((line) => <Txt key={line}>{line}</Txt>)}
+        <Txt variant="small">{t('payPatternNote')}</Txt>
+      </Notice> : null;
+    })()}
     <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={employer.name} size={56} />

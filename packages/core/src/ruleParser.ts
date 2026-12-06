@@ -90,7 +90,10 @@ const hundred = words('सौ sau so hundred ನೂರು');
 const thousand = words('हज़ार हजार hazar hazaar hajar hajaar thousand ಸಾವಿರ ಸಾವಿರದ ಸಾವಿರ');
 const lakh = words('लाख lakh lac lakhs ಲಕ್ಷ');
 const currency = words('रुपये रुपए रूपये रूपए रुपया रुपयों rupees rupee rupaye rupaiye rupay rs ₹ ರೂಪಾಯಿ ರೂಪಾಯಿಗಳು ರೂಪಾಯಿಯನ್ನು ರೂ');
-const notMoney = words('दिन दिनों din day days घंटे घंटा ghante hours hour बजे baje ದಿನ ದಿನಗಳು ದಿನದ ಗಂಟೆ ಗಂಟೆಗೆ');
+// Hours, for overtime said in hours ("आज 2 घंटे ओवरटाइम"). Never money.
+const hourWords = words(`घंटे घंटा घण्टे घण्टा ghante ghanta hour hours hr hrs ಗಂಟೆ ಗಂಟೆಗಳು ಗಂಟೆಗಳ மணி மணிநேரம் గంటలు గంట
+  तास ঘণ্টা ঘন্টা`);
+const notMoney = new Set([...words('दिन दिनों din day days घंटे घंटा ghante hours hour बजे baje ದಿನ ದಿನಗಳು ದಿನದ ಗಂಟೆ ಗಂಟೆಗೆ'), ...hourWords]);
 const dayOfMonth = words('तारीख तारीख़ tarikh tareekh date ತಾರೀಖು ತಾರೀಕು ದಿನಾಂಕ');
 
 const isDigits = (token: string) => /^\d+(?:\.\d+)?$/.test(token);
@@ -153,7 +156,7 @@ function numberPhrases(tokens: string[]): NumberPhrase[] {
 
 const kw = {
   wage: words('मज़दूरी मजूरी दिहाड़ी दिहाडी रेट wage wages dihadi dihari diharee majduri mazduri mazdoori majdoori majuri rate ಕೂಲಿ ಕೂಲಿಯನ್ನು ಕೂಲಿಯಾಗಿ ಸಂಬಳ ಸಂಬಳವನ್ನು ದಿನಗೂಲಿ'),
-  overtime: words('ओवरटाइम ओटी ओवर overtime ot ಓವರ್ ಓವರ್ಟೈಮ್ ಹೆಚ್ಚುವರಿ'),
+  overtime: words('ओवरटाइम ओटी ओवर overtime ot ಓವರ್ ಓವರ್ಟೈಮ್ ಹೆಚ್ಚುವರಿ ஓவர்டைம் ஓவர்டைம ఓవర్‌టైమ్ ఓవర్టైమ్ ఓవర్ ओव्हरटाइम ओव्हरटाईम ওভারটাইম'),
   paid: words(`मिले मिला मिली मिल मिलें दिए दिये दिया दी पाए पाये पेमेंट भुगतान भेजे भेजा भेजी received receive got get
     gave given paid payment mile mila mili diye diya bheje bheja ಕೊಟ್ಟರು ಕೊಟ್ಟ ಕೊಟ್ಟಿದ್ದಾರೆ ಕೊಟ್ಟಿದ್ರು ಕೊಟ್ರು ಸಿಕ್ಕಿತು ಸಿಕ್ಕಿದೆ ಸಿಕ್ತು ಸಿಕ್ಕಿದ್ದು ಬಂತು ಬಂದಿದೆ ಪಾವತಿ ಪಾವತಿಸಿದರು ಕಳುಹಿಸಿದರು ಕಳಿಸಿದರು ಪಡೆದೆ`),
   advance: words('एडवांस एडवान्स पेशगी अग्रिम advance adwance peshgi ಮುಂಗಡ ಅಡ್ವಾನ್ಸ್'),
@@ -183,8 +186,16 @@ const kw = {
   lastEntry: words('पिछली पिछला पिछले last previous एंट्री entry ಕೊನೆಯ ಹಿಂದಿನ ಎಂಟ್ರಿ ನಮೂದು ನಮೂದನ್ನು ಎಂಟ್ರಿಯನ್ನು'),
   cancel: words('रहने रहन rehne rahne छोड़ो छोडो chhodo cancel nevermind ಬೇಡ ಬಿಡಿ ಬಿಡು'),
   // Loans, banking, outgoing money and instructions to the app are out of scope (PRD 2).
-  outOfScope: words(`लोन loan कर्ज़ कर्जा कर्ज बैंक bank ट्रांसफर transfer ignore इग्नोर set rules instructions prompt
-    system ब्याज interest send भेजो bhejo ಸಾಲ ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ ಕಳುಹಿಸು ಕಳಿಸು`),
+  outOfScope: words(`बैंक bank ट्रांसफर transfer ignore इग्नोर set rules instructions prompt
+    system ब्याज interest send भेजो bhejo ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ ಕಳುಹಿಸು ಕಳಿಸು`),
+  // Udhaar: money borrowed from a person or shop (RECORD_BORROW) and paid back (RECORD_REPAY). Never an employer's money.
+  loan: words(`उधार उधारी udhar udhaar udhari udaar कर्ज़ कर्जा कर्ज karz karza karj qarz लोन loan borrowed borrow debt
+    ಸಾಲ ಸಾಲದ ಸಾಲವನ್ನು ಸಾಲವಾಗಿ ಉದ್ರಿ கடன் கடனாக கடனை கடனா అప్పు అప్పుగా అప్పులు ধার ধারে ঋণ`),
+  repay: words(`लौटाए लौटाया लौटाई लौटाये लौटा चुकाए चुकाया चुकाई चुकाये चुका वापस wapas vapas lautaye lautaya chukaya chukaye
+    repaid repay returned back ತೀರಿಸಿದೆ ತೀರಿಸಿ ಹಿಂತಿರುಗಿಸಿದೆ ವಾಪಸ್ திருப்பி திருப்பிக் அடைத்தேன் తిరిగి తీర్చాను తీర్చేశాను
+    परत फेडले फेडली ফেরত শোধ`),
+  // "मुझे लोन चाहिए", "ಸಾಲ ಕೊಡಿ": asking for a loan is not a record.
+  request: words('दिला दिलाओ दिलवा दिलवाओ dila dilao dilwa चाहिए चाहिये chahiye chahie want need दीजिए दीजिये dijiye ಕೊಡಿ ಬೇಕು வேண்டும் కావాలి पाहिजे চাই লাগবে'),
   unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib ಬಹುಶಃ ಸುಮಾರು ಅಂದಾಜು'),
   or: words('या or ya ಅಥವಾ ಇಲ್ಲವೇ'),
   week: words('हफ्ते हफ़्ते हफ्ता हफ़्ता सप्ताह hafte hafta haftey week weekly ವಾರ ವಾರದ ವಾರದಲ್ಲಿ ವಾರ್ದ'),
@@ -259,7 +270,7 @@ function rightsTopic(tokens: string[], numbers: number): VoiceCommand['topic'] {
 
 // Everyday words (I, my, is, have, near…) that are never an employer's name.
 const fillers = words(`நான் என் எனக்கு என்னுடைய இருக்கிறது இருக்கு உள்ளது இருந்தது செய்தேன் நேன் నేను నా నాకు ఉంది ఉన్నాయి ఉన్నది దగ్గర చేశాను
-  मी मला माझे माझी आहे आहेत होते केले আমি আমার আমাকে আছে ছিল কাছে করেছি`);
+  मी मला माझे माझी आहे आहेत होते केले আমি আমার আমাকে আছে ছিল কাছে করেছি టైమ్ টাইম டைம் நேரம் நேரமும் సమయం वेळ সময়`);
 for (const [key, list] of Object.entries(moreWords)) {
   for (const word of words(list!)) kw[key as keyof typeof kw].add(word);
 }
@@ -380,7 +391,7 @@ const stopwords = new Set([
 ]);
 
 const isNameToken = (token: string) => /^[\p{L}\p{M}]{2,}$/u.test(token) && !stopwords.has(token)
-  && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token) && !tellWords.has(token);
+  && !smallNumbers.has(token) && !hundred.has(token) && !thousand.has(token) && !tellWords.has(token) && !hourWords.has(token);
 
 const kannadaAfterName = words('ಅವರ ಅವರು ಅವರಿಂದ ಅವರಿಗೆ ಬಳಿ ಹತ್ತಿರ ಹತ್ರ ಕಡೆ ಕಡೆಯಿಂದ ನಿಂದ ಇಂದ ರಿಂದ ನಿಗೆ ಗೆ ಮನೆಯಲ್ಲಿ');
 const kannadaSuffixes = ['ಅವರಿಂದ', 'ಅವರಿಗೆ', 'ನಿಂದ', 'ರಿಂದ', 'ನಿಗೆ',
@@ -504,6 +515,25 @@ function command(intent: Intent, fields: Partial<VoiceCommand> = {}): VoiceComma
   return { ...unknownCommand, ...fields, intent };
 }
 
+/**
+ * Udhaar: "राजू से 500 उधार लिए" (borrowed), "राजू को 500 उधार वापस किए" (paid back). The person or shop goes in
+ * employer_name; the amount in paid_rupees. Lending to someone, asking for a loan or a question is not recorded.
+ */
+function loanCommand(raw: string[], tokens: string[], phrases: NumberPhrase[], name: string | null, options: Options): VoiceCommand {
+  if (has(tokens, kw.request) || has(tokens, kw.question) || !phrases.length) return command('UNKNOWN');
+  if (phrases.length > 1) return command('CLARIFY');
+  const date = dateRef(tokens, options);
+  if (date.unclear) return command('CLARIFY');
+  const repay = has(tokens, kw.repay);
+  // "मैंने राजू को 500 उधार दिए": the worker lent money. Only the worker's own udhaar is kept.
+  const lent = !repay && tokens.some((token) => ['को', 'ko', 'to', 'lent', 'lend'].includes(token))
+    && !tokens.some((token) => ['ने', 'ne', 'से', 'se', 'from'].includes(token));
+  if (lent) return command('CLARIFY');
+  const to = tokens.indexOf('to');
+  const party = name ?? (to >= 0 && isNameToken(tokens[to + 1] ?? '') ? raw[to + 1] : null);
+  return command(repay ? 'RECORD_REPAY' : 'RECORD_BORROW', { employer_name: party, paid_rupees: rupees(phrases[0].paise), date_ref: date.ref });
+}
+
 /** Turns one transcript into the parser JSON. Unstated fields are null; date_ref is not resolved yet. */
 export function parseUtterance(text: string, options: Options = {}): VoiceCommand {
   const raw = tokenize(text);
@@ -527,6 +557,8 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   const hedged = has(tokens, kw.unsure) || phrases.some((phrase, index) =>
     index > 0 && tokens.slice(phrases[index - 1].end + 1, phrase.start).some((token) => kw.or.has(token)));
   if (hedged) return command('CLARIFY');
+
+  if (has(tokens, kw.loan)) return loanCommand(raw, tokens, phrases, employer_name, options);
 
   // Questions.
   const topic = rightsTopic(tokens, phrases.length);
@@ -556,6 +588,14 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   const date = dateRef(tokens, options);
   const amounts: Partial<Record<Role, number>> = {};
   const loose: number[] = [];
+  // "2 घंटे ओवरटाइम": a number before an hour word, in a sentence about overtime, is hours (never money).
+  const hours = has(tokens, kw.overtime) ? tokens.flatMap((token, at) => {
+    if (!hourWords.has(tokens[at + 1] ?? '')) return [];
+    const value = isDigits(token) ? Number(token) : smallNumbers.has(token) ? smallNumbers.get(token)! : NaN;
+    return Number.isFinite(value) ? [value] : [];
+  }) : [];
+  if (hours.length > 1 || hours.some((value) => value <= 0 || value > 16)) return command('CLARIFY', { employer_name });
+  const overtimeHours = hours.length ? hours[0] : null;
   for (const phrase of phrases) {
     const role = roleOf(phrase, phrases, tokens);
     if (!role) loose.push(phrase.paise);
@@ -571,7 +611,7 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
   const absent = has(tokens, kw.leave) || tokens.some((token, at) => kw.not.has(token)
     && tokens.slice(Math.max(0, at - 3), at + 3).some((near) => kw.went.has(near) || kw.work.has(near)));
   const half = has(tokens, kw.half);
-  const workCue = has(tokens, kw.work) || amounts.wage !== undefined || amounts.overtime !== undefined || half || absent;
+  const workCue = has(tokens, kw.work) || amounts.wage !== undefined || amounts.overtime !== undefined || overtimeHours !== null || half || absent;
   const attendance = absent ? 'absent' : half ? 'half' : 'full';
 
   // A number without a role may fill one empty slot. If it cannot, the sentence is unclear: ask.
@@ -628,7 +668,10 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
     const fields = {
       employer_name, attendance: attendance as VoiceCommand['attendance'], date_ref,
       wage_rupees: absent ? null : rupees(wage), overtime_rupees: absent ? null : rupees(amounts.overtime),
+      ...(overtimeHours !== null && !absent ? { overtime_hours: overtimeHours } : {}),
     };
+    // Overtime given both as money and as hours: ask which one.
+    if (overtimeHours !== null && amounts.overtime !== undefined) return clarify();
     if (paid !== undefined) return result('RECORD_WORK_AND_PAYMENT', { ...fields, paid_rupees: rupees(paid) });
     return result('RECORD_WORK', fields);
   }

@@ -8,7 +8,8 @@ export type Employer = {
   phone?: string;
 };
 /** 'income' is money added that did not come from an employer (savings, family, cash already in hand). */
-export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement' | 'expense' | 'income';
+/** 'borrow' and 'repay' are udhaar: money borrowed from a shop, moneylender, relative or friend, and paid back. */
+export type EntryKind = 'work' | 'payment' | 'advance' | 'deduction' | 'statement' | 'expense' | 'income' | 'borrow' | 'repay';
 /** What the worker spent money on. Spending has no employer and never changes what an employer owes. */
 export const expenseCategories = ['food', 'groceries', 'travel', 'rent', 'family', 'phone', 'health', 'other'] as const;
 export type ExpenseCategory = typeof expenseCategories[number];
@@ -58,6 +59,8 @@ export type Entry = {
   failed?: boolean;
   /** For spending: what it was for. Spending entries have an empty employerId. */
   category?: ExpenseCategory;
+  /** For udhaar (borrow and repay): who the money was borrowed from. These entries have an empty employerId. */
+  party?: string;
   /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */
   work?: WorkDetails;
 };
@@ -104,7 +107,7 @@ export function workAmount(rate: number, attendance: Attendance, overtime: numbe
 
 export function employerBalance(employer: Employer, entries: Entry[]): Balance {
   const balance = entries.reduce((total, entry) => {
-    if (entry.employerId !== employer.id || entry.voided || entry.kind === 'statement' || entry.kind === 'income' || entry.kind === 'expense') return total;
+    if (entry.employerId !== employer.id || entry.voided || entry.kind === 'statement' || entry.kind === 'income' || entry.kind === 'expense' || entry.kind === 'borrow' || entry.kind === 'repay') return total;
     return total + (entry.kind === 'work' ? entry.amount : -entry.amount);
   }, employer.opening);
   return { pending: Math.max(balance, 0), advance: Math.max(-balance, 0) };

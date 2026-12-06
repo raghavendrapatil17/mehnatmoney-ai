@@ -6,7 +6,7 @@ import { daysBetween, demoDiaryData, type DiaryData, type Employer, type Entry, 
 import { formatDay } from './dates.ts';
 import { formatMoney, formatMonth, type Language } from './format.ts';
 import { t } from './i18n.ts';
-import { lawDueDate } from './wages.ts';
+import { lawDueDate, payPattern, type PayPattern } from './wages.ts';
 import { spendingSummary } from './money.ts';
 
 const live = (entry: Entry) => !entry.voided;
@@ -15,6 +15,17 @@ function shiftDay(day: string, delta: number) {
   const date = new Date(day + 'T00:00:00Z');
   date.setUTCDate(date.getUTCDate() + delta);
   return date.toISOString().slice(0, 10);
+}
+
+// ---------- How an employer pays ----------
+
+/** The sentences for "How Suresh pays" (information only), in the current language. Empty when there is too little. */
+export function payPatternLines(data: DiaryData, employer: Employer): string[] {
+  const pattern: PayPattern | null = payPattern(data, employer);
+  if (!pattern) return [];
+  const delay = pattern.usualDelay === 0 ? t('paySameDay') : pattern.usualDelay === 1 ? t('payAfterOneDay')
+    : t('payAfterDays', { days: pattern.usualDelay });
+  return [delay, t('payOnTime', { percent: pattern.onTimePercent }), t('payShare', { percent: pattern.paidPercent })];
 }
 
 // ---------- Weekly summary ----------
@@ -152,6 +163,76 @@ ${lawSection}
 <footer>${escape(t('statementFooter'))}</footer></body></html>`;
 }
 
+// ---------- Yearly income proof ----------
+
+/** The financial year (April to March) that a day falls in, by its starting year: 2026-12-06 → 2026, 2027-02-01 → 2026. */
+export function financialYear(day: string) {
+  const [year, month] = day.split('-').map(Number);
+  return month >= 4 ? year : year - 1;
+}
+
+/**
+ * One financial year of wages from the worker's own records, for a bank, a loan or a scheme form: per employer the
+ * days worked (in halves, so a half day is exact), wages earned, money received (wages and advances) and cuts.
+ * Sample and cancelled entries are left out; spending, money added and loans are not wages and are not counted.
+ */
+export function yearIncome(data: DiaryData, startYear: number) {
+  const from = `${startYear}-04-01`;
+  const to = `${startYear + 1}-03-31`;
+  const rows = data.entries.filter((entry) => live(entry) && !entry.sample && entry.employerId && entry.day >= from && entry.day <= to);
+  const byEmployer = new Map<string, { name: string; halfDays: number; earned: number; received: number; deducted: number }>();
+  const months = new Set<string>();
+  for (const entry of rows) {
+    const name = data.employers.find((employer) => employer.id === entry.employerId)?.name ?? '';
+    const line = byEmployer.get(entry.employerId) ?? { name, halfDays: 0, earned: 0, received: 0, deducted: 0 };
+    if (entry.kind === 'work' && entry.amount > 0) {
+      line.earned += entry.amount;
+      line.halfDays += entry.work?.attendance === 'half' ? 1 : 2;
+      months.add(entry.day.slice(0, 7));
+    } else if (entry.kind === 'payment' || entry.kind === 'advance') line.received += entry.amount;
+    else if (entry.kind === 'deduction') line.deducted += entry.amount;
+    else continue;
+    byEmployer.set(entry.employerId, line);
+  }
+  const employers = [...byEmployer.values()].filter((line) => line.earned || line.received || line.deducted)
+    .sort((a, b) => b.earned - a.earned || a.name.localeCompare(b.name));
+  const total = (key: 'halfDays' | 'earned' | 'received' | 'deducted') => employers.reduce((sum, line) => sum + line[key], 0);
+  return { from, to, employers, halfDays: total('halfDays'), earned: total('earned'), received: total('received'),
+    deducted: total('deducted'), months: months.size };
+}
+
+/** Days from half-day counts: 9 → "4½". */
+export function daysText(halfDays: number) {
+  return `${Math.floor(halfDays / 2)}${halfDays % 2 ? '½' : ''}`;
+}
+
+/** The yearly income proof as a printable page. Plainly marked as the worker's own record, not a certificate. */
+export function yearIncomeHtml(data: DiaryData, startYear: number, language: Language, profile: Profile, today: string) {
+  const money = (paise: number) => escape(formatMoney(paise, language));
+  const year = yearIncome(data, startYear);
+  const title = escape(t('incomeProofTitle'));
+  const worker = [profile.name, profile.phone && '+91 ' + profile.phone].filter(Boolean).map((part) => escape(part)).join(' · ');
+  const rows = year.employers.map((line) => `<tr><td>${escape(line.name)}</td><td class="n">${daysText(line.halfDays)}</td>
+    <td class="n">${money(line.earned)}</td><td class="n">${money(line.received)}</td><td class="n">${money(line.deducted)}</td></tr>`).join('');
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${title}</title>
+<style>
+${printCss}</style></head><body>
+<header>${LOGO_SVG}<div><h1>${title}</h1>
+<div class="muted">${escape(t('brand'))}${worker ? ' · ' + worker : ''}</div></div></header>
+<div class="meta"><b>${escape(t('period'))}:</b><span>${escape(t('financialYear', { from: formatDay(year.from, language, '0001-01-01'), to: formatDay(year.to, language, '0001-01-01') }))}</span>
+${profile.occupation ? `<b>${escape(t('workType'))}:</b><span>${escape(t('job_' + profile.occupation))}</span>` : ''}</div>
+<p class="muted" style="margin:4px 0 0">${escape(t('statementMade', { date: formatDay(today, language, '0001-01-01') }))}</p>
+<table><colgroup><col><col style="width:13%"><col style="width:19%"><col style="width:19%"><col style="width:16%"></colgroup><thead><tr><th>${escape(t('employer'))}</th><th class="n">${escape(t('daysWorked'))}</th>
+<th class="n">${escape(t('earnedAmount'))}</th><th class="n">${escape(t('received'))}</th><th class="n">${escape(t('deductions'))}</th></tr></thead>
+<tbody>${rows || `<tr><td colspan="5">${escape(t('noEntries'))}</td></tr>`}</tbody></table>
+<table class="totals"><tr><td>${escape(t('daysWorked'))}: <strong>${daysText(year.halfDays)}</strong></td>
+<td>${escape(t('monthsWorked'))}: <strong>${year.months}</strong></td></tr>
+<tr><td>${escape(t('earnedAmount'))}: <strong>${money(year.earned)}</strong></td>
+<td>${escape(t('received'))}: <strong>${money(year.received)}</strong></td></tr></table>
+<div class="owed">${escape(t('incomeProofTotal', { amount: formatMoney(year.received, language) }))}</div>
+<footer>${escape(t('incomeProofFooter'))}</footer></body></html>`;
+}
+
 // ---------- Offline outbox ----------
 
 /** A confirmed write waiting for the internet. Each draft keeps its UUID, so a retry never saves twice (rule 4). */
@@ -180,7 +261,7 @@ export const failedItems = (outbox: OutboxItem[]) => outbox.filter((item) => ite
 export function draftEntries(draft: EntryDraft, pending = false, failed = false): Entry[] {
   const rows: Entry[] = [{
     id: draft.id, employerId: draft.employerId, kind: draft.kind, day: draft.day, amount: draft.amount, commandId: draft.id,
-    work: draft.work, category: draft.category, pending: pending || undefined, failed: failed || undefined,
+    work: draft.work, category: draft.category, party: draft.party, pending: pending || undefined, failed: failed || undefined,
   }];
   if (draft.paymentAmount !== undefined) {
     rows.push({ id: draft.id + '-payment', commandId: draft.id, employerId: draft.employerId, kind: 'payment',

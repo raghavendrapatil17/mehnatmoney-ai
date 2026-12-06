@@ -1,6 +1,8 @@
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
 import type { VoiceCommand } from '../../../supabase/functions/_shared/voiceCommand.ts';
-import type { Attendance, Employer, EntryKind } from './demoLedger.ts';
+import { parsePaise, type Attendance, type Employer, type EntryKind } from './demoLedger.ts';
+import { paiseToInput } from './format.ts';
+import { overtimePay } from './wages.ts';
 
 export type EntryFormKind = EntryKind | 'workAndPayment';
 
@@ -13,6 +15,8 @@ export type VoiceEntryFields = {
   amount: string;
   overtime: string;
   payment: string;
+  /** Overtime said in hours, for the form's hours box when no rate is known yet. */
+  overtimeHours?: string;
 };
 
 const recordKinds: Partial<Record<VoiceCommand['intent'], EntryFormKind>> = {
@@ -104,16 +108,29 @@ export function voiceEntryFields(command: VoiceCommand, employers: Employer[], t
     : kind === 'deduction' ? command.deduction_rupees
     : kind === 'statement' ? command.stated_rupees : command.paid_rupees;
 
+  const employer = findVoiceEmployer(command.employer_name, employers);
   return {
     kind,
-    employerId: findVoiceEmployer(command.employer_name, employers)?.id ?? '',
+    employerId: employer?.id ?? '',
     day: command.date_ref ?? today,
     month: command.period_ref ? diaryMonth(command.period_ref, today) : '',
     attendance: command.attendance ?? '',
     amount: rupees(value),
-    overtime: work ? rupees(command.overtime_rupees) : '',
+    overtime: work ? (command.overtime_hours ? overtimeFromHours(command, employer) : rupees(command.overtime_rupees)) : '',
     payment: kind === 'workAndPayment' ? rupees(command.paid_rupees) : '',
+    ...(work && command.overtime_hours ? { overtimeHours: String(command.overtime_hours) } : {}),
   };
+}
+
+/**
+ * Overtime said in hours, as money at double rate (Code on Wages, section 14) on the day's rate: the spoken wage, or
+ * else the employer's usual rate. Empty when no rate is known, so the form asks. The worker still confirms the draft.
+ */
+function overtimeFromHours(command: VoiceCommand, employer: Employer | undefined): string {
+  const spoken = command.wage_rupees !== null ? parsePaise(String(command.wage_rupees)) : null;
+  const rate = spoken ? dailyRateForEntry(spoken, command.attendance ?? 'full', true) : employer?.rate ?? 0;
+  const hoursX10 = Math.round((command.overtime_hours ?? 0) * 10);
+  return rate > 0 && hoursX10 > 0 ? paiseToInput(overtimePay(rate, hoursX10)) : '';
 }
 
 /** The spoken half-day amount is the wage for that day, not a quoted daily rate. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChevronLeft, Clock, FileText, PencilLine, Scale } from 'lucide-react';
-import { statementHtml } from '@core/insights';
+import { payPatternLines, statementHtml } from '@core/insights';
 import { advancePlan, lateSummary, upcomingPayDays, wagePeriods, type WagePeriod } from '@core/wages';
 import { parsePaise } from '@core/demoLedger';
 import { paiseToInput } from '@core/format';
@@ -114,6 +114,15 @@ export function EmployerDetailPage() {
       <p className="m-0 font-bold text-destructive-ink">{t('lawLate', { amount: formatMoney(lawLate.amount, language), days: lawLate.days })}</p>
       <p className="m-0 text-sm text-foreground/80">{t('lawNote')}</p>
     </div>}
+    {(() => {
+      const lines = payPatternLines(data, employer);
+      return lines.length ? <section aria-label={t('payPatternTitle', { name: employer.name })} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
+        <h2 className="m-0 flex items-center gap-2 text-lg font-bold"><Clock aria-hidden="true" className="size-5 text-primary" />
+          {t('payPatternTitle', { name: employer.name })}</h2>
+        {lines.map((line) => <p key={line} className="m-0">{line}</p>)}
+        <p className="m-0 text-sm text-muted-foreground">{t('payPatternNote')}</p>
+      </section> : null;
+    })()}
     {plan && <p className="m-0 rounded-xl bg-marigold-soft p-3 font-semibold text-on-marigold-soft">
       {t('advancePlanText', { left: formatMoney(plan.left, language), days: plan.days, cut: formatMoney(plan.cut, language) })}</p>}
 

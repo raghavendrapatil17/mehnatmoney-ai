@@ -19,6 +19,7 @@ import { RecoveryEnter, RecoveryMake } from '@/components/recovery';
 import { MinWageSetting } from '@/components/min-wage';
 import { VoiceChoice } from '@/components/voice-choice';
 import { UsageSwitch } from '@/components/usage-switch';
+import { FamilyLinkCard, InviteCard } from '@/components/family-link';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { diaryMonth } from '../../../supabase/functions/_shared/diaryDates.ts';
@@ -150,6 +151,7 @@ export default function Settings() {
     <RecoveryMake />
     {supabase && <RecoveryEnter warning={connected} />}
     <Button label={t('backup')} icon={DatabaseBackup} variant="secondary" onPress={() => router.push('/backup')} />
+    {supabase && <FamilyLinkCard />}
     <Card>
       <Txt variant="small">{t(connected ? 'connectedNotice' : 'privacy')}</Txt>
       {!connected && supabase && <Button label={t('startDiaryShort')} variant="secondary" onPress={() => { leave(); router.replace('/consent'); }} />}
@@ -261,6 +263,7 @@ export default function Settings() {
     <Button label={t('featureGuide')} icon={BookOpenText} variant="secondary" onPress={() => router.push('/guide')} />
     <Button label={t('schemes')} icon={Landmark} variant="secondary" onPress={() => router.push('/schemes')} />
     <Button label={t('rightsTitle')} icon={Scale} variant="secondary" onPress={() => router.push('/rights')} />
+    <InviteCard />
     {connected && !hasSample && <Card>
       <Txt variant="heading">{t('addSample')}</Txt>
       <Txt variant="small">{t('sampleNote')}</Txt>

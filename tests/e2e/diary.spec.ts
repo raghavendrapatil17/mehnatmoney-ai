@@ -760,3 +760,46 @@ test('RATE a new daily rate applies to new entries; the pending total for past d
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByText('₹950').first()).toBeVisible();
 });
+
+test('UDHAAR said by voice opens a loan to confirm; paying back by hand lowers what is owed', async ({ page }) => {
+  await fakeSpeech(page, 'borrowed 700 from Ravi');
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Speak an entry' }).click();
+  await page.getByRole('button', { name: 'Record' }).click();
+  await expect(page.getByText('Ravi', { exact: true })).toBeVisible();
+  await expect(page.getByText('Took udhaar', { exact: true })).toBeVisible();
+  await expect(page.getByText('₹700', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Nothing is saved until you confirm.')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. Still to pay Ravi: ₹700.')).toBeVisible();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await expect(page.getByText('Total udhaar to pay: ₹700')).toBeVisible();
+  await page.getByRole('link', { name: /Udhaar \(loans\)/ }).click();
+  await page.getByRole('button', { name: 'Paid back udhaar' }).click();
+  await page.getByRole('button', { name: 'Ravi' }).click();
+  await page.getByLabel('Amount (₹)').fill('200');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByText('Still to pay Ravi')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. Still to pay Ravi: ₹500.')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await expect(page.getByText('Total udhaar to pay: ₹500')).toBeVisible();
+  await page.getByRole('link', { name: /Udhaar \(loans\)/ }).click();
+  await expect(page.getByText('₹500 to pay')).toBeVisible();
+});
+
+test('FAMILY-LINK a wrong or stopped family link shows a clear message, without the app or login', async ({ page }) => {
+  await page.goto('/family/' + 'b'.repeat(64) + '?lang=en');
+  await expect(page.getByText('This link has stopped or is not right. Ask for a new link.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue to demo' })).toHaveCount(0);
+});
+
+test('HELPLINES the rights page lists free national helplines that call in one tap', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await page.getByRole('link', { name: 'Know your rights' }).click();
+  await expect(page.getByRole('heading', { name: 'Free helplines' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /e-Shram/ })).toHaveAttribute('href', 'tel:14434');
+  await expect(page.getByRole('link', { name: /Free legal help/ })).toHaveAttribute('href', 'tel:15100');
+});

@@ -2,10 +2,10 @@ import { Link } from 'react-router';
 import { count } from '@/lib/usage';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
 import { InsightsCard } from '@/components/Insights';
-import { monthlyReportHtml, weekReply, weekSummary } from '@core/insights';
+import { daysText, financialYear, monthlyReportHtml, weekReply, weekSummary, yearIncome, yearIncomeHtml } from '@core/insights';
 import { printHtml } from '@/lib/print';
 import { formatMonth, shiftMonth } from '@core/format';
-import { FileText } from 'lucide-react';
+import { FileText, Landmark } from 'lucide-react';
 import { useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { advancePlan } from '@core/wages';
@@ -18,6 +18,7 @@ import { formatDay } from '@core/dates';
 import { formatMoney } from '@core/format';
 import { cashInHand, savingsProgress, spendingSummary } from '@core/money';
 import { cashReply } from '@core/reply';
+import { totalOwed } from '@core/loans';
 import { speak } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import { t } from '@/locales/i18n';
@@ -33,6 +34,7 @@ export function MoneyPage() {
   const today = todayInKolkata();
   const month = today.slice(0, 7);
   const cash = cashInHand(data.entries);
+  const owed = totalOwed(data.entries);
   const goal = savingsProgress(data.entries, month, data.profile.goal);
   const spending = spendingSummary(data.entries, month);
   const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
@@ -59,6 +61,14 @@ export function MoneyPage() {
         <Button variant="quick" className={quick} onClick={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)}>
           <MessageCircleQuestion />{t('askMoney')}</Button>
       </div>
+      <Link to="/loans" className="flex min-h-14 items-center gap-3 rounded-xl bg-background px-3 py-2 font-semibold no-underline text-foreground">
+        <Scale aria-hidden="true" className="size-5 shrink-0 text-primary" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="[overflow-wrap:anywhere]">{t('loansTitle')}</span>
+          {owed > 0 && <span className="tabular text-sm font-normal text-muted-foreground">{t('loanTotal', { amount: money(owed) })}</span>}
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+      </Link>
     </section>
 
     <section aria-labelledby="week-title" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
@@ -78,6 +88,7 @@ export function MoneyPage() {
 
     <InsightsCard data={data} today={today} language={language} />
     <MonthlyReportButton months={reportMonths} onPrint={(chosen) => { count('report_made'); printHtml(monthlyReportHtml(data, chosen, language, data.profile, today)); }} />
+    <IncomeProof />
     {advances.length > 0 && <section aria-labelledby="advances-title" className="flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm">
       <h2 id="advances-title" className="m-0 flex items-center gap-2 text-lg font-bold"><HandCoins aria-hidden="true" className="size-5 text-primary" />{t('advanceRepaying')}</h2>
       {advances.map(({ employer, advance, plan }) => <Link key={employer.id} to={'/employers/' + employer.id}
@@ -153,6 +164,32 @@ export function MoneyPage() {
 
     <Button asChild variant="outline"><Link to="/calendar"><CalendarDays />{t('calendar')}</Link></Button>
   </>;
+}
+
+/** Yearly income proof (PDF) for a bank, loan or scheme form: pick a financial year, see the totals, print it. */
+function IncomeProof() {
+  const { data } = useDiary();
+  const { language } = useLanguage();
+  const today = todayInKolkata();
+  const current = financialYear(today);
+  const [start, setStart] = useState(current);
+  if (!data) return null;
+  const year = yearIncome(data, start);
+  const money = (paise: number) => formatMoney(paise, language);
+  return <section aria-labelledby="income-proof-title" className="flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm">
+    <h2 id="income-proof-title" className="m-0 flex items-center gap-2 text-lg font-bold"><Landmark aria-hidden="true" className="size-5 text-primary" />
+      {t('incomeProofTitle')}</h2>
+    <p className="m-0 text-sm text-muted-foreground">{t('incomeProofIntro')}</p>
+    <label className="flex flex-col gap-1 font-semibold">{t('financialYearPick')}
+      <select value={start} onChange={(event) => setStart(Number(event.target.value))} className="h-12 rounded-xl border-2 border-input bg-background px-3 text-base">
+        {[current, current - 1, current - 2].map((value) => <option key={value} value={value}>{`${value}–${String((value + 1) % 100).padStart(2, '0')}`}</option>)}
+      </select>
+    </label>
+    <p className="m-0 font-semibold">{t('incomeProofSummary', { days: daysText(year.halfDays), earned: money(year.earned), received: money(year.received) })}</p>
+    <Button variant="outline" disabled={!year.employers.length}
+      onClick={() => { count('report_made'); printHtml(yearIncomeHtml(data, start, language, data.profile, today)); }}>
+      <FileText />{t('incomeProofButton')}</Button>
+  </section>;
 }
 
 /** Monthly report (PDF): pick a month, then print or save it as a PDF. */

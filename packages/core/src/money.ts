@@ -12,12 +12,17 @@ const live = (entry: Entry) => !entry.voided;
 // Money in: paid by an employer (wages, advances) or added by the worker (savings, family, cash already in hand).
 const isIncome = (entry: Entry) => entry.kind === 'payment' || entry.kind === 'advance' || entry.kind === 'income';
 
-/** Money received from employers, money spent, and what should be left in hand (may be negative). */
+/**
+ * Money received from employers, money spent, and what should be left in hand (may be negative). Udhaar borrowed is
+ * cash in hand too, and paying it back takes cash out, but neither is income or spending.
+ */
 export function cashInHand(entries: Entry[], month?: string) {
   const inPeriod = (entry: Entry) => live(entry) && (!month || entry.day.startsWith(month));
-  const received = entries.filter((entry) => inPeriod(entry) && isIncome(entry)).reduce((sum, entry) => sum + entry.amount, 0);
-  const spent = entries.filter((entry) => inPeriod(entry) && entry.kind === 'expense').reduce((sum, entry) => sum + entry.amount, 0);
-  return { received, spent, inHand: received - spent };
+  const total = (test: (entry: Entry) => boolean) => entries.filter((entry) => inPeriod(entry) && test(entry)).reduce((sum, entry) => sum + entry.amount, 0);
+  const received = total(isIncome);
+  const spent = total((entry) => entry.kind === 'expense');
+  const loans = total((entry) => entry.kind === 'borrow') - total((entry) => entry.kind === 'repay');
+  return { received, spent, inHand: received - spent + loans };
 }
 
 /** Spending in one month, largest category first. */
@@ -34,8 +39,9 @@ export function spendingSummary(entries: Entry[], month: string) {
 
 /** This month's savings: received minus spent, against the goal. Percent is a whole number from 0 to 100. */
 export function savingsProgress(entries: Entry[], month: string, goal: number) {
-  const { received, spent, inHand } = cashInHand(entries, month);
-  const saved = inHand;
+  const { received, spent } = cashInHand(entries, month);
+  // Borrowed money is not savings.
+  const saved = received - spent;
   const percent = goal > 0 ? Math.min(100, Math.floor(Math.max(saved, 0) * 100 / goal)) : 0;
   return { received, spent, saved, goal, percent, reached: goal > 0 && saved >= goal, left: Math.max(goal - saved, 0) };
 }
@@ -139,7 +145,8 @@ export function filterHistory(data: DiaryData, filter: HistoryFilter) {
     if (filter.to && entry.day > filter.to) return false;
     if (text) {
       const rupees = String(Math.floor(entry.amount / 100));
-      if (!(names.get(entry.employerId) ?? '').replace(/\s/g, '').includes(text) && !rupees.includes(text)) return false;
+      const who = (entry.party ?? names.get(entry.employerId) ?? '').toLowerCase().replace(/\s/g, '');
+      if (!who.includes(text) && !rupees.includes(text)) return false;
     }
     return true;
   }).sort((a, b) => b.day.localeCompare(a.day));

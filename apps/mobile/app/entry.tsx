@@ -63,7 +63,7 @@ export default function Entry() {
   const [payment, setPayment] = useState(voice?.payment ?? prefill.payment ?? '');
   const [basis, setBasis] = useState<PayBasis>('day');
   const [units, setUnits] = useState('');
-  const [overtimeHours, setOvertimeHours] = useState('');
+  const [overtimeHours, setOvertimeHours] = useState(voice?.overtimeHours ?? '');
   const [error, setError] = useState<'invalid' | 'duplicate' | null>(null);
   const [changing, setChanging] = useState(false);
 

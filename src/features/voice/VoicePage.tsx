@@ -13,6 +13,8 @@ import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger';
 import { balanceReply, cashReply, earningsReply } from '@core/reply';
 import { cashInHand, savingsProgress } from '@core/money';
 import { weekReply, weekSummary } from '@core/insights';
+import type { LoanState } from '@/features/loans/LoanPage';
+import { knownParty } from '@core/loans';
 import type { SpendState } from '@/features/spend/SpendPage';
 import { speak } from '@/lib/speech';
 import { matchVoiceEmployer, voiceEntryFields } from '@core/voiceEntry';
@@ -71,6 +73,14 @@ export function VoicePage() {
         amount: command.paid_rupees === null ? '' : String(command.paid_rupees), category: command.category === 'family' ? 'family' : 'other',
         day: command.date_ref ?? today, income: true,
       } } satisfies SpendState });
+      return null;
+    }
+    // Udhaar: the person or shop is in employer_name; matched to a name already in the diary when spelled the same.
+    if (command.intent === 'RECORD_BORROW' || command.intent === 'RECORD_REPAY') {
+      navigate('/loans', { state: { voice: {
+        party: knownParty(command.employer_name, data.entries), amount: command.paid_rupees === null ? '' : String(command.paid_rupees),
+        day: command.date_ref ?? today, repay: command.intent === 'RECORD_REPAY',
+      } } satisfies LoanState });
       return null;
     }
     if (command.intent === 'RECORD_EXPENSE') {

@@ -67,7 +67,7 @@ export function EntryPage() {
   const [payment, setPayment] = useState(voice?.payment ?? '');
   const [basis, setBasis] = useState<PayBasis>('day');
   const [units, setUnits] = useState('');
-  const [overtimeHours, setOvertimeHours] = useState('');
+  const [overtimeHours, setOvertimeHours] = useState(voice?.overtimeHours ?? '');
   const fields = () => ({ employerId, kind, day, month, attendance, amount, overtime, payment, basis, units });
   const [changing, setChanging] = useState(false);
   // A complete voice draft skips the form and goes straight to the read-aloud confirm screen.

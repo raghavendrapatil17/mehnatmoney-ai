@@ -32,6 +32,11 @@ export function FailedUploads({ employers, language, today }: { employers: Emplo
     if (item.type !== 'entry') return;
     const draft = item.draft;
     const replaces = outboxKey(item);
+    if (draft.kind === 'borrow' || draft.kind === 'repay') {
+      router.push({ pathname: '/loans', params: { replaces,
+        prefill: JSON.stringify({ party: draft.party ?? '', amount: paiseToInput(draft.amount), day: draft.day, repay: draft.kind === 'repay' }) } });
+      return;
+    }
     if (draft.kind === 'expense') {
       router.push({ pathname: '/spend', params: { replaces,
         prefill: JSON.stringify({ amount: paiseToInput(draft.amount), category: draft.category ?? '', day: draft.day }) } });

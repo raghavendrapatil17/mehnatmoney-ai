@@ -4,10 +4,10 @@ import { router } from 'expo-router';
 import { Search, Camera, CalendarDays, ChevronRight, DatabaseBackup, HandCoins, MessageCircleQuestion, PiggyBank, Scale, Users, Wallet } from 'lucide-react-native';
 import { advancePlan } from '@core/wages.ts';
 import { InsightsCard } from '@/components/insights';
-import { monthlyReportHtml, weekReply, weekSummary } from '@core/insights.ts';
+import { daysText, financialYear, monthlyReportHtml, weekReply, weekSummary, yearIncome, yearIncomeHtml } from '@core/insights.ts';
 import { shareStatement } from '@/lib/statement';
 import { formatMonth, shiftMonth } from '@core/format.ts';
-import { FileText } from 'lucide-react-native';
+import { FileText, Landmark } from 'lucide-react-native';
 import { useState } from 'react';
 import { Choice } from '@/components/ui';
 import { Volume2 } from 'lucide-react-native';
@@ -18,6 +18,7 @@ import { formatDay } from '@core/dates.ts';
 import { formatMoney } from '@core/format.ts';
 import { cashInHand, savingsProgress, spendingSummary } from '@core/money.ts';
 import { cashReply } from '@core/reply.ts';
+import { totalOwed } from '@core/loans.ts';
 import { categoryStyle } from '@/components/categories';
 import { Button, Card, Screen, TopBar, Txt } from '@/components/ui';
 import { speak } from '@/lib/speech';
@@ -39,6 +40,7 @@ export default function Money() {
   const advances = data.employers.filter((employer) => !employer.archived && (data.balances[employer.id]?.advance ?? 0) > 0)
     .map((employer) => ({ employer, advance: data.balances[employer.id].advance, plan: advancePlan(data.balances[employer.id].advance, employer.advanceCut) }));
   const week = weekSummary(data.entries, today);
+  const owed = totalOwed(data.entries);
   const reportMonths = [0, 1, 2].map((back) => shiftMonth(month, -back));
   const recent = data.entries.filter((entry) => (entry.kind === 'expense' || entry.kind === 'income') && !entry.voided).slice(-8).reverse();
 
@@ -61,6 +63,15 @@ export default function Money() {
         <Button stacked variant="quick" icon={MessageCircleQuestion} label={t('askMoney')} style={{ flex: 1 }}
           onPress={() => speak(cashReply(language, cash, goal.goal ? goal : undefined), language)} />
       </View>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/loans')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, backgroundColor: colors.ground, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <Scale color={colors.primary} size={20} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="bodyStrong">{t('loansTitle')}</Txt>
+          {owed > 0 && <Txt variant="small">{t('loanTotal', { amount: money(owed) })}</Txt>}
+        </View>
+        <ChevronRight color={colors.muted} size={20} />
+      </Pressable>
     </Card>
 
     <Card>
@@ -79,6 +90,7 @@ export default function Money() {
 
     <InsightsCard data={data} today={today} language={language} />
     <MonthlyReport months={reportMonths} onShare={(chosen) => { count('report_made'); void shareStatement(monthlyReportHtml(data, chosen, language, data.profile, today)); }} />
+    <IncomeProof />
     {advances.length > 0 && <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <HandCoins color={colors.primary} size={20} />
@@ -170,6 +182,30 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
 });
+
+/** Yearly income proof (PDF) for a bank, loan or scheme form, shared to WhatsApp, Files or print. */
+function IncomeProof() {
+  const { data } = useDiary();
+  const { language } = useLanguage();
+  const today = todayInKolkata();
+  const current = financialYear(today);
+  const [start, setStart] = useState(String(current));
+  if (!data) return null;
+  const year = yearIncome(data, Number(start));
+  const money = (paise: number) => formatMoney(paise, language);
+  return <Card>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Landmark size={22} color={colors.primary} />
+      <Txt variant="bodyStrong" accessibilityRole="header" style={{ flex: 1 }}>{t('incomeProofTitle')}</Txt>
+    </View>
+    <Txt variant="small">{t('incomeProofIntro')}</Txt>
+    <Choice label={t('financialYearPick')} columns={3} value={start} onChange={setStart}
+      options={[current, current - 1, current - 2].map((value) => ({ value: String(value), label: `${value}–${String((value + 1) % 100).padStart(2, '0')}` }))} />
+    <Txt variant="bodyStrong">{t('incomeProofSummary', { days: daysText(year.halfDays), earned: money(year.earned), received: money(year.received) })}</Txt>
+    <Button variant="quick" icon={FileText} label={t('incomeProofButton')} disabled={!year.employers.length}
+      onPress={() => { count('report_made'); void shareStatement(yearIncomeHtml(data, Number(start), language, data.profile, today)); }} />
+  </Card>;
+}
 
 /** Monthly report (PDF), shared to WhatsApp, Files or print. */
 function MonthlyReport({ months, onShare }: { months: string[]; onShare: (month: string) => void }) {

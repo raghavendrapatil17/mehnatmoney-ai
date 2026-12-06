@@ -159,6 +159,19 @@ export function employerLetter(data: DiaryData, employer: Employer, profile: Pro
 export const rightsTopics = ['overtime', 'deadline', 'deductions', 'minimum', 'equal', 'complaint'] as const;
 export type RightsTopic = typeof rightsTopics[number];
 
+/**
+ * National helplines, free to call from any phone. Fixed numbers, never written by the AI. Each has a label
+ * `help_<id>` in every language.
+ */
+export const helplines = [
+  { id: 'eshram', number: '14434' },
+  { id: 'legal', number: '15100' },
+  { id: 'women', number: '181' },
+  { id: 'child', number: '1098' },
+  { id: 'health', number: '14555' },
+  { id: 'emergency', number: '112' },
+] as const;
+
 // ---------- 11. Which schemes may fit ----------
 
 export type SchemeAnswers = { age: number; construction90: boolean; income15k: boolean; epfoEsic: boolean; taxPayer: boolean };

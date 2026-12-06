@@ -467,3 +467,104 @@ test('USAGE-01 anonymous counts: only known events as small numbers, one report 
   const rows = await q('select code, counts from usage_counts');
   assert.deepEqual(rows.map((row) => row.counts), [{ voice_understood: 5, manual_entry: 2 }]);
 });
+
+const saveLoan = async (intent, loan, key = randomUUID()) =>
+  (await q('select save_entry($1,$2,$3,null,null,null,null,$4) as r', [key, intent, 'voice', loan]))[0].r;
+
+test('LOAN-01 udhaar taken and paid back is saved once with who it is with, never changes what an employer owes, and can be undone', async () => {
+  await newWorker();
+  const e = await newEmployer('Ramesh');
+  await save('RECORD_PAYMENT', { payment: pay(e, day(1), 100000) });
+  const key = randomUUID();
+  // The category sent is ignored: a loan is always 'loan'.
+  const taken = await saveLoan('RECORD_BORROW', { expense_date: day(2), category: 'food', amount_paise: 300000, party: ' Kirana Shop ' }, key);
+  assert.equal((await saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 300000, party: 'Kirana Shop' }, key)).duplicate, true);
+  await saveLoan('RECORD_REPAY', { expense_date: day(3), amount_paise: 100000, party: 'Kirana Shop' });
+  const rows = await q("select flow, category, party, amount_paise::int as amount from expenses where voided_at is null order by flow");
+  assert.deepEqual(rows.map((r) => [r.flow, r.category, r.party, r.amount]),
+    [['in', 'loan', 'Kirana Shop', 300000], ['out', 'loan', 'Kirana Shop', 100000]]);
+  assert.equal(Number((await balance(e)).advance_held_paise), 100000);
+  await q('select void_command($1)', [taken.command_id]);
+  assert.equal((await q("select * from expenses where voided_at is null and flow = 'in'")).length, 0);
+});
+
+test('LOAN-02 a loan needs a name and an amount; spending cannot carry a name or be called a loan', async () => {
+  await newWorker();
+  await assert.rejects(saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 5000 }), /check/);
+  await assert.rejects(saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 5000, party: '   ' }), /check/);
+  await assert.rejects(saveLoan('RECORD_REPAY', { expense_date: day(2), amount_paise: 0, party: 'Raju' }), /check/);
+  await assert.rejects(saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 5000, party: 'x'.repeat(81) }), /check/);
+  await assert.rejects(saveLoan('RECORD_BORROW', { expense_date: '2999-01-01', amount_paise: 5000, party: 'Raju' }), /future/);
+  // Spending with a party is stored without it; spending called 'loan' is refused (a loan must name someone).
+  await saveSpend({ ...spend(day(2), 5000), party: 'Raju' });
+  assert.equal((await q('select party from expenses'))[0].party, null);
+  await assert.rejects(saveSpend(spend(day(2), 5000, 'loan')), /check/);
+  await assert.rejects(q('select save_entry($1,$2,$3,null,null,null,null,null)', [randomUUID(), 'RECORD_REPAY', 'tap']), /does not match/);
+});
+
+const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+const asAnon = async () => { await db.exec('reset role'); await db.exec('set role anon'); };
+
+test('FAMILY-01 a family link shows what employers owe and the last 30 days, read only, and stops when the worker says', async () => {
+  const me = await newWorker();
+  await q("update profiles set display_name = 'Raju'");
+  const e = await newEmployer('Ramesh', 10000);
+  const old = await newEmployer('Old Seth');
+  await q('update employers set archived_at = now() where id = $1', [old]);
+  await save('RECORD_WORK_AND_PAYMENT', { work: work(e, daysAgo(2)), payment: pay(e, daysAgo(2), 30000) });
+  await save('RECORD_WORK', { work: work(e, daysAgo(3), { attendance: 'half', daily_rate_paise: 80000 }) });
+  await save('RECORD_WORK', { work: work(e, day(1)) }); // more than 30 days ago: owed, but not in the 30-day summary
+  await saveLoan('RECORD_BORROW', { expense_date: daysAgo(2), amount_paise: 99900, party: 'Kirana' });
+  const [{ token }] = await q('select create_family_link() as token');
+  assert.match(token, /^[0-9a-f]{64}$/);
+  // Only the hash is stored.
+  await db.exec('reset role');
+  assert.equal((await q('select count(*)::int as n from family_links where token_hash = $1', [token]))[0].n, 0);
+
+  await asAnon();
+  const [{ v }] = await q('select get_family_view($1) as v', [token]);
+  assert.equal(v.worker_name, 'Raju');
+  assert.deepEqual(v.employers.map((row) => [row.name, Number(row.pending_paise), Number(row.advance_paise)]), [['Ramesh', 180000, 0]]);
+  assert.deepEqual([v.days_x2, Number(v.earned_paise), Number(v.received_paise)], [3, 120000, 30000]);
+  // Nothing about spending, udhaar, phone numbers or single records.
+  assert.ok(!JSON.stringify(v).includes('Kirana'));
+  assert.equal((await q('select get_family_view($1) as v', ['0'.repeat(64)]))[0].v, null);
+  assert.equal((await q('select get_family_view($1) as v', ['not a token']))[0].v, null);
+  await assert.rejects(q('select * from family_links'), /permission/);
+  await assert.rejects(q('select create_family_link()'), /permission/);
+  await assert.rejects(q('select stop_family_link()'), /permission/);
+
+  // A new link stops the old one; stopping ends every link.
+  await signIn(me);
+  const [{ token: second }] = await q('select create_family_link() as token');
+  await asAnon();
+  assert.equal((await q('select get_family_view($1) as v', [token]))[0].v, null);
+  assert.notEqual((await q('select get_family_view($1) as v', [second]))[0].v, null);
+  await signIn(me);
+  await q('select stop_family_link()');
+  assert.equal((await q('select count(*)::int as n from family_links where revoked_at is null'))[0].n, 0);
+  await asAnon();
+  assert.equal((await q('select get_family_view($1) as v', [second]))[0].v, null);
+});
+
+test('FAMILY-02 links cannot be written directly, are private to their worker, expire, and go with the account', async () => {
+  const me = await newWorker();
+  const [{ token }] = await q('select create_family_link() as token');
+  await assert.rejects(q("insert into family_links (token_hash) values (repeat('a', 64))"), /permission/);
+  await assert.rejects(q('update family_links set revoked_at = null'), /permission/);
+  await assert.rejects(q('delete from family_links'), /permission/);
+  // A worker can see when their link was made and whether it is on, never the hash.
+  assert.equal((await q('select id, expires_at, revoked_at from family_links')).length, 1);
+  await assert.rejects(q('select token_hash from family_links'), /permission/);
+  await newWorker();
+  assert.equal((await q('select id from family_links')).length, 0);
+  await q('select stop_family_link()'); // another worker cannot stop my link
+  await db.exec('reset role');
+  await q("update family_links set expires_at = now() - interval '1 second' where owner_id = $1", [me]);
+  await asAnon();
+  assert.equal((await q('select get_family_view($1) as v', [token]))[0].v, null);
+  await signIn(me);
+  await q('select delete_my_data()');
+  await db.exec('reset role');
+  assert.equal((await q('select count(*)::int as n from family_links where owner_id = $1', [me]))[0].n, 0);
+});

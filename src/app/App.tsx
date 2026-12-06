@@ -16,6 +16,7 @@ const EntryPage = lazy(() => import('@/features/entries/EntryPage').then((module
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 const SummaryPage = lazy(() => import('@/features/summary/SummaryPage').then((module) => ({ default: module.SummaryPage })));
 const VoicePage = lazy(() => import('@/features/voice/VoicePage').then((module) => ({ default: module.VoicePage })));
+const LoanPage = lazy(() => import('@/features/loans/LoanPage').then((module) => ({ default: module.LoanPage })));
 const SpendPage = lazy(() => import('@/features/spend/SpendPage').then((module) => ({ default: module.SpendPage })));
 const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage').then((module) => ({ default: module.CalendarPage })));
 const ProfilePage = lazy(() => import('@/features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })));
@@ -29,6 +30,7 @@ const HistoryPage = lazy(() => import('@/features/history/HistoryPage').then((mo
 const BackupPage = lazy(() => import('@/features/backup/BackupPage').then((module) => ({ default: module.BackupPage })));
 const RightsPage = lazy(() => import('@/features/rights/RightsPage').then((module) => ({ default: module.RightsPage })));
 const ScanPage = lazy(() => import('@/features/scan/ScanPage').then((module) => ({ default: module.ScanPage })));
+const FamilyPage = lazy(() => import('@/features/family/FamilyPage').then((module) => ({ default: module.FamilyPage })));
 const ConfirmPage = lazy(() => import('@/features/confirm/ConfirmPage').then((module) => ({ default: module.ConfirmPage })));
 void import('@/features/voice/VoicePage');
 void import('@/features/entries/EntryPage');
@@ -53,6 +55,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
           <Routes key={language}>
             {/* The employer's confirmation page: no login, no consent screen, no app chrome. */}
             <Route path="confirm/:token" element={<Suspense fallback={null}><ConfirmPage /></Suspense>} />
+            <Route path="family/:token" element={<Suspense fallback={null}><FamilyPage /></Suspense>} />
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="voice" element={<VoicePage />} />
@@ -64,6 +67,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/:section" element={<SettingsPage />} />
               <Route path="spend" element={<SpendPage />} />
+              <Route path="loans" element={<LoanPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="entries/batch" element={<BatchPage />} />

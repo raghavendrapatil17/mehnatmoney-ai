@@ -8,6 +8,7 @@ import { languageNames, t } from '@core/i18n.ts';
 import { lastUndoable, periodSummary, todayInKolkata } from '@core/demoLedger.ts';
 import { balanceReply, cashReply, earningsReply } from '@core/reply.ts';
 import { cashInHand, savingsProgress } from '@core/money.ts';
+import { knownParty } from '@core/loans.ts';
 import { weekReply, weekSummary } from '@core/insights.ts';
 import { understandAll } from '@core/ruleParser.ts';
 import { buildDraft } from '@core/draft.ts';
@@ -100,6 +101,14 @@ export default function Voice() {
       router.replace({ pathname: '/spend', params: { income: '1', voice: JSON.stringify({
         amount: command.paid_rupees === null ? '' : String(command.paid_rupees), category: command.category === 'family' ? 'family' : 'other',
         day: command.date_ref ?? today, income: true,
+      }) } });
+      return null;
+    }
+    // Udhaar: the person or shop is in employer_name; matched to a name already in the diary when spelled the same.
+    if (command.intent === 'RECORD_BORROW' || command.intent === 'RECORD_REPAY') {
+      router.replace({ pathname: '/loans', params: { voice: JSON.stringify({
+        party: knownParty(command.employer_name, data.entries), amount: command.paid_rupees === null ? '' : String(command.paid_rupees),
+        day: command.date_ref ?? today, repay: command.intent === 'RECORD_REPAY',
       }) } });
       return null;
     }

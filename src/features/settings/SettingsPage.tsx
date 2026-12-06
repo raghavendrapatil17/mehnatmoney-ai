@@ -27,6 +27,8 @@ import { SpeakingLanguageChoice } from '@/components/SpeakingLanguage';
 import { RecoveryEnter, RecoveryMake } from '@/components/Recovery';
 import { MinWageSetting } from '@/components/MinWage';
 import { UsageSwitch } from '@/components/UsageSwitch';
+import { FamilyLinkCard } from '@/components/FamilyLink';
+import { InviteCard } from '@/components/Invite';
 
 /** PRD screen 7: language and delete my data (R12). */
 const groups = [
@@ -128,6 +130,7 @@ export function SettingsPage() {
     <RecoveryMake />
     {supabase && <RecoveryEnter warning={mode === 'connected'} />}
     <Button asChild variant="outline"><Link to="/backup"><DatabaseBackup />{t('backup')}</Link></Button>
+    {supabase && <FamilyLinkCard />}
     <Card>
       <p className="m-0 flex gap-2.5"><ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />
         <span>{t(mode === 'connected' ? 'connectedNotice' : 'privacy')}</span></p>
@@ -189,6 +192,7 @@ export function SettingsPage() {
     <Button variant="outline" onClick={() => { resetGuide(); navigate('/'); }}><BookOpen />{t('showGuide')}</Button>
     <Button asChild variant="outline"><Link to="/schemes"><Landmark />{t('schemes')}</Link></Button>
     <Button asChild variant="outline"><Link to="/rights"><Scale />{t('rightsTitle')}</Link></Button>
+    <InviteCard />
     {mode === 'connected' && !hasSample && <Card>
       <CardTitle>{t('addSample')}</CardTitle>
       <p className="m-0">{t('sampleNote')}</p>

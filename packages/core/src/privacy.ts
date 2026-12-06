@@ -28,7 +28,7 @@ function cell(value: string) {
 /** Every entry, employer and profile detail the diary holds, as CSV text (UTF-8, comma separated). */
 export function exportCsv(data: DiaryData, language: Language) {
   const employer = (entry: Entry) => data.employers.find((item) => item.id === entry.employerId)?.name ?? '';
-  const detail = (entry: Entry) => entry.kind === 'expense' ? t('cat_' + (entry.category ?? 'other'))
+  const detail = (entry: Entry) => entry.party ? entry.party : entry.kind === 'expense' ? t('cat_' + (entry.category ?? 'other'))
     : entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language)
     : entry.work ? t(entry.work.attendance) : '';
   const rows = [

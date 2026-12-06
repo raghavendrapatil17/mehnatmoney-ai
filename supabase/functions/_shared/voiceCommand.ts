@@ -6,6 +6,8 @@ const intents = [
   'UNDO_LAST', 'CANCEL', 'CLARIFY', 'UNKNOWN',
   // The worker's own spending, and "how much money do I have?" (answered by the app from saved records).
   'RECORD_EXPENSE', 'GET_CASH', 'RECORD_INCOME',
+  // Udhaar the worker took from a person or shop, and paid back. The person is in employer_name.
+  'RECORD_BORROW', 'RECORD_REPAY',
   // "How was my week?": answered by the app from saved records.
   'GET_WEEK',
   // A question about wage rights, answered from checked law text (never written by the AI).
@@ -20,6 +22,8 @@ export const voiceCommand = z.strictObject({
   attendance: z.enum(['full', 'half', 'absent']).nullable(),
   wage_rupees: z.number().nullable(),
   overtime_rupees: z.number().nullable(),
+  /** Overtime said in hours ("2 घंटे ओवरटाइम"); the app turns it into money at double rate, never the parser. */
+  overtime_hours: z.number().nullable().optional(),
   paid_rupees: z.number().nullable(),
   deduction_rupees: z.number().nullable(),
   stated_rupees: z.number().nullable(),
@@ -33,7 +37,7 @@ export const voiceCommand = z.strictObject({
 export type VoiceCommand = z.infer<typeof voiceCommand>;
 
 export const unknownCommand: VoiceCommand = {
-  intent: 'UNKNOWN', employer_name: null, attendance: null, wage_rupees: null, overtime_rupees: null,
+  intent: 'UNKNOWN', employer_name: null, attendance: null, wage_rupees: null, overtime_rupees: null, overtime_hours: null,
   paid_rupees: null, deduction_rupees: null, stated_rupees: null, spent_rupees: null, category: null, topic: null,
   date_ref: null, period_ref: null,
 };

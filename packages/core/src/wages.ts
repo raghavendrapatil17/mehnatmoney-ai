@@ -111,3 +111,85 @@ export function minWageWarning(dailyRate: number, workerMinimum?: number) {
   if (dailyRate < NATIONAL_FLOOR_WAGE) return { kind: 'floor' as const, minimum: NATIONAL_FLOOR_WAGE };
   return null;
 }
+
+export type PayPattern = {
+  /** Work days fully paid, counted to decide whether there is enough to say anything. */
+  paidDays: number;
+  /** Typical days between the work and the pay, weighted by money (0 = same day or paid ahead). */
+  usualDelay: number;
+  /** Share of the money paid that came by the legal deadline, a whole percent rounded down. */
+  onTimePercent: number;
+  /** Share of everything earned that has been paid (or cut), a whole percent rounded down, at most 100. */
+  paidPercent: number;
+};
+
+/**
+ * How an employer pays, from the worker's own records only: each payment, advance or cut settles the oldest unpaid
+ * work first (as the unpaid-days view does). Information only; null until 3 work days are fully paid.
+ * Amounts are integer paise; the results are days and whole percents.
+ */
+export function payPattern(data: DiaryData, employer: Employer): PayPattern | null {
+  const mine = data.entries.filter((entry) => !entry.voided && !entry.sample && entry.employerId === employer.id);
+  const work = mine.filter((entry) => entry.kind === 'work' && entry.amount > 0).sort((a, b) => a.day.localeCompare(b.day));
+  const credits = mine.filter((entry) => entry.kind === 'payment' || entry.kind === 'advance' || entry.kind === 'deduction')
+    .sort((a, b) => a.day.localeCompare(b.day));
+  // The opening balance: owed from before the diary (settled first, never timed), or an advance already held.
+  let openingOwed = Math.max(employer.opening, 0);
+  let ahead = Math.max(-employer.opening, 0);
+  const debts = work.map((entry) => ({ day: entry.day, left: entry.amount }));
+  let next = 0; // the oldest debt not yet fully settled
+  let weighted = 0; // paise × days
+  let settled = 0;
+  let onTime = 0;
+  let paidDays = 0;
+  const period = employer.period ?? 'day';
+  const settle = (debt: { day: string; left: number }, amount: number, payDay: string) => {
+    debt.left -= amount;
+    const delay = Math.max(daysBetween(debt.day, payDay), 0);
+    weighted += amount * delay;
+    settled += amount;
+    if (payDay <= lawDueDate(debt.day, period)) onTime += amount;
+    if (debt.left === 0) paidDays += 1;
+  };
+  // Work earned before or on a payment's day can be settled by it; later work first uses any money paid ahead.
+  let creditIndex = 0;
+  for (const debt of debts) {
+    while (creditIndex < credits.length && credits[creditIndex].day < debt.day) {
+      ahead += applyCredit(credits[creditIndex].amount, credits[creditIndex].day);
+      creditIndex += 1;
+    }
+    if (ahead > 0) {
+      const used = Math.min(ahead, debt.left);
+      ahead -= used;
+      settle(debt, used, debt.day);
+    }
+  }
+  while (creditIndex < credits.length) {
+    ahead += applyCredit(credits[creditIndex].amount, credits[creditIndex].day);
+    creditIndex += 1;
+  }
+  /** Pays the opening balance, then the oldest unpaid work up to `payDay`; returns what is left over (paid ahead). */
+  function applyCredit(amount: number, payDay: string) {
+    let left = amount;
+    const toOpening = Math.min(openingOwed, left);
+    openingOwed -= toOpening;
+    left -= toOpening;
+    while (left > 0 && next < debts.length && debts[next].day <= payDay) {
+      const debt = debts[next];
+      if (debt.left === 0) { next += 1; continue; }
+      const used = Math.min(left, debt.left);
+      left -= used;
+      settle(debt, used, payDay);
+      if (debt.left === 0) next += 1;
+    }
+    return left;
+  }
+  if (paidDays < 3 || settled === 0) return null;
+  const earned = work.reduce((sum, entry) => sum + entry.amount, 0);
+  return {
+    paidDays,
+    usualDelay: Math.round(weighted / settled),
+    onTimePercent: Math.floor(onTime * 100 / settled),
+    paidPercent: Math.min(100, Math.floor(settled * 100 / earned)),
+  };
+}

@@ -122,8 +122,14 @@ export async function loadDiary(options: { since?: string } = {}): Promise<Diary
       'employer_balances', 'employer_id,pending_paise,advance_held_paise', 'employer_id'),
     allRows<{ work_log_id: string; employer_id: string; work_date: string; earned_paise: number; due_paise: number }>(
       'work_log_dues', 'work_log_id,employer_id,work_date,earned_paise,due_paise', 'work_log_id'),
-    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory; flow: 'in' | 'out' }>(
-      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow', 'id', since('expense_date')),
+    // A database without the udhaar column (before migration 0011) still loads the diary.
+    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory | 'loan'; flow: 'in' | 'out'; party?: string | null }>(
+      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow,party', 'id', since('expense_date'))
+      .catch((error: { code?: string }) => {
+        if (error?.code !== '42703') throw error;
+        return allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory | 'loan'; flow: 'in' | 'out'; party?: string | null }>(
+          'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow', 'id', since('expense_date'));
+      }),
     loadProfile(),
     // Older databases without the table still load the diary.
     allRows<{ day: string; reason: NoWorkReason; voided_at: string | null }>('no_work_days', 'day,reason,voided_at', 'day').catch(() => []),
@@ -155,9 +161,9 @@ export async function loadDiary(options: { since?: string } = {}): Promise<Diary
       ...payments.map((row) => entry(row, row.kind === 'wage' ? 'payment' : 'advance', row.payment_date, row.amount_paise)),
       ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
       ...statements.map((row) => entry(row, 'statement', row.period_start, row.stated_earnings_paise)),
-      ...expenses.map((row) => ({
-        ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'income' : 'expense', row.expense_date, Number(row.amount_paise)), category: row.category,
-      })),
+      ...expenses.map((row) => row.category === 'loan'
+        ? { ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'borrow' : 'repay', row.expense_date, Number(row.amount_paise)), party: row.party ?? '' }
+        : { ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'income' : 'expense', row.expense_date, Number(row.amount_paise)), category: row.category }),
     ].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
     balances: Object.fromEntries(balances.map((row): [string, Balance] =>
       [row.employer_id, { pending: Number(row.pending_paise), advance: Number(row.advance_held_paise) }])),
@@ -185,7 +191,7 @@ export async function saveEmployerTerms(employerId: string, period: 'day' | 'wee
 }
 
 /** The save_entry arguments for one confirmed draft. */
-function entryArgs(entry: EntryDraft) {
+export function entryArgs(entry: EntryDraft) {
   const employer_id = entry.employerId;
   const amount_paise = entry.amount;
   const args = { p_idempotency_key: entry.id, p_source: entry.source ?? 'tap' };
@@ -218,6 +224,13 @@ function entryArgs(entry: EntryDraft) {
     case 'income':
       data = { p_intent: kind === 'income' ? 'RECORD_INCOME' : 'RECORD_EXPENSE', p_expense: {
         expense_date: date, category: entry.category ?? 'other', amount_paise,
+      } };
+      break;
+    case 'borrow':
+    case 'repay':
+      // Udhaar: kept with the worker's own money, marked as a loan, with who it is from (never an employer).
+      data = { p_intent: kind === 'borrow' ? 'RECORD_BORROW' : 'RECORD_REPAY', p_expense: {
+        expense_date: date, category: 'loan', amount_paise, party: entry.party,
       } };
       break;
     case 'statement': {
@@ -434,6 +447,47 @@ export async function answerEmployerCheck(token: string, answer: 'correct' | 'no
   const { data, error } = await client().rpc('answer_employer_check', { p_token: token, p_answer: answer, p_note: note.trim().slice(0, 300) || null });
   if (error) throw error;
   return Boolean(data);
+}
+
+// ---------- Family helper link ----------
+
+export type FamilyView = {
+  worker_name: string | null; expires_at: string; as_of: string;
+  employers: { name: string; pending_paise: number; advance_paise: number }[];
+  /** Half-days worked in the last 30 days (a full day is 2). */
+  days_x2: number; earned_paise: number; received_paise: number;
+};
+
+/** Makes a new read-only family link (any link already on is stopped) and returns its secret, shown only once. */
+export async function createFamilyLink(): Promise<string> {
+  const { data, error } = await client().rpc('create_family_link');
+  if (error) throw error;
+  return String(data);
+}
+
+/** Stops the family link: nobody can open it afterwards. */
+export async function stopFamilyLink() {
+  const { error } = await client().rpc('stop_family_link');
+  if (error) throw error;
+}
+
+/** When the link that is on stops by itself, or null when no link is on. */
+export async function familyLinkUntil(): Promise<string | null> {
+  const { data, error } = await client().from('family_links').select('expires_at').is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data?.[0]?.expires_at ?? null;
+}
+
+/** For the family member's page (no login): what employers owe and the last 30 days, or null when the link is off. */
+export async function getFamilyView(token: string): Promise<FamilyView | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const { data, error } = await client().rpc('get_family_view', { p_token: token });
+  if (error) throw error;
+  if (!data) return null;
+  const view = data as FamilyView;
+  return { ...view, days_x2: Number(view.days_x2), earned_paise: Number(view.earned_paise), received_paise: Number(view.received_paise),
+    employers: view.employers.map((row) => ({ name: row.name, pending_paise: Number(row.pending_paise), advance_paise: Number(row.advance_paise) })) };
 }
 
 // ---------- Employer phone and no-work days ----------

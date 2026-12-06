@@ -11,6 +11,7 @@ import {
   type Entry, type Profile,
 } from '@core/demoLedger.ts';
 import { sampleSpending } from '@core/money.ts';
+import { clearPhotos } from '@/lib/work-photos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sealedStorage } from '@/lib/vault';
 import { AppState } from 'react-native';
@@ -373,7 +374,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       if (demo.current.entries.some((item) => item.id === entry.id)) return;
       const additions: Entry[] = [{
         id: entry.id, employerId: entry.employerId, kind: entry.kind, day: entry.day, amount: entry.amount, commandId: entry.id,
-        work: entry.work, category: entry.category,
+        work: entry.work, category: entry.category, party: entry.party,
       }];
       if (entry.paymentAmount !== undefined) {
         additions.push({
@@ -404,6 +405,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     }),
     addSample: (name, month) => run(() => addSampleDiary(name, month)),
     clearDemo: () => run(async () => {
+      clearPhotos();
       demo.current = { employers: [], entries: [], profile: demo.current.profile };
     }),
     markNoWork: (day, reason) => run(async () => {
@@ -498,6 +500,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       try {
         // No reload afterwards: the account no longer exists.
         await deleteAccount();
+        clearPhotos();
         await AsyncStorage.removeItem(CONSENTED);
         await setOutbox([]);
         await AsyncStorage.removeItem(CACHE);
