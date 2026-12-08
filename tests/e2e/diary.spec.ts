@@ -822,3 +822,40 @@ test('UDHAAR-GOODS groceries taken on credit are owed to the shop but never rais
   await expect(page.getByText('Total udhaar to pay: ₹2,000')).toBeVisible();
   expect(await inHand()).toBe(before);
 });
+
+test('WORK-PHOTO a work day in history takes a photo, shows it, and removes it; it stays in this browser only', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await page.getByRole('link', { name: 'Search history' }).click();
+  await expect(page.getByText(/stays only on this phone/)).toBeVisible();
+  // Sample entries get no photo button; the day just saved does.
+  await expect(page.getByRole('button', { name: 'Add work photo' })).toHaveCount(1);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add work photo' }).click();
+  // A real 40×30 picture, drawn by the browser.
+  const png = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 40; canvas.height = 30;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#c62828'; context.fillRect(0, 0, 40, 30);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await (await chooser).setFiles({ name: 'site.png', mimeType: 'image/png', buffer: png });
+  const thumb = page.getByRole('button', { name: 'Work photo for Today' });
+  await expect(thumb).toBeVisible();
+  await expect(thumb.locator('img')).toHaveAttribute('src', /^blob:/);
+  // Nothing was sent anywhere: the photo is in IndexedDB.
+  expect(await page.evaluate(() => new Promise((resolve) => {
+    const open = indexedDB.open('mehnatmoney-photos');
+    open.onsuccess = () => { const keys = open.result.transaction('photos').objectStore('photos').getAllKeys(); keys.onsuccess = () => resolve(keys.result.length); };
+  }))).toBe(1);
+  await thumb.click();
+  await expect(page.getByRole('dialog', { name: 'Work photo for Today' }).locator('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add work photo' })).toHaveCount(1);
+});

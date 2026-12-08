@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Search, Trash2, X } from 'lucide-react';
+import { workPhotoName } from '@core/photos';
+import { addPhoto, photoFor, photoNames, removePhoto } from '@/lib/workPhotos';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Chip } from '@/components/diary';
@@ -21,7 +23,31 @@ export function HistoryPage() {
   const { data } = useDiary();
   const { language } = useLanguage();
   const [filter, setFilter] = useState<HistoryFilter>({});
+  // Work photos live only in this browser; `version` re-reads them after one is added or removed.
+  const [photos, setPhotos] = useState<Set<string>>(new Set());
+  const [version, setVersion] = useState(0);
+  const [viewing, setViewing] = useState<{ employerId: string; day: string } | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const target = useRef<{ employerId: string; day: string } | null>(null);
+  useEffect(() => { void photoNames().then(setPhotos).catch(() => setPhotos(new Set())); }, [version]);
   if (!data) return <p>{t('loading')}</p>;
+
+  function pick(employerId: string, day: string) {
+    target.current = { employerId, day };
+    picker.current?.click();
+  }
+  async function picked(file: File | undefined) {
+    const at = target.current;
+    if (!file || !at) return;
+    try {
+      await addPhoto(at.employerId, at.day, file);
+      setPhotoFailed(false);
+      setVersion((n) => n + 1);
+    } catch {
+      setPhotoFailed(true);
+    }
+  }
   const today = todayInKolkata();
   const set = (change: Partial<HistoryFilter>) => setFilter((current) => ({ ...current, ...change }));
   const result = filterHistory(data, filter);
@@ -70,7 +96,39 @@ export function HistoryPage() {
           <Chip tone={entry.voided ? 'grey' : entry.kind === 'work' ? 'green' : entry.kind === 'expense' || entry.kind === 'deduction' || entry.kind === 'repay' ? 'red' : 'marigold'}
             label={entry.voided ? t('cancelled') : t(entry.goods ? 'borrowGoods' : entry.kind)} />
           <span className={cn('tabular font-bold', entry.voided && 'line-through')}>{formatMoney(entry.amount, language)}</span>
+          {entry.kind === 'work' && !entry.voided && !entry.sample && (photos.has(workPhotoName(entry.employerId, entry.day) ?? '')
+            ? <button type="button" aria-label={t('photoView', { date: formatDay(entry.day, language, today) })}
+              onClick={() => setViewing({ employerId: entry.employerId, day: entry.day })}
+              className="size-12 shrink-0 overflow-hidden rounded-xl bg-secondary"><Photo key={version} employerId={entry.employerId} day={entry.day} /></button>
+            : <button type="button" aria-label={t('photoAdd')} onClick={() => pick(entry.employerId, entry.day)}
+              className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Camera aria-hidden="true" className="size-5" /></button>)}
         </li>)}
       </ul>}
+    <input ref={picker} type="file" accept="image/*" capture="environment" hidden
+      onChange={(event) => { void picked(event.target.files?.[0]); event.target.value = ''; }} />
+    {photoFailed && <p role="alert" className="m-0 rounded-xl bg-destructive-soft p-3 text-destructive-ink">{t('invalid')}</p>}
+    <p className="m-0 text-sm text-muted-foreground">{t('photoHint')}</p>
+    {viewing && <div role="dialog" aria-modal="true" aria-label={t('photoView', { date: formatDay(viewing.day, language, today) })}
+      onKeyDown={(event) => { if (event.key === 'Escape') setViewing(null); }} className="fixed inset-0 z-50 flex flex-col gap-3 bg-black p-4">
+      <p className="m-0 font-semibold text-white [overflow-wrap:anywhere]">
+        {(name(viewing.employerId) ?? '') + ' · ' + t('photoView', { date: formatDay(viewing.day, language, today) })}</p>
+      <div className="min-h-0 flex-1"><Photo key={version} employerId={viewing.employerId} day={viewing.day} contain /></div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="destructive" onClick={() => void removePhoto(viewing.employerId, viewing.day).then(() => { setViewing(null); setVersion((n) => n + 1); })}>
+          <Trash2 />{t('photoRemove')}</Button>
+        <Button variant="secondary" autoFocus onClick={() => setViewing(null)}><X />{t('close')}</Button>
+      </div>
+    </div>}
   </section>;
+}
+
+/** A saved work photo, read from this browser's storage. */
+function Photo({ employerId, day, contain }: { employerId: string; day: string; contain?: boolean }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let made: string | null = null;
+    void photoFor(employerId, day).then((blob) => { if (blob) { made = URL.createObjectURL(blob); setUrl(made); } });
+    return () => { if (made) URL.revokeObjectURL(made); };
+  }, [employerId, day]);
+  return url ? <img src={url} alt="" className={cn('size-full', contain ? 'object-contain' : 'object-cover')} /> : null;
 }

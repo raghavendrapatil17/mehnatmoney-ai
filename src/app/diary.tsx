@@ -1,3 +1,4 @@
+import { clearPhotos } from '@/lib/workPhotos';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { NoWorkDay, NoWorkReason } from '@core/demoLedger';
 import { saveEmployerPhone, saveEmployerRate, saveNoWork } from '@/lib/supabaseDiary';
@@ -247,6 +248,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     }),
     addSample: (name, month) => run(() => addSampleDiary(name, month)),
     clearDemo: () => run(async () => {
+      await clearPhotos();
       demo.current = { employers: [], entries: [], profile: demo.current.profile };
     }),
     markNoWork: (day, reason) => run(async () => {
@@ -325,6 +327,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       try {
         // No reload afterwards: the account no longer exists.
         await deleteAccount();
+        await clearPhotos();
         queryClient.removeQueries({ queryKey: ['diary'] });
         queryClient.removeQueries({ queryKey: ['discrepancy'] });
         setGeneration((value) => value + 1);
