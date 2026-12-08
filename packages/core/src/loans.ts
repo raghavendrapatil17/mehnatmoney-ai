@@ -5,7 +5,8 @@ import { diaryDate } from '../../../supabase/functions/_shared/diaryDates.ts';
 import type { EntryDraft } from './diaryApi.ts';
 import { parsePaise, validName, type Entry } from './demoLedger.ts';
 
-export type LoanFields = { party: string; amount: string; day: string; repay: boolean };
+/** `goods`: udhaar taken as goods on credit (groceries on khata), not cash. Only for udhaar taken. */
+export type LoanFields = { party: string; amount: string; day: string; repay: boolean; goods?: boolean };
 
 /** One spelling for a name, so "Ramu Seth" and "ramu  seth" are the same lender. */
 export const partyKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -18,7 +19,7 @@ export function buildLoan(input: LoanFields & { today: string; voice: boolean; n
   if (!amount || amount > 1_000_000_000 || !diaryDate(input.day, input.today)) return 'invalid';
   return {
     id: input.newId(), employerId: '', kind: input.repay ? 'repay' : 'borrow', day: input.day, amount, party,
-    source: input.voice ? 'voice' : 'tap',
+    ...(input.goods && !input.repay ? { goods: true } : {}), source: input.voice ? 'voice' : 'tap',
   };
 }
 

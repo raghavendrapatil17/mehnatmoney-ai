@@ -803,3 +803,22 @@ test('HELPLINES the rights page lists free national helplines that call in one t
   await expect(page.getByRole('link', { name: /e-Shram/ })).toHaveAttribute('href', 'tel:14434');
   await expect(page.getByRole('link', { name: /Free legal help/ })).toHaveAttribute('href', 'tel:15100');
 });
+
+test('UDHAAR-GOODS groceries taken on credit are owed to the shop but never raise money in hand', async ({ page }) => {
+  await fakeSpeech(page, 'took 2000 groceries on udhaar from Kirana');
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  const inHand = async () => (await page.locator('#cash-title + p').innerText()).trim();
+  const before = await inHand();
+  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'Speak an entry' }).click();
+  await page.getByRole('button', { name: 'Record' }).click();
+  await expect(page.getByText('Goods on udhaar', { exact: true })).toBeVisible();
+  await expect(page.getByText('Kirana', { exact: true })).toBeVisible();
+  await expect(page.getByText(/so money in hand does not go up/)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Saved. Still to pay Kirana: ₹2,000.')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Money' }).click();
+  await expect(page.getByText('Total udhaar to pay: ₹2,000')).toBeVisible();
+  expect(await inHand()).toBe(before);
+});

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Volume2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Banknote, HandCoins, ShoppingBasket, Volume2 } from 'lucide-react';
 import { useDiary } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { AmountRow, Chip, ConfirmActions, type Flash } from '@/components/diary';
@@ -36,6 +36,7 @@ export function LoanPage() {
   const yesterday = diaryDate('yesterday', today)!;
   const [repay, setRepay] = useState(spoken?.repay ?? state?.repay ?? false);
   const [party, setParty] = useState(spoken?.party ?? state?.party ?? '');
+  const [goods, setGoods] = useState(spoken?.goods ?? false);
   const [amount, setAmount] = useState(spoken?.amount ?? '');
   const [day, setDay] = useState(spoken?.day ?? today);
   const [problem, setProblem] = useState<'invalid' | 'name' | null>(null);
@@ -50,7 +51,7 @@ export function LoanPage() {
 
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const built = buildLoan({ party, amount, day, repay, today, voice: Boolean(spoken), newId });
+    const built = buildLoan({ party, amount, day, repay, goods, today, voice: Boolean(spoken), newId });
     setProblem(typeof built === 'string' ? built : null);
     if (typeof built !== 'string') setDraft(built);
   }
@@ -71,7 +72,8 @@ export function LoanPage() {
   if (draft?.party) {
     const taking = draft.kind === 'borrow';
     const after = owedTo(draft.party) + (taking ? draft.amount : -draft.amount);
-    const facts = [t(draft.kind), draft.party, money(draft.amount), formatDay(draft.day, language)];
+    const label = t(draft.goods ? 'borrowGoods' : draft.kind);
+    const facts = [label, draft.party, money(draft.amount), formatDay(draft.day, language)];
     return <section aria-labelledby="loan-confirm" className="flex flex-col gap-4">
       <h1 id="loan-confirm" className="m-0 text-2xl font-bold">{t('reviewEntry')}</h1>
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm">
@@ -82,12 +84,13 @@ export function LoanPage() {
             <span className="text-xl font-bold [overflow-wrap:anywhere]">{draft.party}</span>
             <span className="text-[15px] text-muted-foreground">{formatDay(draft.day, language)}</span>
           </div>
-          <Chip tone={taking ? 'marigold' : 'settled'} label={t(draft.kind)} />
+          <Chip tone={taking ? 'marigold' : 'settled'} label={label} />
         </div>
         <div className="rounded-xl bg-background px-4">
           <AmountRow label={t('loanAmount').replace(' (₹)', '')} value={money(draft.amount)} />
           <AmountRow last strong label={t('loanOwedAfter', { name: draft.party })} value={money(Math.max(after, 0))} />
         </div>
+        {draft.goods && <p className="m-0 text-[15px] text-muted-foreground">{t('loanGoodsNote')}</p>}
       </div>
       {draft.source === 'voice' && <VoiceAnswer language={language} busy={busy} onAnswer={(answer) => {
         if (answer === 'yes') void confirm();
@@ -117,6 +120,18 @@ export function LoanPage() {
           {t(value ? 'repay' : 'borrow')}
         </button>)}
       </div>
+      {!repay && <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-2 text-lg font-semibold">{t('loanTakenAs')}</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {([false, true] as const).map((value) => <button key={String(value)} type="button" aria-pressed={goods === value} onClick={() => setGoods(value)}
+            className={cn('flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-xl border-2 px-2 text-center font-semibold [overflow-wrap:anywhere]',
+              goods === value ? 'border-primary bg-secondary text-primary' : 'border-input bg-card')}>
+            {value ? <ShoppingBasket aria-hidden="true" className="size-5 shrink-0" /> : <Banknote aria-hidden="true" className="size-5 shrink-0" />}
+            {t(value ? 'loanGoods' : 'loanCash')}
+          </button>)}
+        </div>
+        {goods && <p className="m-0 mt-2 text-sm text-muted-foreground">{t('loanGoodsNote')}</p>}
+      </fieldset>}
       <Label>{t('loanWho')}
         <Input required autoComplete="off" maxLength={80} className="text-lg" value={party} onChange={(event) => setParty(event.target.value)} />
       </Label>

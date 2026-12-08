@@ -261,7 +261,7 @@ export const failedItems = (outbox: OutboxItem[]) => outbox.filter((item) => ite
 export function draftEntries(draft: EntryDraft, pending = false, failed = false): Entry[] {
   const rows: Entry[] = [{
     id: draft.id, employerId: draft.employerId, kind: draft.kind, day: draft.day, amount: draft.amount, commandId: draft.id,
-    work: draft.work, category: draft.category, party: draft.party, pending: pending || undefined, failed: failed || undefined,
+    work: draft.work, category: draft.category, party: draft.party, goods: draft.goods, pending: pending || undefined, failed: failed || undefined,
   }];
   if (draft.paymentAmount !== undefined) {
     rows.push({ id: draft.id + '-payment', commandId: draft.id, employerId: draft.employerId, kind: 'payment',

@@ -94,3 +94,31 @@ test('LOAN-06 history finds udhaar by the person\'s name and by type', async () 
   assert.deepEqual(filterHistory(data, { text: 'kirana' }).entries.map((entry) => entry.party), ['Kirana Shop']);
   assert.deepEqual(filterHistory(data, { kind: 'repay' }).entries.map((entry) => entry.party), ['Raju']);
 });
+
+test('LOAN-07 goods taken on credit are owed but never cash in hand; paying the shop back is cash out', () => {
+  const draft = buildLoan({ party: 'Kirana', amount: '2000', day: today, repay: false, goods: true, today, voice: false, newId });
+  assert.equal(draft.goods, true);
+  // A repayment is never goods, whatever the form says.
+  assert.equal(buildLoan({ party: 'Kirana', amount: '500', day: today, repay: true, goods: true, today, voice: false, newId }).goods, undefined);
+  const entries = [
+    { id: 'p', employerId: sampleEmployers[0].id, kind: 'payment', day: '2026-12-01', amount: 100000 },
+    loan('borrow', 'Kirana', 200000, '2026-12-01', { goods: true }), loan('borrow', 'Raju', 30000),
+    loan('repay', 'Kirana', 50000, '2026-12-02'),
+  ];
+  // ₹1,000 received + ₹300 cash udhaar − ₹500 paid to the shop; the ₹2,000 of groceries never was cash.
+  assert.equal(cashInHand(entries).inHand, 80000);
+  assert.equal(totalOwed(entries), 180000);
+  assert.deepEqual(entryArgs({ ...draft, id: 'g' }).p_expense, { expense_date: today, category: 'loan', amount_paise: 200000, party: 'Kirana', goods: true });
+});
+
+test('LOAN-08 backups keep goods on credit; goods on anything but udhaar taken is refused', () => {
+  const entries = [loan('borrow', 'Kirana', 200000, '2026-12-01', { goods: true }), loan('repay', 'Kirana', 1000)];
+  const payload = JSON.parse(JSON.stringify(backupPayload(demoDiaryData(sampleEmployers, entries), { members: [], entries: [] }, today)));
+  assert.doesNotThrow(() => checkPayload(payload));
+  assert.equal(payload.entries.find((entry) => entry.kind === 'borrow').goods, true);
+  const repay = payload.entries.find((entry) => entry.kind === 'repay');
+  assert.throws(() => checkPayload({ ...payload, entries: [{ ...repay, goods: true }] }));
+  assert.throws(() => checkPayload({ ...payload, entries: [{ ...payload.entries[0], goods: 'yes' }] }));
+  const plan = planRestore(payload, demoDiaryData(sampleEmployers, []), { members: [], entries: [] }, 'acct');
+  assert.equal(plan.drafts.find((draft) => draft.kind === 'borrow').goods, true);
+});

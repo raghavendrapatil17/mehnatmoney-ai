@@ -3,6 +3,8 @@
 // have native speakers review before a pilot. Helpline numbers are national, free to call (checked 2026-12).
 export const featStrings = {
   en: {
+    loanTakenAs: 'Taken as', loanCash: 'Cash', loanGoods: 'Goods on credit', borrowGoods: 'Goods on udhaar',
+    loanGoodsNote: 'Things taken from a shop on credit. You owe it, but it is not cash, so money in hand does not go up.',
     payPatternTitle: 'How {{name}} pays', paySameDay: 'Usually pays the same day.',
     payAfterOneDay: 'Usually pays about 1 day after the work.', payAfterDays: 'Usually pays about {{days}} days after the work.',
     payOnTime: '{{percent}}% of wages paid by the legal deadline.', payShare: '{{percent}}% of your work days are fully paid.',
@@ -40,6 +42,8 @@ export const featStrings = {
     photoRemove: 'Remove photo', photoView: 'Work photo for {{date}}',
   },
   hi: {
+    loanTakenAs: 'क्या लिया', loanCash: 'नकद पैसे', loanGoods: 'सामान उधार', borrowGoods: 'सामान उधार लिया',
+    loanGoodsNote: 'दुकान से उधार लिया सामान। यह आपको चुकाना है, पर यह नकद नहीं है, इसलिए हाथ के पैसे नहीं बढ़ते।',
     payPatternTitle: '{{name}} पैसे कैसे देते हैं', paySameDay: 'आमतौर पर उसी दिन देते हैं।',
     payAfterOneDay: 'आमतौर पर काम के लगभग 1 दिन बाद देते हैं।', payAfterDays: 'आमतौर पर काम के लगभग {{days}} दिन बाद देते हैं।',
     payOnTime: '{{percent}}% मज़दूरी कानूनी समय-सीमा तक मिली।', payShare: 'आपके {{percent}}% काम के दिनों का पूरा पैसा मिल गया।',
@@ -77,6 +81,8 @@ export const featStrings = {
     photoRemove: 'फ़ोटो हटाएं', photoView: '{{date}} के काम की फ़ोटो',
   },
   kn: {
+    loanTakenAs: 'ಏನು ತೆಗೆದುಕೊಂಡಿರಿ', loanCash: 'ನಗದು ಹಣ', loanGoods: 'ಸಾಮಾನು ಸಾಲ', borrowGoods: 'ಸಾಮಾನು ಸಾಲ ತೆಗೆದುಕೊಂಡೆ',
+    loanGoodsNote: 'ಅಂಗಡಿಯಿಂದ ಸಾಲದಲ್ಲಿ ತೆಗೆದ ಸಾಮಾನು. ಇದನ್ನು ತೀರಿಸಬೇಕು, ಆದರೆ ಇದು ನಗದು ಅಲ್ಲ, ಆದ್ದರಿಂದ ಕೈಯಲ್ಲಿರುವ ಹಣ ಹೆಚ್ಚಾಗುವುದಿಲ್ಲ.',
     payPatternTitle: '{{name}} ಹೇಗೆ ಹಣ ಕೊಡುತ್ತಾರೆ', paySameDay: 'ಸಾಮಾನ್ಯವಾಗಿ ಅದೇ ದಿನ ಕೊಡುತ್ತಾರೆ.',
     payAfterOneDay: 'ಸಾಮಾನ್ಯವಾಗಿ ಕೆಲಸದ ಸುಮಾರು 1 ದಿನದ ನಂತರ ಕೊಡುತ್ತಾರೆ.', payAfterDays: 'ಸಾಮಾನ್ಯವಾಗಿ ಕೆಲಸದ ಸುಮಾರು {{days}} ದಿನಗಳ ನಂತರ ಕೊಡುತ್ತಾರೆ.',
     payOnTime: '{{percent}}% ಕೂಲಿ ಕಾನೂನು ಗಡುವಿನೊಳಗೆ ಸಿಕ್ಕಿದೆ.', payShare: 'ನಿಮ್ಮ {{percent}}% ಕೆಲಸದ ದಿನಗಳ ಪೂರ್ಣ ಹಣ ಸಿಕ್ಕಿದೆ.',
@@ -114,6 +120,8 @@ export const featStrings = {
     photoRemove: 'ಫೋಟೋ ತೆಗೆಯಿರಿ', photoView: '{{date}} ರ ಕೆಲಸದ ಫೋಟೋ',
   },
   ta: {
+    loanTakenAs: 'என்ன வாங்கினீர்கள்', loanCash: 'ரொக்கப் பணம்', loanGoods: 'கடனுக்குப் பொருள்', borrowGoods: 'கடனுக்குப் பொருள் வாங்கினேன்',
+    loanGoodsNote: 'கடையில் கடனுக்கு வாங்கிய பொருள். இதைத் தர வேண்டும், ஆனால் இது ரொக்கம் அல்ல, எனவே கையிலுள்ள பணம் கூடாது.',
     payPatternTitle: '{{name}} எப்படிப் பணம் தருகிறார்', paySameDay: 'பொதுவாக அதே நாளில் தருகிறார்.',
     payAfterOneDay: 'பொதுவாக வேலைக்குச் சுமார் 1 நாள் கழித்துத் தருகிறார்.', payAfterDays: 'பொதுவாக வேலைக்குச் சுமார் {{days}} நாட்கள் கழித்துத் தருகிறார்.',
     payOnTime: '{{percent}}% கூலி சட்டக் கெடுவுக்குள் கிடைத்தது.', payShare: 'உங்கள் வேலை நாட்களில் {{percent}}% க்கு முழுப் பணம் கிடைத்தது.',
@@ -151,6 +159,8 @@ export const featStrings = {
     photoRemove: 'படத்தை நீக்கு', photoView: '{{date}} வேலைப் படம்',
   },
   te: {
+    loanTakenAs: 'ఏమి తీసుకున్నారు', loanCash: 'నగదు డబ్బు', loanGoods: 'అప్పుపై సరుకులు', borrowGoods: 'అప్పుపై సరుకులు తీసుకున్నాను',
+    loanGoodsNote: 'దుకాణం నుండి అప్పుపై తీసుకున్న సరుకులు. ఇది తీర్చాలి, కానీ ఇది నగదు కాదు, కాబట్టి చేతిలో డబ్బు పెరగదు.',
     payPatternTitle: '{{name}} ఎలా డబ్బు ఇస్తారు', paySameDay: 'సాధారణంగా అదే రోజు ఇస్తారు.',
     payAfterOneDay: 'సాధారణంగా పని తర్వాత సుమారు 1 రోజుకు ఇస్తారు.', payAfterDays: 'సాధారణంగా పని తర్వాత సుమారు {{days}} రోజులకు ఇస్తారు.',
     payOnTime: '{{percent}}% కూలి చట్టపరమైన గడువులోగా అందింది.', payShare: 'మీ పని రోజుల్లో {{percent}}% కి పూర్తి డబ్బు అందింది.',
@@ -188,6 +198,8 @@ export const featStrings = {
     photoRemove: 'ఫోటో తీసివేయి', photoView: '{{date}} పని ఫోటో',
   },
   mr: {
+    loanTakenAs: 'काय घेतले', loanCash: 'रोख पैसे', loanGoods: 'उधारीवर सामान', borrowGoods: 'उधारीवर सामान घेतले',
+    loanGoodsNote: 'दुकानातून उधारीवर घेतलेले सामान. हे फेडायचे आहे, पण हे रोख नाही, म्हणून हातातील पैसे वाढत नाहीत.',
     payPatternTitle: '{{name}} पैसे कसे देतात', paySameDay: 'सहसा त्याच दिवशी देतात.',
     payAfterOneDay: 'सहसा कामानंतर सुमारे 1 दिवसाने देतात.', payAfterDays: 'सहसा कामानंतर सुमारे {{days}} दिवसांनी देतात.',
     payOnTime: '{{percent}}% मजुरी कायदेशीर मुदतीत मिळाली.', payShare: 'तुमच्या {{percent}}% कामाच्या दिवसांचे पूर्ण पैसे मिळाले.',
@@ -225,6 +237,8 @@ export const featStrings = {
     photoRemove: 'फोटो काढा', photoView: '{{date}} च्या कामाचा फोटो',
   },
   bn: {
+    loanTakenAs: 'কী নিয়েছেন', loanCash: 'নগদ টাকা', loanGoods: 'ধারে জিনিস', borrowGoods: 'ধারে জিনিস নিয়েছি',
+    loanGoodsNote: 'দোকান থেকে ধারে নেওয়া জিনিস। এটা শোধ করতে হবে, কিন্তু এটা নগদ নয়, তাই হাতের টাকা বাড়ে না।',
     payPatternTitle: '{{name}} কীভাবে টাকা দেন', paySameDay: 'সাধারণত সেই দিনই দেন।',
     payAfterOneDay: 'সাধারণত কাজের প্রায় 1 দিন পরে দেন।', payAfterDays: 'সাধারণত কাজের প্রায় {{days}} দিন পরে দেন।',
     payOnTime: '{{percent}}% মজুরি আইনি সময়সীমার মধ্যে পেয়েছেন।', payShare: 'আপনার {{percent}}% কাজের দিনের পুরো টাকা পেয়েছেন।',

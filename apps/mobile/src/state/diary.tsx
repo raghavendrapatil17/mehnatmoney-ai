@@ -374,7 +374,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       if (demo.current.entries.some((item) => item.id === entry.id)) return;
       const additions: Entry[] = [{
         id: entry.id, employerId: entry.employerId, kind: entry.kind, day: entry.day, amount: entry.amount, commandId: entry.id,
-        work: entry.work, category: entry.category, party: entry.party,
+        work: entry.work, category: entry.category, party: entry.party, goods: entry.goods,
       }];
       if (entry.paymentAmount !== undefined) {
         additions.push({

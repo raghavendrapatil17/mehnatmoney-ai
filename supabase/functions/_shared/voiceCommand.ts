@@ -25,6 +25,8 @@ export const voiceCommand = z.strictObject({
   /** Overtime said in hours ("2 घंटे ओवरटाइम"); the app turns it into money at double rate, never the parser. */
   overtime_hours: z.number().nullable().optional(),
   paid_rupees: z.number().nullable(),
+  /** Udhaar taken as goods on credit ("राशन उधार लिया"), not cash. */
+  goods: z.boolean().nullable().optional(),
   deduction_rupees: z.number().nullable(),
   stated_rupees: z.number().nullable(),
   spent_rupees: z.number().nullable(),
@@ -37,7 +39,7 @@ export const voiceCommand = z.strictObject({
 export type VoiceCommand = z.infer<typeof voiceCommand>;
 
 export const unknownCommand: VoiceCommand = {
-  intent: 'UNKNOWN', employer_name: null, attendance: null, wage_rupees: null, overtime_rupees: null, overtime_hours: null,
+  intent: 'UNKNOWN', employer_name: null, attendance: null, wage_rupees: null, overtime_rupees: null, overtime_hours: null, goods: null,
   paid_rupees: null, deduction_rupees: null, stated_rupees: null, spent_rupees: null, category: null, topic: null,
   date_ref: null, period_ref: null,
 };

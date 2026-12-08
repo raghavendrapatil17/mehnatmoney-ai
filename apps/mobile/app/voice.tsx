@@ -108,7 +108,7 @@ export default function Voice() {
     if (command.intent === 'RECORD_BORROW' || command.intent === 'RECORD_REPAY') {
       router.replace({ pathname: '/loans', params: { voice: JSON.stringify({
         party: knownParty(command.employer_name, data.entries), amount: command.paid_rupees === null ? '' : String(command.paid_rupees),
-        day: command.date_ref ?? today, repay: command.intent === 'RECORD_REPAY',
+        day: command.date_ref ?? today, repay: command.intent === 'RECORD_REPAY', goods: Boolean(command.goods),
       }) } });
       return null;
     }

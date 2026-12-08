@@ -68,7 +68,7 @@ export function HistoryPage() {
             <span className="text-sm text-muted-foreground">{formatDay(entry.day, language, today)}</span>
           </span>
           <Chip tone={entry.voided ? 'grey' : entry.kind === 'work' ? 'green' : entry.kind === 'expense' || entry.kind === 'deduction' || entry.kind === 'repay' ? 'red' : 'marigold'}
-            label={entry.voided ? t('cancelled') : t(entry.kind)} />
+            label={entry.voided ? t('cancelled') : t(entry.goods ? 'borrowGoods' : entry.kind)} />
           <span className={cn('tabular font-bold', entry.voided && 'line-through')}>{formatMoney(entry.amount, language)}</span>
         </li>)}
       </ul>}

@@ -568,3 +568,17 @@ test('FAMILY-02 links cannot be written directly, are private to their worker, e
   await db.exec('reset role');
   assert.equal((await q('select count(*)::int as n from family_links where owner_id = $1', [me]))[0].n, 0);
 });
+
+test('LOAN-03 udhaar taken as goods on credit is marked; only udhaar taken can be goods', async () => {
+  await newWorker();
+  await saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 200000, party: 'Kirana', goods: true });
+  await saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 50000, party: 'Raju' });
+  // A repayment or spending can never be goods, even when the client says so.
+  await saveLoan('RECORD_REPAY', { expense_date: day(3), amount_paise: 10000, party: 'Kirana', goods: true });
+  await saveSpend({ ...spend(day(3), 5000), goods: true });
+  const rows = await q('select party, flow, goods from expenses order by amount_paise desc');
+  assert.deepEqual(rows.map((r) => [r.party, r.flow, r.goods]),
+    [['Kirana', 'in', true], ['Raju', 'in', false], ['Kirana', 'out', false], [null, 'out', false]]);
+  await assert.rejects(q('update expenses set goods = true'), /permission/);
+  await assert.rejects(saveLoan('RECORD_BORROW', { expense_date: day(2), amount_paise: 100, party: 'Raju', goods: 'maybe' }), /boolean/);
+});

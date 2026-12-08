@@ -3,7 +3,7 @@ import { useSnackbar } from '@/components/snackbar';
 import { DatePickButton } from '@/components/date-pick';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, Check, HandCoins, Mic, PencilLine, Volume2 } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Banknote, Check, HandCoins, Mic, PencilLine, ShoppingBasket, Volume2 } from 'lucide-react-native';
 import { t } from '@core/i18n.ts';
 import { todayInKolkata } from '@core/demoLedger.ts';
 import { formatDay } from '@core/dates.ts';
@@ -34,6 +34,7 @@ export default function Loans() {
   const start = spoken ?? filled;
   const [repay, setRepay] = useState(start?.repay ?? false);
   const [party, setParty] = useState(start?.party ?? '');
+  const [goods, setGoods] = useState(start?.goods ?? false);
   const [amount, setAmount] = useState(start?.amount ?? '');
   const [day, setDay] = useState(start?.day && start.day <= today ? start.day : today);
   const [problem, setProblem] = useState<'invalid' | 'name' | null>(null);
@@ -43,7 +44,8 @@ export default function Loans() {
     return typeof built === 'string' ? null : built;
   });
   const money = (paise: number) => formatMoney(paise, language);
-  const facts = (current: EntryDraft) => [t(current.kind), current.party, money(current.amount), formatDay(current.day, language)].join('. ');
+  const label = (current: EntryDraft) => t(current.goods ? 'borrowGoods' : current.kind);
+  const facts = (current: EntryDraft) => [label(current), current.party, money(current.amount), formatDay(current.day, language)].join('. ');
   const balances = data ? loanBalances(data.entries) : [];
   const owedTo = (name: string) => balances.find((line) => partyKey(line.party) === partyKey(name))?.owed ?? 0;
 
@@ -87,7 +89,7 @@ export default function Loans() {
   if (!data) return <Screen><Txt>{t('loading')}</Txt></Screen>;
 
   function review() {
-    const built = buildLoan({ party, amount, day, repay, today, voice: Boolean(spoken), newId });
+    const built = buildLoan({ party, amount, day, repay, goods, today, voice: Boolean(spoken), newId });
     setProblem(typeof built === 'string' ? built : null);
     if (typeof built !== 'string') setDraft(built);
   }
@@ -107,12 +109,13 @@ export default function Loans() {
             <Txt variant="heading">{draft.party}</Txt>
             <Txt variant="small">{formatDay(draft.day, language, today)}</Txt>
           </View>
-          <Chip tone={taking ? 'marigold' : 'settled'} label={t(draft.kind)} />
+          <Chip tone={taking ? 'marigold' : 'settled'} label={label(draft)} />
         </View>
         <View style={{ backgroundColor: colors.ground, borderRadius: 18, paddingHorizontal: 16 }}>
           <AmountRow label={t('loanAmount').replace(' (₹)', '')} value={money(draft.amount)} />
           <AmountRow last strong label={t('loanOwedAfter', { name: draft.party })} value={money(Math.max(after, 0))} />
         </View>
+        {draft.goods && <Txt variant="small">{t('loanGoodsNote')}</Txt>}
       </Card>
       {draft.source === 'voice' && <Button variant="secondary" icon={Mic} disabled={busy || answer.listening}
         label={t(answer.listening ? 'listeningAnswer' : 'confirmByVoice')} onPress={() => { stopSpeaking(); void answer.start(); }} />}
@@ -139,6 +142,20 @@ export default function Loans() {
         </Pressable>;
       })}
     </View>
+    {!repay && <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t('loanTakenAs')}>
+      <Txt variant="bodyStrong">{t('loanTakenAs')}</Txt>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {([false, true] as const).map((value) => {
+          const Icon = value ? ShoppingBasket : Banknote;
+          return <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ selected: goods === value }}
+            onPress={() => setGoods(value)} style={[styles.choice, { minHeight: 56 }, goods === value && styles.selected]}>
+            <Icon color={goods === value ? colors.primary : colors.inkSoft} size={20} />
+            <Text style={styles.label}>{t(value ? 'loanGoods' : 'loanCash')}</Text>
+          </Pressable>;
+        })}
+      </View>
+      {goods && <Txt variant="small">{t('loanGoodsNote')}</Txt>}
+    </View>}
     <Field label={t('loanWho')} value={party} onChangeText={setParty} maxLength={80} autoCorrect={false} />
     {balances.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {balances.slice(0, 6).map((line) => {

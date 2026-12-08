@@ -21,7 +21,8 @@ export function cashInHand(entries: Entry[], month?: string) {
   const total = (test: (entry: Entry) => boolean) => entries.filter((entry) => inPeriod(entry) && test(entry)).reduce((sum, entry) => sum + entry.amount, 0);
   const received = total(isIncome);
   const spent = total((entry) => entry.kind === 'expense');
-  const loans = total((entry) => entry.kind === 'borrow') - total((entry) => entry.kind === 'repay');
+  // Goods taken on credit were never cash in hand; paying the shop back is.
+  const loans = total((entry) => entry.kind === 'borrow' && !entry.goods) - total((entry) => entry.kind === 'repay');
   return { received, spent, inHand: received - spent + loans };
 }
 

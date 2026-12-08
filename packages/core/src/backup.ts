@@ -210,8 +210,8 @@ export function backupPayload(data: DiaryData, crew: CrewData, made: string): Ba
   return {
     made,
     employers: data.employers.map(({ id, name, rate, opening, period, advanceCut }) => ({ id, name, rate, opening, period, advanceCut })),
-    entries: data.entries.filter((entry) => !entry.voided && !entry.sample && !entry.pending).map(({ id, employerId, kind, day, amount, commandId, category, work, party }) =>
-      ({ id, employerId, kind, day, amount, commandId, category, work, party })),
+    entries: data.entries.filter((entry) => !entry.voided && !entry.sample && !entry.pending).map(({ id, employerId, kind, day, amount, commandId, category, work, party, goods }) =>
+      ({ id, employerId, kind, day, amount, commandId, category, work, party, goods })),
     crew: {
       members: crew.members.map(({ id, name, rate }) => ({ id, name, rate })),
       entries: crew.entries.filter((entry) => !entry.voided).map(({ id, memberId, commandId, kind, day, attendance, amount }) =>
@@ -243,7 +243,8 @@ export function checkPayload(raw: unknown): BackupPayload {
       || (entry.commandId != null && !isText(entry.commandId, 64))
       || (entry.category !== undefined && !(expenseCategories as readonly string[]).includes(entry.category))
       || ((entry.kind === 'borrow' || entry.kind === 'repay') !== (entry.party !== undefined))
-      || (entry.party !== undefined && (!isText(entry.party, 80) || !entry.party.trim()))) fail();
+      || (entry.party !== undefined && (!isText(entry.party, 80) || !entry.party.trim()))
+      || (entry.goods !== undefined && (typeof entry.goods !== 'boolean' || (entry.goods && entry.kind !== 'borrow')))) fail();
     const work = entry.work as WorkDetails | undefined;
     if (entry.kind === 'work' && (!work || !['full', 'half', 'absent'].includes(work.attendance) || !paise(work.rate) || !paise(work.overtime)
       || (work.basis !== undefined && !['day', 'piece', 'hour'].includes(work.basis)))) fail();
@@ -269,8 +270,8 @@ export function derivedId(original: string, account: string) {
 export function restoreIntoDemo(backup: BackupPayload, employers: Employer[], entries: Entry[], current: DiaryData) {
   const plan = planRestore(backup, current, { members: [], entries: [] }, 'demo');
   const additions: Entry[] = plan.drafts.flatMap((draft) => {
-    const { id, employerId, kind, day, amount, work, category, party, paymentAmount } = draft;
-    const rows: Entry[] = [{ id, employerId, kind, day, amount, work, category, party, commandId: id }];
+    const { id, employerId, kind, day, amount, work, category, party, goods, paymentAmount } = draft;
+    const rows: Entry[] = [{ id, employerId, kind, day, amount, work, category, party, goods, commandId: id }];
     if (paymentAmount !== undefined) rows.push({ id: id + '-payment', commandId: id, employerId, kind: 'payment', day, amount: paymentAmount });
     return rows;
   });

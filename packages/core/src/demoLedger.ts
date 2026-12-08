@@ -61,6 +61,8 @@ export type Entry = {
   category?: ExpenseCategory;
   /** For udhaar (borrow and repay): who the money was borrowed from. These entries have an empty employerId. */
   party?: string;
+  /** For udhaar taken: goods on credit (from a shop), not cash, so it does not add to money in hand. */
+  goods?: boolean;
   /** For work entries: how the day was recorded, so it can be repeated ("Same as yesterday"). */
   work?: WorkDetails;
 };

@@ -68,7 +68,7 @@ export default function History() {
             <Txt variant="small">{formatDay(entry.day, language, today)}</Txt>
           </View>
           <Chip tone={entry.voided ? 'grey' : entry.kind === 'work' ? 'green' : entry.kind === 'expense' || entry.kind === 'deduction' || entry.kind === 'repay' ? 'red' : 'marigold'}
-            label={entry.voided ? t('cancelled') : t(entry.kind)} />
+            label={entry.voided ? t('cancelled') : t(entry.goods ? 'borrowGoods' : entry.kind)} />
           <Txt variant="bodyStrong" style={entry.voided ? { textDecorationLine: 'line-through' } : undefined}>{formatMoney(entry.amount, language)}</Txt>
           {entry.kind === 'work' && !entry.voided && !entry.sample && <PhotoButton key={photos} employerId={entry.employerId} day={entry.day}
             label={t('photoView', { date: formatDay(entry.day, language, today) })}

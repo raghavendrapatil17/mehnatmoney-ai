@@ -34,7 +34,7 @@ export function FailedUploads({ employers, language, today }: { employers: Emplo
     const replaces = outboxKey(item);
     if (draft.kind === 'borrow' || draft.kind === 'repay') {
       router.push({ pathname: '/loans', params: { replaces,
-        prefill: JSON.stringify({ party: draft.party ?? '', amount: paiseToInput(draft.amount), day: draft.day, repay: draft.kind === 'repay' }) } });
+        prefill: JSON.stringify({ party: draft.party ?? '', amount: paiseToInput(draft.amount), day: draft.day, repay: draft.kind === 'repay', goods: draft.goods }) } });
       return;
     }
     if (draft.kind === 'expense') {

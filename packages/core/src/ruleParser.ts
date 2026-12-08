@@ -194,6 +194,9 @@ const kw = {
   repay: words(`लौटाए लौटाया लौटाई लौटाये लौटा चुकाए चुकाया चुकाई चुकाये चुका वापस wapas vapas lautaye lautaya chukaya chukaye
     repaid repay returned back ತೀರಿಸಿದೆ ತೀರಿಸಿ ಹಿಂತಿರುಗಿಸಿದೆ ವಾಪಸ್ திருப்பி திருப்பிக் அடைத்தேன் తిరిగి తీర్చాను తీర్చేశాను
     परत फेडले फेडली ফেরত শোধ`),
+  // Udhaar taken as things, not cash: "सामान उधार", "खाते में" (on the shop's account).
+  goods: words(`सामान samaan saman goods things items खाता खाते khata khate credit ಸಾಮಾನು ಸಾಮಗ್ರಿ சாமான் பொருள் సామాను సరుకులు
+    माल জিনিস মাল বাকিতে`),
   // "मुझे लोन चाहिए", "ಸಾಲ ಕೊಡಿ": asking for a loan is not a record.
   request: words('दिला दिलाओ दिलवा दिलवाओ dila dilao dilwa चाहिए चाहिये chahiye chahie want need दीजिए दीजिये dijiye ಕೊಡಿ ಬೇಕು வேண்டும் కావాలి पाहिजे চাই লাগবে'),
   unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib ಬಹುಶಃ ಸುಮಾರು ಅಂದಾಜು'),
@@ -530,8 +533,15 @@ function loanCommand(raw: string[], tokens: string[], phrases: NumberPhrase[], n
     && !tokens.some((token) => ['ने', 'ne', 'से', 'se', 'from'].includes(token));
   if (lent) return command('CLARIFY');
   const to = tokens.indexOf('to');
-  const party = name ?? (to >= 0 && isNameToken(tokens[to + 1] ?? '') ? raw[to + 1] : null);
-  return command(repay ? 'RECORD_REPAY' : 'RECORD_BORROW', { employer_name: party, paid_rupees: rupees(phrases[0].paise), date_ref: date.ref });
+  // Groceries, food, medicine or a recharge taken on udhaar are goods on credit, not cash in hand.
+  const shopWord = (token: string) => (['groceries', 'food', 'health', 'phone'] as const).some((category) => kw[category].has(token));
+  const goods = !repay && (has(tokens, kw.goods) || tokens.some(shopWord));
+  // "kirana se", "from Kirana", "medical ko": a shop named by what it sells is the party when no other name is said.
+  const shop = tokens.findIndex((token, at) => shopWord(token)
+    && (['से', 'se', 'को', 'ko'].includes(tokens[at + 1] ?? '') || ['from', 'to'].includes(tokens[at - 1] ?? '')));
+  const party = name ?? (to >= 0 && isNameToken(tokens[to + 1] ?? '') ? raw[to + 1] : null) ?? (shop >= 0 ? raw[shop] : null);
+  return command(repay ? 'RECORD_REPAY' : 'RECORD_BORROW', { employer_name: party, paid_rupees: rupees(phrases[0].paise), date_ref: date.ref,
+    ...(goods ? { goods: true } : {}) });
 }
 
 /** Turns one transcript into the parser JSON. Unstated fields are null; date_ref is not resolved yet. */

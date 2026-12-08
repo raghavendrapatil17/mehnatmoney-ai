@@ -79,7 +79,7 @@ export function VoicePage() {
     if (command.intent === 'RECORD_BORROW' || command.intent === 'RECORD_REPAY') {
       navigate('/loans', { state: { voice: {
         party: knownParty(command.employer_name, data.entries), amount: command.paid_rupees === null ? '' : String(command.paid_rupees),
-        day: command.date_ref ?? today, repay: command.intent === 'RECORD_REPAY',
+        day: command.date_ref ?? today, repay: command.intent === 'RECORD_REPAY', goods: Boolean(command.goods),
       } } satisfies LoanState });
       return null;
     }

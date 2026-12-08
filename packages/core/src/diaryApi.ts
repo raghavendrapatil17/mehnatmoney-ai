@@ -122,12 +122,12 @@ export async function loadDiary(options: { since?: string } = {}): Promise<Diary
       'employer_balances', 'employer_id,pending_paise,advance_held_paise', 'employer_id'),
     allRows<{ work_log_id: string; employer_id: string; work_date: string; earned_paise: number; due_paise: number }>(
       'work_log_dues', 'work_log_id,employer_id,work_date,earned_paise,due_paise', 'work_log_id'),
-    // A database without the udhaar column (before migration 0011) still loads the diary.
-    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory | 'loan'; flow: 'in' | 'out'; party?: string | null }>(
-      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow,party', 'id', since('expense_date'))
+    // A database without the udhaar columns (before migrations 0011 and 0013) still loads the diary.
+    allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory | 'loan'; flow: 'in' | 'out'; party?: string | null; goods?: boolean }>(
+      'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow,party,goods', 'id', since('expense_date'))
       .catch((error: { code?: string }) => {
         if (error?.code !== '42703') throw error;
-        return allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory | 'loan'; flow: 'in' | 'out'; party?: string | null }>(
+        return allRows<Omit<Row, 'employer_id'> & { expense_date: string; amount_paise: number; category: ExpenseCategory | 'loan'; flow: 'in' | 'out'; party?: string | null; goods?: boolean }>(
           'expenses', 'id,command_id,created_at,voided_at,expense_date,amount_paise,category,flow', 'id', since('expense_date'));
       }),
     loadProfile(),
@@ -162,7 +162,7 @@ export async function loadDiary(options: { since?: string } = {}): Promise<Diary
       ...deductions.map((row) => entry(row, 'deduction', row.deduction_date, row.amount_paise)),
       ...statements.map((row) => entry(row, 'statement', row.period_start, row.stated_earnings_paise)),
       ...expenses.map((row) => row.category === 'loan'
-        ? { ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'borrow' : 'repay', row.expense_date, Number(row.amount_paise)), party: row.party ?? '' }
+        ? { ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'borrow' : 'repay', row.expense_date, Number(row.amount_paise)), party: row.party ?? '', ...(row.goods ? { goods: true } : {}) }
         : { ...entry({ ...row, employer_id: '' }, row.flow === 'in' ? 'income' : 'expense', row.expense_date, Number(row.amount_paise)), category: row.category }),
     ].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
     balances: Object.fromEntries(balances.map((row): [string, Balance] =>
@@ -230,7 +230,7 @@ export function entryArgs(entry: EntryDraft) {
     case 'repay':
       // Udhaar: kept with the worker's own money, marked as a loan, with who it is from (never an employer).
       data = { p_intent: kind === 'borrow' ? 'RECORD_BORROW' : 'RECORD_REPAY', p_expense: {
-        expense_date: date, category: 'loan', amount_paise, party: entry.party,
+        expense_date: date, category: 'loan', amount_paise, party: entry.party, ...(entry.goods ? { goods: true } : {}),
       } };
       break;
     case 'statement': {
