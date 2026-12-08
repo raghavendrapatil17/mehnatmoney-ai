@@ -190,7 +190,12 @@ const kw = {
     system ब्याज interest send भेजो bhejo ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ ಕಳುಹಿಸು ಕಳಿಸು`),
   // Udhaar: money borrowed from a person or shop (RECORD_BORROW) and paid back (RECORD_REPAY). Never an employer's money.
   loan: words(`उधार उधारी udhar udhaar udhari udaar कर्ज़ कर्जा कर्ज karz karza karj qarz लोन loan borrowed borrow debt
-    ಸಾಲ ಸಾಲದ ಸಾಲವನ್ನು ಸಾಲವಾಗಿ ಉದ್ರಿ கடன் கடனாக கடனை கடனா అప్పు అప్పుగా అప్పులు ধার ধারে ঋণ`),
+    ಸಾಲ ಸಾಲದ ಸಾಲವನ್ನು ಸಾಲವಾಗಿ ಉದ್ರಿ கடன் கடனாக கடனை கடனா అప్పు అప్పుగా అప్పులు ধার ধারে ঋণ
+    उसनवार उसनवारी उसनवारीने उसणे उसणं`),
+  // Marathi "उसने" is udhaar, but in Hindi "उसने" means "he or she" ("उसने 800 दिए" is a payment). It is udhaar only
+  // with a Marathi verb: "रमेशकडून 500 उसने घेतले" (took), "परत केले" or "फेडले" (paid back), "दिले" (lent).
+  marathiLoan: words('उसने उसनं उसन'),
+  marathiLoanVerb: words('घेतले घेतला घेतली घेतलं घेतल्या घेतलेत परत फेडले फेडली फेडला दिले दिलेत पाहिजे पाहिजेत हवे हवेत'),
   repay: words(`लौटाए लौटाया लौटाई लौटाये लौटा चुकाए चुकाया चुकाई चुकाये चुका वापस wapas vapas lautaye lautaya chukaya chukaye
     repaid repay returned back ತೀರಿಸಿದೆ ತೀರಿಸಿ ಹಿಂತಿರುಗಿಸಿದೆ ವಾಪಸ್ திருப்பி திருப்பிக் அடைத்தேன் తిరిగి తీర్చాను తీర్చేశాను
     परत फेडले फेडली ফেরত শোধ`),
@@ -198,7 +203,7 @@ const kw = {
   goods: words(`सामान samaan saman goods things items खाता खाते khata khate credit ಸಾಮಾನು ಸಾಮಗ್ರಿ சாமான் பொருள் సామాను సరుకులు
     माल জিনিস মাল বাকিতে`),
   // "मुझे लोन चाहिए", "ಸಾಲ ಕೊಡಿ": asking for a loan is not a record.
-  request: words('दिला दिलाओ दिलवा दिलवाओ dila dilao dilwa चाहिए चाहिये chahiye chahie want need दीजिए दीजिये dijiye ಕೊಡಿ ಬೇಕು வேண்டும் కావాలి पाहिजे চাই লাগবে'),
+  request: words('दिला दिलाओ दिलवा दिलवाओ dila dilao dilwa चाहिए चाहिये chahiye chahie want need दीजिए दीजिये dijiye ಕೊಡಿ ಬೇಕು வேண்டும் కావాలి पाहिजे पाहिजेत हवे हवेत চাই লাগবে'),
   unsure: words('शायद लगभग करीब तकरीबन maybe perhaps around approximately approx shayad lagbhag kareeb karib ಬಹುಶಃ ಸುಮಾರು ಅಂದಾಜು'),
   or: words('या or ya ಅಥವಾ ಇಲ್ಲವೇ'),
   week: words('हफ्ते हफ़्ते हफ्ता हफ़्ता सप्ताह hafte hafta haftey week weekly ವಾರ ವಾರದ ವಾರದಲ್ಲಿ ವಾರ್ದ'),
@@ -531,7 +536,10 @@ function loanCommand(raw: string[], tokens: string[], phrases: NumberPhrase[], n
   // "मैंने राजू को 500 उधार दिए": the worker lent money. Only the worker's own udhaar is kept.
   const lent = !repay && tokens.some((token) => ['को', 'ko', 'to', 'lent', 'lend'].includes(token))
     && !tokens.some((token) => ['ने', 'ne', 'से', 'se', 'from'].includes(token));
-  if (lent) return command('CLARIFY');
+  // Marathi: "रमेशला 500 उसने दिले" is lent ("दिले", gave), not taken ("घेतले").
+  const marathiLent = !repay && tokens.some((token) => ['दिले', 'दिलेत'].includes(token))
+    && !tokens.some((token) => token.startsWith('घेतल'));
+  if (lent || marathiLent) return command('CLARIFY');
   const to = tokens.indexOf('to');
   // Groceries, food, medicine or a recharge taken on udhaar are goods on credit, not cash in hand.
   const shopWord = (token: string) => (['groceries', 'food', 'health', 'phone'] as const).some((category) => kw[category].has(token));
@@ -568,7 +576,7 @@ export function parseUtterance(text: string, options: Options = {}): VoiceComman
     index > 0 && tokens.slice(phrases[index - 1].end + 1, phrase.start).some((token) => kw.or.has(token)));
   if (hedged) return command('CLARIFY');
 
-  if (has(tokens, kw.loan)) return loanCommand(raw, tokens, phrases, employer_name, options);
+  if (has(tokens, kw.loan) || (has(tokens, kw.marathiLoan) && has(tokens, kw.marathiLoanVerb))) return loanCommand(raw, tokens, phrases, employer_name, options);
 
   // Questions.
   const topic = rightsTopic(tokens, phrases.length);
