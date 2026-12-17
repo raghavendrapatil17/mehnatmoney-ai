@@ -54,8 +54,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "bundle:android": "expo export --platform android --output-dir dist-android",
-    "bundle:web": "expo export --platform web --output-dir dist-web",
-    "lint": "expo lint"
+    "bundle:web": "expo export --platform web --output-dir dist-web"
   },
   "private": true
 }
