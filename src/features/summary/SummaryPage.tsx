@@ -8,7 +8,7 @@ import { useSnackbar } from '@/components/Snackbar';
 import { categoryStyle } from '@/components/categories';
 import { spendingSummary } from '@core/money';
 import { cn } from '@/lib/utils';
-import { useDiary } from '@/app/diary';
+import { useDiary, useDiscrepancy } from '@/app/diary';
 import { useLanguage } from '@/app/language';
 import { Avatar, Facts, Stat } from '@/components/diary';
 import { Alert } from '@/components/ui/alert';
@@ -139,10 +139,28 @@ export function SummaryPage() {
           [t('received'), money(row.received)], [t('advances'), money(row.advances)],
           [t('deductions'), money(row.deducted)],
         ]} />
+        <StatementNote employerId={row.employerId} month={month} />
         <Button asChild variant="quick">
           <Link to="/compare" state={{ employerId: row.employerId, month } satisfies CompareState}><Scale />{t('compareLink')}</Link>
         </Button>
       </Card>;
     })}
   </>;
+}
+
+/**
+ * When the employer has given a figure for this month, what they said and the possible shortfall, right on the card
+ * (the same numbers as the Compare page), so a worker sees money that may be missing without another tap.
+ */
+function StatementNote({ employerId, month }: { employerId: string; month: string }) {
+  const { language } = useLanguage();
+  const summary = useDiscrepancy(employerId, month);
+  if (!summary || summary.loading || summary.stated == null) return null;
+  const difference = summary.expected - summary.stated;
+  return <div role="note" className={cn('flex flex-col gap-0.5 rounded-xl p-3',
+    difference > 0 ? 'bg-marigold-soft text-on-marigold-soft' : 'bg-secondary text-foreground')}>
+    <span className="text-sm">{t('stated')} {formatMoney(summary.stated, language)}</span>
+    <strong className="tabular text-lg">{difference === 0 ? t('noDifference')
+      : t(difference > 0 ? 'shortfall' : 'higher') + ' ' + formatMoney(Math.abs(difference), language)}</strong>
+  </div>;
 }

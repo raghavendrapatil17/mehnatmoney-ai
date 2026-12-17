@@ -888,3 +888,14 @@ test('REVIEW-ONE-EDIT the review screen has one Edit button; the full form is st
   await expect(page.getByRole('combobox', { name: /^Employer/ })).toHaveValue(/.+/);
   await expect(page.getByText('Entry type')).toBeVisible();
 });
+
+test('SUMMARY-SHORTFALL the Summary card shows what the employer stated and the possible shortfall', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Summary' }).click();
+  const note = page.getByRole('note').filter({ hasText: 'Employer stated' });
+  await expect(note).toContainText('Employer stated ₹18,000');
+  await expect(note).toContainText('Possible shortfall ₹2,000');
+  // Other months without an employer figure show no note.
+  await page.getByRole('button', { name: /next month|Next month/ }).click();
+  await expect(page.getByRole('note').filter({ hasText: 'Employer stated' })).toHaveCount(0);
+});
