@@ -129,6 +129,7 @@ export const plusStrings = {
     bdPaid: 'Wages paid ({{count}})', bdAdvance: 'Advances taken ({{count}})', bdDeducted: 'Cuts ({{count}})', bdPending: 'Still to get',
     bdHeld: 'Advance to repay', historyTitle: 'Search history', historySearch: 'Search by name or amount', allTypes: 'All types',
     fromDate: 'From', toDate: 'To', historyEmpty: 'No entries match.', historyCount: '{{count}} entries · {{amount}}',
+    editAll: 'Change everything (full form)',
     clearFilters: 'Clear filters', showCancelled: 'Show cancelled', tapToChange: 'Tap a line to change it.', change: 'Change',
   },
   hi: {
@@ -259,6 +260,7 @@ export const plusStrings = {
     bdPaid: 'मिली मज़दूरी ({{count}})', bdAdvance: 'लिया एडवांस ({{count}})', bdDeducted: 'कटौती ({{count}})', bdPending: 'अभी मिलना है',
     bdHeld: 'चुकाना बाकी एडवांस', historyTitle: 'हिसाब खोजें', historySearch: 'नाम या रकम से खोजें', allTypes: 'सभी तरह',
     fromDate: 'से', toDate: 'तक', historyEmpty: 'कोई एंट्री नहीं मिली।', historyCount: '{{count}} एंट्री · {{amount}}',
+    editAll: 'सब कुछ बदलें (पूरा फ़ॉर्म)',
     clearFilters: 'फ़िल्टर हटाएँ', showCancelled: 'रद्द की हुई भी दिखाएँ', tapToChange: 'बदलने के लिए किसी लाइन पर टैप करें।', change: 'बदलें',
   },
   kn: {
@@ -389,6 +391,7 @@ export const plusStrings = {
     bdPaid: 'ಸಿಕ್ಕ ಕೂಲಿ ({{count}})', bdAdvance: 'ಪಡೆದ ಮುಂಗಡ ({{count}})', bdDeducted: 'ಕಡಿತ ({{count}})', bdPending: 'ಇನ್ನೂ ಸಿಗಬೇಕು',
     bdHeld: 'ತೀರಿಸಬೇಕಾದ ಮುಂಗಡ', historyTitle: 'ಲೆಕ್ಕ ಹುಡುಕಿ', historySearch: 'ಹೆಸರು ಅಥವಾ ಮೊತ್ತದಿಂದ ಹುಡುಕಿ', allTypes: 'ಎಲ್ಲಾ ಬಗೆ',
     fromDate: 'ಇಂದ', toDate: 'ವರೆಗೆ', historyEmpty: 'ಯಾವ ನಮೂದೂ ಸಿಗಲಿಲ್ಲ.', historyCount: '{{count}} ನಮೂದು · {{amount}}',
+    editAll: 'ಎಲ್ಲವನ್ನೂ ಬದಲಿಸಿ (ಪೂರ್ಣ ಫಾರ್ಮ್)',
     clearFilters: 'ಫಿಲ್ಟರ್ ತೆಗೆಯಿರಿ', showCancelled: 'ರದ್ದಾದವೂ ತೋರಿಸಿ', tapToChange: 'ಬದಲಿಸಲು ಒಂದು ಸಾಲನ್ನು ಒತ್ತಿ.', change: 'ಬದಲಿಸಿ',
   },
 };

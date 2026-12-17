@@ -168,8 +168,7 @@ export function EntryPage() {
       </div>
       {draft.work && (!draft.work.basis || draft.work.basis === 'day') && draft.work.attendance !== 'absent' &&
         <MinWageNote rate={draft.work.rate} minimum={data.profile.minWage} language={language} />}
-      {changing
-        ? <form className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-card p-4" noValidate onSubmit={(event) => {
+      {changing && <form className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-card p-4" noValidate onSubmit={(event) => {
           event.preventDefault();
           // The same draft id is kept: nothing has been saved yet, and the confirmation still has one UUID (rule 4).
           const result = buildDraft({ ...fields(), entries: data.entries, employers, today, voice: draft.source === 'voice', newId: () => draft.id });
@@ -190,14 +189,16 @@ export function EntryPage() {
             <Button type="button" variant="outline" onClick={() => setChanging(false)}>{t('cancel')}</Button>
             <Button type="submit">{t('review')}</Button>
           </div>
-        </form>
-        : <Button variant="outline" onClick={() => setChanging(true)}><Pencil />{t('change')}: {t('employer')}, {t('date').toLowerCase()}, {t('amount').replace(' (₹)', '').toLowerCase()}</Button>}
+          {/* Type, attendance, overtime and the rest are changed on the full form. */}
+          <Button type="button" variant="ghost" className="text-primary" onClick={() => { setChanging(false); setDraft(null); }}>
+            <Pencil />{t('editAll')}</Button>
+        </form>}
       {draft.source === 'voice' && !changing && <VoiceAnswer language={language} busy={busy} onAnswer={(answer) => {
         if (answer === 'yes') void confirm();
         else if (answer === 'no') cancel();
         else setChanging(true);
       }} />}
-      {!changing && <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setDraft(null)} onCancel={cancel} />}
+      {!changing && <ConfirmActions busy={busy} onConfirm={() => void confirm()} onEdit={() => setChanging(true)} onCancel={cancel} />}
       <Button variant="ghost" className="text-primary" onClick={() =>
         setVoiceUnavailable(!speak(items.map(([label, value]) => label + ' ' + value).join('. '), language,
           () => setVoiceUnavailable(true)))}>

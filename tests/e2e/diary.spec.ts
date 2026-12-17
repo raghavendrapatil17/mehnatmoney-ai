@@ -652,7 +652,7 @@ test('REVIEW-EDIT the amount and date can be changed on the review screen before
   await page.getByRole('link', { name: 'Enter manually' }).click();
   await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
   await page.getByRole('button', { name: 'Review' }).click();
-  await page.getByRole('button', { name: /^Change:/ }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Daily rate (₹)').fill('900');
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByText('₹900').first()).toBeVisible();
@@ -874,4 +874,17 @@ test('SNACK-TAP the "Entry saved" line closes on a tap and never hides the undo 
   expect(undo && line && undo.y + undo.height <= line.y).toBe(true);
   await snack.getByText('Entry saved.').click();
   await expect(page.getByText('Entry saved.')).toHaveCount(0);
+});
+
+test('REVIEW-ONE-EDIT the review screen has one Edit button; the full form is still one tap away', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByRole('button', { name: /Edit|Change/ })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Change everything (full form)' }).click();
+  // Back on the full form with the same employer, where the type and attendance can be changed.
+  await expect(page.getByRole('combobox', { name: /^Employer/ })).toHaveValue(/.+/);
+  await expect(page.getByText('Entry type')).toBeVisible();
 });
