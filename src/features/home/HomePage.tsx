@@ -105,6 +105,13 @@ export function HomePage() {
     <Button variant="ghost" className="text-primary" disabled={data.partial}
       onClick={() => setNoVoice(!speak(diaryReadout(data, today, language), language, () => setNoVoice(true)))}><Volume2 />{t('hearDiary')}</Button>
     {noVoice && <p role="status" className="m-0 text-center">{t('noVoice')}</p>}
+    {/* Undo sits with the entry buttons, near the top: the "Entry saved" line at the bottom never covers it. */}
+    {last && !confirmUndo && <Button variant="outline" onClick={() => setConfirmUndo(true)}><Undo2 />{t('undo')}</Button>}
+    {confirmUndo && last && <Card>
+      <CardTitle>{t('confirmVoid')}</CardTitle>
+      <Facts items={[[t(last.kind), money(last.amount)], [t('date'), formatDay(last.day, language, today)]]} />
+      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onCancel={() => setConfirmUndo(false)} />
+    </Card>}
 
     {late.slice(0, 1).map((item) => <section key={item.employer.id} aria-label={t('unpaidAlertTitle', { employer: item.employer.name, days: item.days })}
       className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive-soft p-4">
@@ -137,12 +144,6 @@ export function HomePage() {
       </Link>;
     })}
 
-    {confirmUndo && last && <Card>
-      <CardTitle>{t('confirmVoid')}</CardTitle>
-      <Facts items={[[t(last.kind), money(last.amount)], [t('date'), formatDay(last.day, language, today)]]} />
-      <ConfirmActions busy={busy} onConfirm={() => void confirm()} onCancel={() => setConfirmUndo(false)} />
-    </Card>}
-
     <div className="mt-1 flex items-baseline justify-between">
       <h2 className="m-0 text-xl font-bold">{t('employers')}</h2>
       <Link to="/employers" className="font-semibold text-primary no-underline">{t('seeAll')}</Link>
@@ -157,7 +158,6 @@ export function HomePage() {
         worked={workedToday.has(employer.id)} open={open} data={data} language={language} />)}
     </ul>
 
-    {last && !confirmUndo && <Button variant="outline" onClick={() => setConfirmUndo(true)}><Undo2 />{t('undo')}</Button>}
     {/* The guide is for a new diary: once the worker has saved entries of their own it steps aside. */}
     {!data.entries.some((entry) => !entry.sample && !entry.voided) && <Guide />}
   </>;

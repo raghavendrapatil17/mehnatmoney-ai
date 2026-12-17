@@ -24,10 +24,11 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   return <SnackbarContext.Provider value={value}>
     {children}
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4">
-      {snack && <div key={snack.id} className="snack-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl bg-foreground px-4 py-3 text-background shadow-lg">
+      {/* A tap anywhere on it closes it at once, so it never hides what is underneath for long. Its own button still works. */}
+      {snack && <div key={snack.id} onClick={() => setSnack(null)} className="snack-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl bg-foreground px-4 py-3 text-background shadow-lg">
         <span className="min-w-0 flex-1 text-[15px] font-semibold [overflow-wrap:anywhere]">{snack.text}</span>
         {snack.action && <button type="button" className="min-h-11 max-w-[45%] shrink-0 rounded-lg px-2 py-1 text-center font-bold leading-tight text-marigold"
-          onClick={() => { snack.action!.onClick(); setSnack(null); }}>{snack.action.label}</button>}
+          onClick={(event) => { event.stopPropagation(); snack.action!.onClick(); setSnack(null); }}>{snack.action.label}</button>}
       </div>}
     </div>
   </SnackbarContext.Provider>;

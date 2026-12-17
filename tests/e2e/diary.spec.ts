@@ -859,3 +859,19 @@ test('WORK-PHOTO a work day in history takes a photo, shows it, and removes it; 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add work photo' })).toHaveCount(1);
 });
+
+test('SNACK-TAP the "Entry saved" line closes on a tap and never hides the undo button', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Enter manually' }).click();
+  await page.getByRole('combobox', { name: /^Employer/ }).selectOption({ label: 'Ramesh' });
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  const snack = page.getByRole('status').filter({ hasText: 'Entry saved.' });
+  await expect(snack).toBeVisible();
+  // The undo button is clear of the line at the bottom, so it can be tapped at once.
+  const undo = await page.getByRole('button', { name: 'Undo last entry' }).boundingBox();
+  const line = await snack.locator('div').first().boundingBox();
+  expect(undo && line && undo.y + undo.height <= line.y).toBe(true);
+  await snack.getByText('Entry saved.').click();
+  await expect(page.getByText('Entry saved.')).toHaveCount(0);
+});
