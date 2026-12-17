@@ -29,7 +29,7 @@ export default function EmployerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, busy, undo, setFlash, saveTerms } = useDiary();
   const { language } = useLanguage();
-  const [tab, setTab] = useState<'unpaid' | 'history'>('unpaid');
+  const [tab, setTab] = useState<EmployerTab>('unpaid');
   const [statementFailed, setStatementFailed] = useState(false);
   const current = data?.employers.find((item) => item.id === id);
   const [period, setPeriod] = useState<WagePeriod>(current?.period ?? 'day');
@@ -65,17 +65,6 @@ export default function EmployerDetail() {
       <Txt variant="bodyStrong" style={{ color: colors.dangerInk }}>{t('lawLate', { amount: money(lawLate.amount), days: lawLate.days })}</Txt>
       <Txt variant="small">{t('lawNote')}</Txt>
     </Notice>}
-    {plan && <Notice tone="marigold">
-      <Txt variant="bodyStrong">{t('advancePlanText', { left: money(plan.left), days: plan.days, cut: money(plan.cut) })}</Txt>
-    </Notice>}
-    {(() => {
-      const lines = payPatternLines(data, employer);
-      return lines.length ? <Notice tone="grey" icon={Clock}>
-        <Txt variant="bodyStrong" accessibilityRole="header">{t('payPatternTitle', { name: employer.name })}</Txt>
-        {lines.map((line) => <Txt key={line}>{line}</Txt>)}
-        <Txt variant="small">{t('payPatternNote')}</Txt>
-      </Notice> : null;
-    })()}
     <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={employer.name} size={56} />
@@ -124,80 +113,100 @@ export default function EmployerDetail() {
       return payday ? <Notice tone="green"><Txt variant="bodyStrong">{t('paydayNext', {
         date: formatDay(payday.dueBy, language, today), amount: formatMoney(payday.amount, language) })}</Txt></Notice> : null;
     })()}
-    <EmployerPhone employer={employer} />
-    <EmployerRate employer={employer} language={language} />
     <MinWageNote rate={employer.rate} minimum={data.profile.minWage} language={language} />
-    <Breakdown data={data} employerId={employer.id} language={language} />
-    <AskConfirm employer={employer} language={language} today={today}
-      defaultFrom={oldestUnpaid(data.dues, employer.id)?.day ?? today.slice(0, 8) + '01'} />
-    {balance.pending > 0 && <LetterCard data={data} employer={employer} language={language} today={today} />}
-
-    {cancelling && <Card>
-      <Txt variant="heading">{t('confirmVoid')}</Txt>
-      <Txt>{t(cancelling.kind)} · {money(cancelling.amount)} · {formatDay(cancelling.day, language, today)}</Txt>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label={t('cancel')} variant="secondary" style={{ flex: 1 }} onPress={() => setCancelling(null)} />
-        <Button label={t('voidEntry')} variant="danger" style={{ flex: 2 }} disabled={busy} onPress={() => void confirmCancel()} />
-      </View>
-    </Card>}
-
-    <Card>
-      <Txt variant="heading">{t('payTerms')}</Txt>
-      <Choice label={t('wagePeriod')} value={period} columns={3} onChange={setPeriod}
-        options={wagePeriods.map((value) => ({ value, label: t('period_' + value) }))} />
-      <Field label={t('advanceCut')} value={cut} onChangeText={setCut} keyboardType="decimal-pad" placeholder={t('optional')} />
-      {termsError && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
-      <Button label={t('saveTerms')} variant="secondary" disabled={busy} onPress={() => {
-        const paise = cut.trim() ? parsePaise(cut) : 0;
-        if (paise === null) return setTermsError(true);
-        setTermsError(false);
-        void saveTerms(employer.id, period, paise || undefined).then((saved) => { if (saved) setFlash({ notice: 'termsSaved' }); });
-      }} />
-    </Card>
-
+    {/* The long page is split like the website: unpaid days first (what the worker is owed), then history,
+        then phone and terms. The balance, legal warning and buttons stay above. */}
     <View accessibilityRole="tablist" style={styles.segment}>
-      {(['unpaid', 'history'] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }}
+      {employerTabs.map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }}
         onPress={() => setTab(item)} style={[styles.segmentItem, tab === item && styles.segmentActive]}>
-        <Txt variant="bodyStrong" style={{ color: tab === item ? colors.ink : colors.muted, fontFamily: tab === item ? fonts.bold : fonts.semibold }}>
-          {item === 'unpaid' ? t('unpaidTab', { count: unpaid.length }) : t('history')}
+        <Txt variant="bodyStrong" style={{ textAlign: 'center', color: tab === item ? colors.ink : colors.muted, fontFamily: tab === item ? fonts.bold : fonts.semibold }}>
+          {item === 'unpaid' ? t('unpaidTab', { count: unpaid.length }) : t(item === 'history' ? 'tabHistory' : 'tabMore')}
         </Txt>
       </Pressable>)}
     </View>
+    {tab === 'unpaid' && <>
+      <Card style={{ paddingVertical: 4, gap: 0 }}>
+        {unpaid.length === 0 && <Txt style={{ paddingVertical: 12 }}>{t('noUnpaidDays')}</Txt>}
+        {unpaid.map((due, index) => <View key={due.workLogId} style={[styles.row, index < unpaid.length - 1 && styles.rowLine]}>
+          <View><Txt variant="bodyStrong">{formatDay(due.day, language, today)}</Txt>
+            {due.due !== due.earned && <Txt variant="small">{t('unpaid')} {money(due.due)} / {money(due.earned)}</Txt>}</View>
+          <Txt variant="amountM" style={{ fontSize: 19 }}>{money(due.due)}</Txt>
+        </View>)}
+      </Card>
+      <Breakdown data={data} employerId={employer.id} language={language} />
+      <AskConfirm employer={employer} language={language} today={today}
+        defaultFrom={oldestUnpaid(data.dues, employer.id)?.day ?? today.slice(0, 8) + '01'} />
+      {balance.pending > 0 && <LetterCard data={data} employer={employer} language={language} today={today} />}
+      {plan && <Notice tone="marigold">
+        <Txt variant="bodyStrong">{t('advancePlanText', { left: money(plan.left), days: plan.days, cut: money(plan.cut) })}</Txt>
+      </Notice>}
+    </>}
+    {tab === 'history' && <>
+      {cancelling && <Card>
+        <Txt variant="heading">{t('confirmVoid')}</Txt>
+        <Txt>{t(cancelling.kind)} · {money(cancelling.amount)} · {formatDay(cancelling.day, language, today)}</Txt>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label={t('cancel')} variant="secondary" style={{ flex: 1 }} onPress={() => setCancelling(null)} />
+          <Button label={t('voidEntry')} variant="danger" style={{ flex: 2 }} disabled={busy} onPress={() => void confirmCancel()} />
+        </View>
+      </Card>}
+      <Card style={{ paddingVertical: 4, gap: 0 }}>
+        {history.length === 0 && <Txt style={{ paddingVertical: 12 }}>{t('noEntries')}</Txt>}
+        {history.map((entry, index) => {
+          const canCancel = !entry.voided && !entry.sample && Boolean(entry.commandId);
+          return <View key={entry.id} style={[styles.row, index < history.length - 1 && styles.rowLine]}>
+            <View style={{ flex: 1 }}>
+              <Txt variant="bodyStrong" style={entry.voided && { textDecorationLine: 'line-through', color: colors.muted }}>{t(entry.kind)}</Txt>
+              <Txt variant="small">
+                {entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language) : formatDay(entry.day, language, today)}
+                {entry.sample ? ' · ' + t('sample') : ''}{entry.voided ? ' · ' + t('cancelled') : ''}{entry.pending ? ' · ' + t('pendingUpload') : ''}
+              </Txt>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              <Txt variant="amountM" style={{ fontSize: 19 }}>{money(entry.amount)}</Txt>
+              {canCancel && <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCancelling(entry)}>
+                <Txt variant="label" style={{ color: colors.danger }}>{t('voidEntry')}</Txt>
+              </Pressable>}
+            </View>
+          </View>;
+        })}
+      </Card>
+    </>}
+    {tab === 'more' && <>
+      <EmployerPhone employer={employer} />
+      <EmployerRate employer={employer} language={language} />
+      {(() => {
+        const lines = payPatternLines(data, employer);
+        return lines.length ? <Notice tone="grey" icon={Clock}>
+          <Txt variant="bodyStrong" accessibilityRole="header">{t('payPatternTitle', { name: employer.name })}</Txt>
+          {lines.map((line) => <Txt key={line}>{line}</Txt>)}
+          <Txt variant="small">{t('payPatternNote')}</Txt>
+        </Notice> : null;
+      })()}
+      <Card>
+        <Txt variant="heading">{t('payTerms')}</Txt>
+        <Choice label={t('wagePeriod')} value={period} columns={3} onChange={setPeriod}
+          options={wagePeriods.map((value) => ({ value, label: t('period_' + value) }))} />
+        <Field label={t('advanceCut')} value={cut} onChangeText={setCut} keyboardType="decimal-pad" placeholder={t('optional')} />
+        {termsError && <Notice tone="red"><Txt>{t('invalid')}</Txt></Notice>}
+        <Button label={t('saveTerms')} variant="secondary" disabled={busy} onPress={() => {
+          const paise = cut.trim() ? parsePaise(cut) : 0;
+          if (paise === null) return setTermsError(true);
+          setTermsError(false);
+          void saveTerms(employer.id, period, paise || undefined).then((saved) => { if (saved) setFlash({ notice: 'termsSaved' }); });
+        }} />
+      </Card>
+    </>}
 
-    {tab === 'unpaid' ? <Card style={{ paddingVertical: 4, gap: 0 }}>
-      {unpaid.length === 0 && <Txt style={{ paddingVertical: 12 }}>{t('noUnpaidDays')}</Txt>}
-      {unpaid.map((due, index) => <View key={due.workLogId} style={[styles.row, index < unpaid.length - 1 && styles.rowLine]}>
-        <View><Txt variant="bodyStrong">{formatDay(due.day, language, today)}</Txt>
-          {due.due !== due.earned && <Txt variant="small">{t('unpaid')} {money(due.due)} / {money(due.earned)}</Txt>}</View>
-        <Txt variant="amountM" style={{ fontSize: 19 }}>{money(due.due)}</Txt>
-      </View>)}
-    </Card> : <Card style={{ paddingVertical: 4, gap: 0 }}>
-      {history.length === 0 && <Txt style={{ paddingVertical: 12 }}>{t('noEntries')}</Txt>}
-      {history.map((entry, index) => {
-        const canCancel = !entry.voided && !entry.sample && Boolean(entry.commandId);
-        return <View key={entry.id} style={[styles.row, index < history.length - 1 && styles.rowLine]}>
-          <View style={{ flex: 1 }}>
-            <Txt variant="bodyStrong" style={entry.voided && { textDecorationLine: 'line-through', color: colors.muted }}>{t(entry.kind)}</Txt>
-            <Txt variant="small">
-              {entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language) : formatDay(entry.day, language, today)}
-              {entry.sample ? ' · ' + t('sample') : ''}{entry.voided ? ' · ' + t('cancelled') : ''}{entry.pending ? ' · ' + t('pendingUpload') : ''}
-            </Txt>
-          </View>
-          <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            <Txt variant="amountM" style={{ fontSize: 19 }}>{money(entry.amount)}</Txt>
-            {canCancel && <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCancelling(entry)}>
-              <Txt variant="label" style={{ color: colors.danger }}>{t('voidEntry')}</Txt>
-            </Pressable>}
-          </View>
-        </View>;
-      })}
-    </Card>}
   </Screen>;
 }
 
+const employerTabs = ['unpaid', 'history', 'more'] as const;
+type EmployerTab = typeof employerTabs[number];
+
 const styles = StyleSheet.create({
   segment: { flexDirection: 'row', padding: 4, borderRadius: radius.control, backgroundColor: '#E6ECE8' },
-  segmentItem: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  segmentItem: { flex: 1, minHeight: 48, paddingHorizontal: 4, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   segmentActive: { backgroundColor: colors.card },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 58, gap: 12 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: '#EEF2EF' },

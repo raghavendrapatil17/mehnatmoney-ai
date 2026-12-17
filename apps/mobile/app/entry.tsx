@@ -107,7 +107,8 @@ export default function Entry() {
     if (!draft || !reply) return speak(t('answerUnclear'), language);
     if (reply === 'yes') void confirm(draft);
     else if (reply === 'no') cancel();
-    else setDraft(null);
+    // "Badlo" opens the quick change on this screen, the same as the Change button.
+    else setChanging(true);
   });
 
   // Read a voice draft aloud once; an incomplete one says what is missing.
@@ -189,13 +190,15 @@ export default function Entry() {
             setChanging(false);
           }} />
         </View>
+        {/* Type, attendance, overtime and the rest are changed on the full form. */}
+        <Button label={t('editAll')} icon={PencilLine} variant="ghost" onPress={() => { setChanging(false); setDraft(null); }} />
       </Card> : <>
-        <Button variant="secondary" icon={PencilLine} label={t('change') + ': ' + t('employer') + ', ' + t('date').toLowerCase() + ', '
-          + t('amount').replace(' (₹)', '').toLowerCase()} onPress={() => { stopSpeaking(); setChanging(true); }} />
         {draft.source === 'voice' && <Button variant="secondary" icon={Mic} disabled={busy || answer.listening}
           label={t(answer.listening ? 'listeningAnswer' : 'confirmByVoice')} onPress={() => { stopSpeaking(); void answer.start(); }} />}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label={t('edit')} icon={PencilLine} variant="secondary" style={{ flex: 1 }} onPress={() => setDraft(null)} />
+          {/* One Change button, next to Confirm as on the design: it opens the quick change on this screen. */}
+          <Button label={t('edit')} icon={PencilLine} variant="secondary" style={{ flex: 1 }}
+            onPress={() => { stopSpeaking(); setChanging(true); }} />
           <Button label={t('confirm')} icon={Check} style={{ flex: 2 }} disabled={busy} testID="confirm" onPress={() => void confirm(draft)} />
         </View>
         <Button label={t('cancel')} variant="ghost" onPress={cancel} />

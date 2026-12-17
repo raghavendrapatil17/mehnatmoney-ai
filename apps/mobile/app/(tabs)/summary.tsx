@@ -143,7 +143,7 @@ export default function Summary() {
           <Txt variant="small">{t('daysCount', { count: row.days })} · {money(row.earned)}</Txt>
         </View>
         {stated !== null && <Notice tone={gap > 0 ? 'marigold' : 'settled'}>
-          <Txt variant="small" style={{ color: colors.onMarigoldSoft }}>{t('statedByEmployer', { amount: money(stated) })}</Txt>
+          <Txt variant="small" style={{ color: gap > 0 ? colors.onMarigoldSoft : '#05603A' }}>{t('statedByEmployer', { amount: money(stated) })}</Txt>
           <Txt variant="bodyStrong" style={{ color: gap > 0 ? colors.onMarigoldSoft : '#05603A' }}>
             {gap === 0 ? t('noDifference') : t(gap > 0 ? 'shortfall' : 'higher') + ' ' + money(Math.abs(gap))}
           </Txt>
