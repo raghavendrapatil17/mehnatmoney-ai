@@ -405,6 +405,8 @@ const kannadaAfterName = words('ಅವರ ಅವರು ಅವರಿಂದ ಅವ
 const kannadaSuffixes = ['ಅವರಿಂದ', 'ಅವರಿಗೆ', 'ನಿಂದ', 'ರಿಂದ', 'ನಿಗೆ',
   'ிடம்', 'ிடமிருந்து', 'கிட்ட', 'దగ్గర', 'నుండి', 'కడే', 'कडे', 'कडून', 'ের'];
 
+const marathiSuffixes = ['च्याकडून', 'च्याकडे', 'कडून', 'कडे', 'साठी', 'च्या', 'ला', 'ना', 'चे', 'ची', 'चा', 'ने'];
+
 /** "ರಮೇಶನಿಂದ" (from Ramesh) → "ರಮೇಶ": the stem before a from/to suffix, if one is there. */
 function kannadaStem(token: string): string | null {
   const suffix = kannadaSuffixes.find((item) => token.endsWith(item) && token.length - item.length >= 2);
@@ -424,6 +426,17 @@ function findEmployerName(raw: string[], tokens: string[], options: Options): st
       const key = nameKey(parts[0]);
       const at = tokens.findIndex((token) => isNameToken(token) && nameKey(token) === key);
       if (key && at >= 0) return raw[at];
+    }
+    // Marathi joins "to/of/from" onto the name: "रमेशला" (to Ramesh), "रमेशचे" (Ramesh's), "रमेशकडे". Only a name the
+    // worker already has is cut out like this, so a word such as "शीला" is never mistaken for a name plus "ला".
+    if (parts.length === 1) {
+      const key = nameKey(parts[0]);
+      for (let at = 0; key && at < tokens.length; at++) {
+        const suffix = marathiSuffixes.find((item) => tokens[at].endsWith(item) && tokens[at].length - item.length >= 2);
+        if (suffix && nameKey(tokens[at].slice(0, -suffix.length)) === key) {
+          return raw[at].endsWith(suffix) ? raw[at].slice(0, -suffix.length) : employer.name;
+        }
+      }
     }
   }
   // 2. Grammar: "रमेश ने", "रमेश के यहाँ/पास", "रमेश से", "सुरेश कहता", "Ramesh gave", "for Ramesh", "नाम महेश".
