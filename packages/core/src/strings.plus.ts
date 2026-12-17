@@ -130,6 +130,7 @@ export const plusStrings = {
     bdHeld: 'Advance to repay', historyTitle: 'Search history', historySearch: 'Search by name or amount', allTypes: 'All types',
     fromDate: 'From', toDate: 'To', historyEmpty: 'No entries match.', historyCount: '{{count}} entries · {{amount}}',
     editAll: 'Change everything (full form)',
+    tabPending: 'Unpaid days ({{count}})', tabHistory: 'History', tabMore: 'Phone & terms',
     clearFilters: 'Clear filters', showCancelled: 'Show cancelled', tapToChange: 'Tap a line to change it.', change: 'Change',
   },
   hi: {
@@ -261,6 +262,7 @@ export const plusStrings = {
     bdHeld: 'चुकाना बाकी एडवांस', historyTitle: 'हिसाब खोजें', historySearch: 'नाम या रकम से खोजें', allTypes: 'सभी तरह',
     fromDate: 'से', toDate: 'तक', historyEmpty: 'कोई एंट्री नहीं मिली।', historyCount: '{{count}} एंट्री · {{amount}}',
     editAll: 'सब कुछ बदलें (पूरा फ़ॉर्म)',
+    tabPending: 'बाकी दिन ({{count}})', tabHistory: 'इतिहास', tabMore: 'फ़ोन, शर्तें',
     clearFilters: 'फ़िल्टर हटाएँ', showCancelled: 'रद्द की हुई भी दिखाएँ', tapToChange: 'बदलने के लिए किसी लाइन पर टैप करें।', change: 'बदलें',
   },
   kn: {
@@ -392,6 +394,7 @@ export const plusStrings = {
     bdHeld: 'ತೀರಿಸಬೇಕಾದ ಮುಂಗಡ', historyTitle: 'ಲೆಕ್ಕ ಹುಡುಕಿ', historySearch: 'ಹೆಸರು ಅಥವಾ ಮೊತ್ತದಿಂದ ಹುಡುಕಿ', allTypes: 'ಎಲ್ಲಾ ಬಗೆ',
     fromDate: 'ಇಂದ', toDate: 'ವರೆಗೆ', historyEmpty: 'ಯಾವ ನಮೂದೂ ಸಿಗಲಿಲ್ಲ.', historyCount: '{{count}} ನಮೂದು · {{amount}}',
     editAll: 'ಎಲ್ಲವನ್ನೂ ಬದಲಿಸಿ (ಪೂರ್ಣ ಫಾರ್ಮ್)',
+    tabPending: 'ಬಾಕಿ ದಿನಗಳು ({{count}})', tabHistory: 'ಇತಿಹಾಸ', tabMore: 'ಫೋನ್, ಷರತ್ತು',
     clearFilters: 'ಫಿಲ್ಟರ್ ತೆಗೆಯಿರಿ', showCancelled: 'ರದ್ದಾದವೂ ತೋರಿಸಿ', tapToChange: 'ಬದಲಿಸಲು ಒಂದು ಸಾಲನ್ನು ಒತ್ತಿ.', change: 'ಬದಲಿಸಿ',
   },
 };

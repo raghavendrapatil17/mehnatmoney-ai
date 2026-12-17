@@ -28,6 +28,9 @@ import { AskConfirm } from './AskConfirm';
 import { MinWageNote } from '@/components/MinWage';
 import { EmployerPhone, EmployerRate } from '@/components/EmployerPhone';
 
+const employerTabs = ['pending', 'history', 'more'] as const;
+type EmployerTab = typeof employerTabs[number];
+
 /** PRD screen 5 (detail): balance, unpaid days, history and cancelling an entry. */
 export function EmployerDetailPage() {
   const { id = '' } = useParams();
@@ -40,6 +43,8 @@ export function EmployerDetailPage() {
   const [period, setPeriod] = useState<WagePeriod>(current?.period ?? 'day');
   const [cut, setCut] = useState(current?.advanceCut ? paiseToInput(current.advanceCut) : '');
   const [termsError, setTermsError] = useState(false);
+  // The long page is split: unpaid days first (what the worker is owed), then history, then phone and terms.
+  const [tab, setTab] = useState<EmployerTab>('pending');
   if (!data) return <p>{t('loading')}</p>;
   const employer = data.employers.find((item) => item.id === id);
   if (!employer) return <Card><p className="m-0">{t('employerNotFound')}</p>
@@ -102,87 +107,108 @@ export function EmployerDetailPage() {
       return payday ? <p className="m-0 rounded-xl bg-secondary p-3 font-semibold text-primary">{t('paydayNext', {
         date: formatDay(payday.dueBy, language, today), amount: formatMoney(payday.amount, language) })}</p> : null;
     })()}
-    <EmployerPhone employer={employer} />
-    <EmployerRate employer={employer} language={language} />
     <MinWageNote rate={employer.rate} minimum={data.profile.minWage} language={language} />
-    <Breakdown data={data} employerId={employerId} language={language} />
-    <AskConfirm employer={employer} language={language} today={today}
-      defaultFrom={oldestUnpaid(data.dues, employerId)?.day ?? today.slice(0, 8) + '01'} />
-    {balance.pending > 0 && <LetterPanel data={data} employer={employer} language={language} today={today} />}
-
+    {/* Money past its legal date stays above the tabs, always in view. */}
     {lawLate.amount > 0 && <div className="flex flex-col gap-1 rounded-xl border border-destructive/25 bg-destructive-soft p-3">
       <p className="m-0 font-bold text-destructive-ink">{t('lawLate', { amount: formatMoney(lawLate.amount, language), days: lawLate.days })}</p>
       <p className="m-0 text-sm text-foreground/80">{t('lawNote')}</p>
     </div>}
-    {(() => {
-      const lines = payPatternLines(data, employer);
-      return lines.length ? <section aria-label={t('payPatternTitle', { name: employer.name })} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
-        <h2 className="m-0 flex items-center gap-2 text-lg font-bold"><Clock aria-hidden="true" className="size-5 text-primary" />
-          {t('payPatternTitle', { name: employer.name })}</h2>
-        {lines.map((line) => <p key={line} className="m-0">{line}</p>)}
-        <p className="m-0 text-sm text-muted-foreground">{t('payPatternNote')}</p>
-      </section> : null;
-    })()}
-    {plan && <p className="m-0 rounded-xl bg-marigold-soft p-3 font-semibold text-on-marigold-soft">
-      {t('advancePlanText', { left: formatMoney(plan.left, language), days: plan.days, cut: formatMoney(plan.cut, language) })}</p>}
 
-    <form className="flex flex-col gap-3 rounded-2xl border bg-card p-4" onSubmit={(event) => {
-      event.preventDefault();
-      const paise = cut.trim() ? parsePaise(cut) : 0;
-      if (paise === null) return setTermsError(true);
-      setTermsError(false);
-      void saveTerms(employerId, period, paise || undefined).then((saved) => { if (saved) snackbar.show(t('termsSaved')); });
-    }}>
-      <h2 className="m-0 text-lg font-bold">{t('payTerms')}</h2>
-      <fieldset className="m-0 border-0 p-0">
-        <legend className="mb-2 font-semibold">{t('wagePeriod')}</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {wagePeriods.map((item) => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}
-            className={cn('min-h-12 rounded-lg border-2 font-semibold', period === item ? 'border-primary bg-accent text-primary' : 'border-input')}>
-            {t('period_' + item)}</button>)}
-        </div>
-      </fieldset>
-      <Label>{t('advanceCut')}<Input inputMode="decimal" placeholder={t('optional')} value={cut} onChange={(event) => setCut(event.target.value)} /></Label>
-      {termsError && <p role="alert" className="m-0 font-semibold text-destructive">{t('invalid')}</p>}
-      <Button type="submit" variant="outline" disabled={busy}><Save />{t('saveTerms')}</Button>
-    </form>
-
-    {cancelling && <Card>
-      <CardTitle>{t('confirmVoid')}</CardTitle>
-      <Facts items={[[t(cancelling.kind), formatMoney(cancelling.amount, language)], [t('date'), formatDay(cancelling.day, language, today)]]} />
-      <ConfirmActions busy={busy} onConfirm={() => void confirmCancel()} onCancel={() => setCancelling(null)} />
-    </Card>}
-
-    <Card>
-      <CardHeader><CardTitle>{t('unpaidDays')}</CardTitle></CardHeader>
-      <CardContent>
-        {unpaid.length === 0 ? <p className="m-0">{t('noUnpaidDays')}</p>
-          : <ul className="m-0 flex list-none flex-col gap-1 p-0">{unpaid.map((due) =>
-            <li key={due.workLogId} className="flex justify-between gap-3 border-b py-2 last:border-0">
-              <span>{formatDay(due.day, language, today)}</span>
-              <span>{t('unpaid')} <strong>{formatMoney(due.due, language)}</strong>
-                {due.due !== due.earned && <small className="text-muted-foreground"> / {formatMoney(due.earned, language)}</small>}</span>
-            </li>)}</ul>}
-      </CardContent>
-    </Card>
-
-    <Card>
-      <CardHeader><CardTitle>{t('history')}</CardTitle></CardHeader>
-      <CardContent>
-        {history.length === 0 && <p className="m-0">{t('noEntries')}</p>}
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">{history.map((entry) =>
-          <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-2 last:border-0">
-            <div className="flex flex-col">
-              <strong className={entry.voided ? 'line-through' : undefined}>{t(entry.kind)}</strong>
-              <small className="text-muted-foreground">
-                {entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language) : formatDay(entry.day, language, today)}{entry.sample && ' · ' + t('sample')}{entry.voided && ' · ' + t('cancelled')}
-              </small>
+    <div role="tablist" aria-label={employer.name} className="grid grid-cols-3 gap-1 rounded-2xl bg-secondary p-1"
+      onKeyDown={(event) => {
+        // Left and right arrows move between the tabs, as in any tab list.
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        const next = employerTabs[(employerTabs.indexOf(tab) + step + employerTabs.length) % employerTabs.length];
+        setTab(next);
+        document.getElementById('employer-tab-' + next)?.focus();
+      }}>
+      {employerTabs.map((item) => <button key={item} id={'employer-tab-' + item} type="button" role="tab" aria-selected={tab === item}
+        aria-controls="employer-panel" tabIndex={tab === item ? 0 : -1} onClick={() => setTab(item)}
+        className={cn('min-h-12 rounded-xl px-1 text-[15px] leading-tight font-semibold',
+          tab === item ? 'bg-card font-bold text-foreground shadow-sm' : 'text-muted-foreground')}>
+        {item === 'pending' ? t('tabPending', { count: unpaid.length }) : t(item === 'history' ? 'tabHistory' : 'tabMore')}
+      </button>)}
+    </div>
+    <div id="employer-panel" role="tabpanel" aria-labelledby={'employer-tab-' + tab} className="flex flex-col gap-4">
+      {tab === 'pending' && <>
+        <Card>
+          <CardHeader><CardTitle>{t('unpaidDays')}</CardTitle></CardHeader>
+          <CardContent>
+            {unpaid.length === 0 ? <p className="m-0">{t('noUnpaidDays')}</p>
+              : <ul className="m-0 flex list-none flex-col gap-1 p-0">{unpaid.map((due) =>
+                <li key={due.workLogId} className="flex justify-between gap-3 border-b py-2 last:border-0">
+                  <span>{formatDay(due.day, language, today)}</span>
+                  <span>{t('unpaid')} <strong>{formatMoney(due.due, language)}</strong>
+                    {due.due !== due.earned && <small className="text-muted-foreground"> / {formatMoney(due.earned, language)}</small>}</span>
+                </li>)}</ul>}
+          </CardContent>
+        </Card>
+        <Breakdown data={data} employerId={employerId} language={language} />
+        <AskConfirm employer={employer} language={language} today={today}
+          defaultFrom={oldestUnpaid(data.dues, employerId)?.day ?? today.slice(0, 8) + '01'} />
+        {balance.pending > 0 && <LetterPanel data={data} employer={employer} language={language} today={today} />}
+        {plan && <p className="m-0 rounded-xl bg-marigold-soft p-3 font-semibold text-on-marigold-soft">
+          {t('advancePlanText', { left: formatMoney(plan.left, language), days: plan.days, cut: formatMoney(plan.cut, language) })}</p>}
+      </>}
+      {tab === 'history' && <>
+        {cancelling && <Card>
+          <CardTitle>{t('confirmVoid')}</CardTitle>
+          <Facts items={[[t(cancelling.kind), formatMoney(cancelling.amount, language)], [t('date'), formatDay(cancelling.day, language, today)]]} />
+          <ConfirmActions busy={busy} onConfirm={() => void confirmCancel()} onCancel={() => setCancelling(null)} />
+        </Card>}
+        <Card>
+          <CardHeader><CardTitle>{t('history')}</CardTitle></CardHeader>
+          <CardContent>
+            {history.length === 0 && <p className="m-0">{t('noEntries')}</p>}
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">{history.map((entry) =>
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-2 last:border-0">
+                <div className="flex flex-col">
+                  <strong className={entry.voided ? 'line-through' : undefined}>{t(entry.kind)}</strong>
+                  <small className="text-muted-foreground">
+                    {entry.kind === 'statement' ? formatMonth(entry.day.slice(0, 7), language) : formatDay(entry.day, language, today)}{entry.sample && ' · ' + t('sample')}{entry.voided && ' · ' + t('cancelled')}
+                  </small>
+                </div>
+                <strong>{formatMoney(entry.amount, language)}</strong>
+                {cancellable(entry) &&
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => setCancelling(entry)}>{t('voidEntry')}</Button>}
+              </li>)}</ul>
+          </CardContent>
+        </Card>
+      </>}
+      {tab === 'more' && <>
+        <EmployerPhone employer={employer} />
+        <EmployerRate employer={employer} language={language} />
+        {(() => {
+          const lines = payPatternLines(data, employer);
+          return lines.length ? <section aria-label={t('payPatternTitle', { name: employer.name })} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
+            <h2 className="m-0 flex items-center gap-2 text-lg font-bold"><Clock aria-hidden="true" className="size-5 text-primary" />
+              {t('payPatternTitle', { name: employer.name })}</h2>
+            {lines.map((line) => <p key={line} className="m-0">{line}</p>)}
+            <p className="m-0 text-sm text-muted-foreground">{t('payPatternNote')}</p>
+          </section> : null;
+        })()}
+        <form className="flex flex-col gap-3 rounded-2xl border bg-card p-4" onSubmit={(event) => {
+          event.preventDefault();
+          const paise = cut.trim() ? parsePaise(cut) : 0;
+          if (paise === null) return setTermsError(true);
+          setTermsError(false);
+          void saveTerms(employerId, period, paise || undefined).then((saved) => { if (saved) snackbar.show(t('termsSaved')); });
+        }}>
+          <h2 className="m-0 text-lg font-bold">{t('payTerms')}</h2>
+          <fieldset className="m-0 border-0 p-0">
+            <legend className="mb-2 font-semibold">{t('wagePeriod')}</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {wagePeriods.map((item) => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}
+                className={cn('min-h-12 rounded-lg border-2 font-semibold', period === item ? 'border-primary bg-accent text-primary' : 'border-input')}>
+                {t('period_' + item)}</button>)}
             </div>
-            <strong>{formatMoney(entry.amount, language)}</strong>
-            {cancellable(entry) &&
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => setCancelling(entry)}>{t('voidEntry')}</Button>}
-          </li>)}</ul>
-      </CardContent>
-    </Card>
+          </fieldset>
+          <Label>{t('advanceCut')}<Input inputMode="decimal" placeholder={t('optional')} value={cut} onChange={(event) => setCut(event.target.value)} /></Label>
+          {termsError && <p role="alert" className="m-0 font-semibold text-destructive">{t('invalid')}</p>}
+          <Button type="submit" variant="outline" disabled={busy}><Save />{t('saveTerms')}</Button>
+        </form>
+      </>}
+    </div>
   </>;
 }

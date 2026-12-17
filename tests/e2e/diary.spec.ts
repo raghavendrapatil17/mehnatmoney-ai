@@ -62,6 +62,7 @@ test('R9 undo cancels the last entry after a confirmation and keeps it in histor
   await expect(page.getByRole('button', { name: 'Undo last entry' })).toHaveCount(0);
 
   await page.getByRole('link', { name: /Ramesh/ }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
   await expect(page.getByText(/Cancelled/)).toBeVisible();
 });
 
@@ -510,6 +511,7 @@ test('LAW and COMPLAINT legal delay is shown and the complaint pack lists due da
   const printed = await page.evaluate(() => (window as unknown as { printed: string[] }).printed.join(''));
   expect(printed).toContain('Unpaid work days and legal due dates');
   expect(printed).toContain('Code on Wages, 2019');
+  await page.getByRole('tab', { name: 'Phone & terms' }).click();
   await page.getByRole('button', { name: 'Month' }).click();
   await page.getByRole('button', { name: 'Save pay terms' }).click();
   await expect(page.getByText(/is past the legal payment date/)).toBeVisible();
@@ -739,6 +741,7 @@ test('PHONE and HEAR an employer number gives Call and WhatsApp; Home reads the 
   await openDemo(page);
   await expect(page.getByRole('button', { name: 'Hear my diary' })).toBeVisible();
   await page.getByRole('link', { name: /^Suresh/ }).first().click();
+  await page.getByRole('tab', { name: 'Phone & terms' }).click();
   await page.getByLabel("Employer's mobile (optional)").fill('98765 43210');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:+919876543210');
@@ -748,6 +751,7 @@ test('PHONE and HEAR an employer number gives Call and WhatsApp; Home reads the 
 test('RATE a new daily rate applies to new entries; the pending total for past days does not change', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: /^Ramesh/ }).first().click();
+  await page.getByRole('tab', { name: 'Phone & terms' }).click();
   await page.getByRole('button', { name: /^Change daily rate/ }).click();
   await page.getByLabel('New daily rate from today (₹)').fill('950');
   // The phone form above also has a Save button; the rate form is the second.
@@ -898,4 +902,19 @@ test('SUMMARY-SHORTFALL the Summary card shows what the employer stated and the 
   // Other months without an employer figure show no note.
   await page.getByRole('button', { name: /next month|Next month/ }).click();
   await expect(page.getByRole('note').filter({ hasText: 'Employer stated' })).toHaveCount(0);
+});
+
+test('EMPLOYER-TABS the employer page opens on unpaid days; history and phone & terms are one tap away', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Employers' }).click();
+  await page.getByRole('link', { name: /Suresh/ }).first().click();
+  await expect(page.getByRole('tab', { name: 'Unpaid days (5)' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel').getByText('Unpaid days', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(page.getByRole('tabpanel').getByText('Entry history')).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText('Unpaid days', { exact: true })).toHaveCount(0);
+  // Arrow keys move between tabs.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Phone & terms' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel').getByText('Pay terms', { exact: true })).toBeVisible();
 });

@@ -130,6 +130,7 @@ export const plusStrings2 = {
     bdHeld: 'திருப்பித் தர வேண்டிய முன்பணம்', historyTitle: 'கணக்கைத் தேடு', historySearch: 'பெயர் அல்லது தொகையால் தேடு', allTypes: 'எல்லா வகை',
     fromDate: 'முதல்', toDate: 'வரை', historyEmpty: 'எந்தப் பதிவும் இல்லை.', historyCount: '{{count}} பதிவுகள் · {{amount}}',
     editAll: 'அனைத்தையும் மாற்றுக (முழு படிவம்)',
+    tabPending: 'நிலுவை நாட்கள் ({{count}})', tabHistory: 'வரலாறு', tabMore: 'போன், நிபந்தனை',
     clearFilters: 'வடிகட்டிகளை நீக்கு', showCancelled: 'ரத்தானவற்றையும் காட்டு', tapToChange: 'மாற்ற ஒரு வரியைத் தொடவும்.', change: 'மாற்று',
   },
   te: {
@@ -261,6 +262,7 @@ export const plusStrings2 = {
     bdHeld: 'తీర్చాల్సిన అడ్వాన్స్', historyTitle: 'లెక్క వెతకండి', historySearch: 'పేరు లేదా మొత్తంతో వెతకండి', allTypes: 'అన్ని రకాలు',
     fromDate: 'నుండి', toDate: 'వరకు', historyEmpty: 'ఏ ఎంట్రీ దొరకలేదు.', historyCount: '{{count}} ఎంట్రీలు · {{amount}}',
     editAll: 'అన్నీ మార్చండి (పూర్తి ఫారం)',
+    tabPending: 'బాకీ రోజులు ({{count}})', tabHistory: 'చరిత్ర', tabMore: 'ఫోన్, షరతులు',
     clearFilters: 'ఫిల్టర్లు తీసేయండి', showCancelled: 'రద్దైనవి కూడా చూపించు', tapToChange: 'మార్చడానికి ఒక లైన్ నొక్కండి.', change: 'మార్చు',
   },
   mr: {
@@ -392,6 +394,7 @@ export const plusStrings2 = {
     bdHeld: 'फेडायची उचल', historyTitle: 'हिशोब शोधा', historySearch: 'नाव किंवा रकमेने शोधा', allTypes: 'सर्व प्रकार',
     fromDate: 'पासून', toDate: 'पर्यंत', historyEmpty: 'एकही नोंद जुळली नाही.', historyCount: '{{count}} नोंदी · {{amount}}',
     editAll: 'सगळे बदला (पूर्ण फॉर्म)',
+    tabPending: 'बाकी दिवस ({{count}})', tabHistory: 'इतिहास', tabMore: 'फोन, अटी',
     clearFilters: 'फिल्टर काढा', showCancelled: 'रद्द केलेल्याही दाखवा', tapToChange: 'बदलण्यासाठी एका ओळीवर टॅप करा.', change: 'बदला',
   },
   bn: {
@@ -523,6 +526,7 @@ export const plusStrings2 = {
     bdHeld: 'শোধ করার অগ্রিম', historyTitle: 'হিসাব খুঁজুন', historySearch: 'নাম বা টাকার অঙ্কে খুঁজুন', allTypes: 'সব ধরন',
     fromDate: 'থেকে', toDate: 'পর্যন্ত', historyEmpty: 'কোনো এন্ট্রি মেলেনি।', historyCount: '{{count}}টি এন্ট্রি · {{amount}}',
     editAll: 'সব বদলান (পুরো ফর্ম)',
+    tabPending: 'বাকি দিন ({{count}})', tabHistory: 'ইতিহাস', tabMore: 'ফোন, শর্ত',
     clearFilters: 'ফিল্টার সরান', showCancelled: 'বাতিলগুলোও দেখান', tapToChange: 'বদলাতে একটি লাইনে ট্যাপ করুন।', change: 'বদলান',
   },
 };
